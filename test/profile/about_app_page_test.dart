@@ -15,10 +15,13 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
-  testWidgets('renders release notes, empty state, and retries real errors',
+  testWidgets('renders release notes, empty state, and real errors',
       (tester) async {
     SharedPreferences.setMockInitialValues({});
     await EasyLocalization.ensureInitialized();
+    Future<AppVersionInfo> Function() loadVersion = () async => _versionInfo(
+          releaseNotesEn: 'Test release notes',
+        );
     final container = ProviderContainer(
       overrides: [
         appLocaleProvider.overrideWith((ref) => 'en'),
@@ -30,15 +33,7 @@ void main() {
             buildNumber: '4',
           ),
         ),
-        _testAppVersionInfoProvider.overrideWith(
-          (ref) => _versionInfo(releaseNotesEn: 'Test release notes'),
-        ),
-        _testAppVersionErrorProvider.overrideWith((ref) => null),
-        aboutAppVersionProvider.overrideWith((ref) async {
-          final error = ref.watch(_testAppVersionErrorProvider);
-          if (error != null) throw error;
-          return ref.watch(_testAppVersionInfoProvider);
-        }),
+        aboutAppVersionProvider.overrideWith((ref) => loadVersion()),
       ],
     );
     addTearDown(container.dispose);
@@ -78,8 +73,8 @@ void main() {
       findsOneWidget,
     );
 
-    container.read(_testAppVersionInfoProvider.notifier).state =
-        _versionInfo(releaseNotesEn: '');
+    loadVersion = () async => _versionInfo();
+    container.invalidate(aboutAppVersionProvider);
     await container.read(aboutAppVersionProvider.future);
     await tester.pumpAndSettle();
 
@@ -114,21 +109,19 @@ void main() {
     );
 
     const error = ApiException(ApiFailure.server);
-    container.read(_testAppVersionErrorProvider.notifier).state = error;
+    loadVersion = () async => throw error;
+    container.invalidate(aboutAppVersionProvider);
     await expectLater(
       container.read(aboutAppVersionProvider.future),
       throwsA(same(error)),
     );
     await tester.pumpAndSettle();
 
-    expect(find.byType(TextButton), findsOneWidget);
+    expect(find.byIcon(Icons.info_outline), findsOneWidget);
+    expect(find.byType(TextButton), findsNothing);
     expect(find.text('No release notes yet'), findsNothing);
   });
 }
-
-final _testAppVersionInfoProvider =
-    StateProvider<AppVersionInfo>((ref) => _versionInfo());
-final _testAppVersionErrorProvider = StateProvider<Object?>((ref) => null);
 
 AppVersionInfo _versionInfo({String releaseNotesEn = ''}) {
   return AppVersionInfo(
