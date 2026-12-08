@@ -10,6 +10,43 @@ import 'package:dio/dio.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
+  test('blocks a new relocation request while one is under review', () async {
+    final dio = _dio((_) => _jsonResponse('{}'));
+    final controller = RelocationController(RelocationRepository(dio));
+    addTearDown(controller.dispose);
+    controller.state = const RelocationState(
+      status: RelocationStatus.success,
+      requests: [
+        RelocationRequestModel(
+          id: '11',
+          userId: 8,
+          broadbandAccountNumber: 'BB-22',
+          currentAddress: 'Old address',
+          newAddress: 'New address',
+          contactName: 'Alex Example',
+          contactPhone: '09977456789',
+          status: 'Under Review',
+        ),
+      ],
+    );
+
+    final saved = await controller.saveRequest(
+      const RelocationRequestModel(
+        id: '',
+        userId: 8,
+        broadbandAccountNumber: 'BB-22',
+        currentAddress: 'Old address',
+        newAddress: 'Another address',
+        contactName: 'Alex Example',
+        contactPhone: '09977456789',
+      ),
+    );
+
+    expect(saved, isNull);
+    expect(controller.state.errorMessage, 'relocation.already_exists');
+    expect(controller.state.isSubmitting, isFalse);
+  });
+
   test('propagates save validation errors for inline field handling', () async {
     final dio = _dio(
       (_) => _jsonResponse(

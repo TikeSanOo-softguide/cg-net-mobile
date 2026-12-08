@@ -168,7 +168,12 @@ class _BindBroadbandPageState extends ConsumerState<BindBroadbandPage> {
         context,
         title: 'broadband.details_title'.tr(),
         details: [
-          MapEntry('home.service_type'.tr(), bound.serviceType),
+          MapEntry(
+            'home.service_type'.tr(),
+            bound.serviceType == 'CG'
+                ? 'installationApplication.cg_router'.tr()
+                : bound.serviceType,
+          ),
           MapEntry(
             'broadband.detail_account'.tr(),
             _accountDetail(
@@ -555,7 +560,7 @@ class _BoundAccountCard extends StatelessWidget {
           const SizedBox(height: 14),
           Container(
             padding: const EdgeInsets.fromLTRB(14, 14, 14, 0),
-            decoration: BoxDecoration(
+            decoration: const BoxDecoration(
               color: AppColors.primarySoft,
               borderRadius: AppStyle.borderRadiusListCard,
             ),
@@ -819,8 +824,8 @@ class _ServiceTypeRadios extends StatelessWidget {
             const SizedBox(width: 8),
             Expanded(
               child: _ServiceRadioTile(
-                label: 'CG',
-                icon: LucideIcons.cable,
+                label: 'CG Router',
+                icon: LucideIcons.router,
                 selected: value == 'CG',
                 onTap: () => onChanged('CG'),
               ),

@@ -144,6 +144,36 @@ class RelocationController extends StateNotifier<RelocationState> {
   Future<RelocationSaveResult?> saveRequest(
     RelocationRequestModel request,
   ) async {
+    if (request.id.isEmpty) {
+      final accountNumber =
+          request.broadbandAccountNumber?.trim().toUpperCase();
+      final hasPendingRequest = state.requests.any((item) {
+        final status = item.status
+            .toLowerCase()
+            .trim()
+            .replaceAll(' ', '_')
+            .replaceAll('-', '_');
+        final isPending = status == 'pending' ||
+            status == 'under_review' ||
+            status == 'review';
+        if (!isPending) return false;
+
+        final itemAccount = item.broadbandAccountNumber?.trim().toUpperCase();
+        return itemAccount == null ||
+            itemAccount.isEmpty ||
+            accountNumber == null ||
+            accountNumber.isEmpty ||
+            itemAccount == accountNumber;
+      });
+      if (hasPendingRequest) {
+        state = state.copyWith(
+          isSubmitting: false,
+          errorMessage: 'relocation.already_exists',
+        );
+        return null;
+      }
+    }
+
     state = state.copyWith(isSubmitting: true, clearError: true);
     try {
       final result = request.id.isEmpty
