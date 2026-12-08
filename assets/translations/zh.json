@@ -748,6 +748,7 @@
     "submit_success_body": "您的搬迁申请已成功提交。",
     "update_success": "迁移申请已更新。",
     "submitted_desc": "您的迁移申请正在处理中。完成后您将收到通知。",
+    "already_exists": "此宽带账号已有迁移申请正在审核中。",
     "cancel_confirm": "确定要取消此迁移申请吗？",
     "req_cancelled": "搬迁申请已成功取消。",
     "req_submitted": "您的搬迁申请已成功提交。",

@@ -75,6 +75,31 @@ class _RelocationPageState extends ConsumerState<RelocationPage> {
   }
 
   Future<void> _openForm([RelocationRequestModel? request]) async {
+    if (request == null) {
+      final state = ref.read(relocationControllerProvider);
+      final accountNumber = _currentAccountNumber().trim().toUpperCase();
+      final hasPendingRequest = state.requests.any((item) {
+        final status = _statusKey(item);
+        final isPending = status == 'pending' ||
+            status == 'under_review' ||
+            status == 'review';
+        if (!isPending) return false;
+
+        final itemAccount = item.broadbandAccountNumber?.trim().toUpperCase();
+        return itemAccount == null ||
+            itemAccount.isEmpty ||
+            (accountNumber.isNotEmpty && itemAccount == accountNumber);
+      });
+      if (hasPendingRequest) {
+        await showAppFailureModal(
+          context,
+          title: 'common.warning'.tr(),
+          body: 'relocation.already_exists'.tr(),
+        );
+        return;
+      }
+    }
+
     final result = await Navigator.of(context).push<RelocationSaveResult>(
       SlidePageRoute<RelocationSaveResult>(
         builder: (_) => RelocationFormPage(request: request),
@@ -169,7 +194,6 @@ class _RelocationPageState extends ConsumerState<RelocationPage> {
     });
 
     final state = ref.watch(relocationControllerProvider);
-    final canSubmitNewRequest = !state.requests.any(_canManageRequest);
 
     return AppCurvedScaffold(
       title: Text(
@@ -177,9 +201,8 @@ class _RelocationPageState extends ConsumerState<RelocationPage> {
         style: AppTheme.topBarTitle(),
       ),
       showBack: true,
-      floatingActionButton: canSubmitNewRequest
-          ? AppAddFloatingActionButton(onPressed: () => _openForm())
-          : null,
+      floatingActionButton:
+          AppAddFloatingActionButton(onPressed: () => _openForm()),
       body: AppRefreshIndicator(
         recoveryKey: 'relocation-list',
         onRefresh: _refresh,
@@ -337,12 +360,15 @@ class _RelocationPageState extends ConsumerState<RelocationPage> {
   }
 }
 
-String _statusKey(RelocationRequestModel request) =>
-    request.status.toLowerCase().replaceAll(' ', '_');
+String _statusKey(RelocationRequestModel request) => request.status
+    .toLowerCase()
+    .trim()
+    .replaceAll(' ', '_')
+    .replaceAll('-', '_');
 
 bool _canManageRequest(RelocationRequestModel request) {
   final status = _statusKey(request);
-  return status == 'pending' || status == 'under_review';
+  return status == 'pending' || status == 'under_review' || status == 'review';
 }
 
 List<Widget> _relocationCards(
