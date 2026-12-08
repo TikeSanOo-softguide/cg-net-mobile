@@ -1,4 +1,5 @@
 import 'package:cg_net_mobile/core/push/push_notification_service.dart';
+import 'package:cg_net_mobile/core/router/route_names/route_names.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -11,7 +12,10 @@ void main() {
 
     push.openInbox();
 
-    expect(push.completeSessionBootstrap(authenticated: true), isTrue);
+    expect(
+      push.completeSessionBootstrap(authenticated: true),
+      RouteNames.inboxList,
+    );
   });
 
   test('discards a notification Inbox navigation when signed out', () {
@@ -22,7 +26,7 @@ void main() {
 
     push.openInbox();
 
-    expect(push.completeSessionBootstrap(authenticated: false), isFalse);
-    expect(push.completeSessionBootstrap(authenticated: true), isFalse);
+    expect(push.completeSessionBootstrap(authenticated: false), isNull);
+    expect(push.completeSessionBootstrap(authenticated: true), isNull);
   });
 }

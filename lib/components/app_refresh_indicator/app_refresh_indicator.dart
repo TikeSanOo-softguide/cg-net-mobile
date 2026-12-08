@@ -26,6 +26,7 @@ class AppRefreshIndicator extends StatefulWidget {
     this.edgeOffset = 0,
     this.color = AppColors.primary,
     this.recoveryKey,
+    this.nested = false,
   });
 
   static const triggerDistance = 80.0;
@@ -37,6 +38,10 @@ class AppRefreshIndicator extends StatefulWidget {
 
   /// Reloaded when the server comes back after this pull failed to reach it.
   final String? recoveryKey;
+
+  /// Also listen to nested vertical scrollables (for example a list inside
+  /// [TabBarView] or [NestedScrollView]).
+  final bool nested;
 
   @override
   State<AppRefreshIndicator> createState() => _AppRefreshIndicatorState();
@@ -80,7 +85,8 @@ class _AppRefreshIndicatorState extends State<AppRefreshIndicator>
   }
 
   bool _onScroll(ScrollNotification notification) {
-    if (notification.depth != 0 || _refreshing) return false;
+    if (_refreshing) return false;
+    if (!widget.nested && notification.depth != 0) return false;
     if (notification.metrics.axis != Axis.vertical) return false;
 
     if (notification is ScrollStartNotification) {

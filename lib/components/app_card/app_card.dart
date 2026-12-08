@@ -59,8 +59,11 @@ class AppCard extends StatelessWidget {
               child: InkWell(
                 onTap: onTap,
                 borderRadius: radius,
-                splashColor: Colors.black.withValues(alpha: 0.06),
-                highlightColor: Colors.black.withValues(alpha: 0.04),
+                hoverColor: Colors.transparent,
+                splashColor: Colors.transparent,
+                highlightColor: Colors.transparent,
+                overlayColor: WidgetStateProperty.all(Colors.transparent),
+                splashFactory: NoSplash.splashFactory,
                 child: content,
               ),
             ),

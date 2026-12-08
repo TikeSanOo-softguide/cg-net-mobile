@@ -227,6 +227,7 @@ class _PackageDetailPageState extends ConsumerState<PackageDetailPage> {
             duration: info.periodLabel,
             autoRenew: false,
             transactionId: bought.transactionNo ?? 'PKG-UNKNOWN',
+            orderNo: bought.orderNo ?? '',
           ),
         );
         return;

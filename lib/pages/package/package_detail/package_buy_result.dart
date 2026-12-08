@@ -1,5 +1,7 @@
+import '../../../core/network/message_codes.dart';
+
 /// Package purchase transaction result (never includes password).
-enum PackageBuyTxnStatus { success, failure }
+enum PackageBuyTxnStatus { success, failure, processing, review }
 
 class PackageBuyResult {
   const PackageBuyResult({
@@ -10,6 +12,7 @@ class PackageBuyResult {
     required this.autoRenew,
     required this.transactionId,
     required this.occurredAt,
+    this.orderNo = '',
     this.speedMbps,
     this.duration,
     this.errorTitleKey,
@@ -24,6 +27,7 @@ class PackageBuyResult {
   final int pricePoints;
   final bool autoRenew;
   final String transactionId;
+  final String orderNo;
   final DateTime occurredAt;
   final String? speedMbps;
   final String? duration;
@@ -38,6 +42,7 @@ class PackageBuyResult {
     required int pricePoints,
     required bool autoRenew,
     required String transactionId,
+    String orderNo = '',
     String? speedMbps,
     String? duration,
     DateTime? occurredAt,
@@ -49,6 +54,7 @@ class PackageBuyResult {
       pricePoints: pricePoints,
       autoRenew: autoRenew,
       transactionId: transactionId,
+      orderNo: orderNo,
       speedMbps: speedMbps,
       duration: duration,
       occurredAt: occurredAt ?? DateTime.now(),
@@ -61,6 +67,7 @@ class PackageBuyResult {
     required int pricePoints,
     required bool autoRenew,
     required String transactionId,
+    String orderNo = '',
     String? speedMbps,
     String? duration,
     DateTime? occurredAt,
@@ -76,6 +83,7 @@ class PackageBuyResult {
       pricePoints: pricePoints,
       autoRenew: autoRenew,
       transactionId: transactionId,
+      orderNo: orderNo,
       speedMbps: speedMbps,
       duration: duration,
       occurredAt: occurredAt ?? DateTime.now(),
@@ -116,8 +124,66 @@ class PackageBuyResult {
       transactionId: transactionId,
       speedMbps: speedMbps,
       occurredAt: occurredAt,
-      errorTitleKey: 'package.result_failure_title',
-      errorBodyKey: 'package.result_failure_body',
+      errorTitleKey: MessageCodes.locKey(MessageCodes.pkgActivationRefunded),
+      errorBodyKey: MessageCodes.locKeyBody(MessageCodes.pkgActivationRefunded),
     );
+  }
+
+  factory PackageBuyResult.processing({
+    required String packageId,
+    required String packageTitle,
+    required int pricePoints,
+    required bool autoRenew,
+    required String transactionId,
+    String orderNo = '',
+    String? speedMbps,
+    String? duration,
+    DateTime? occurredAt,
+  }) {
+    return PackageBuyResult(
+      status: PackageBuyTxnStatus.processing,
+      packageId: packageId,
+      packageTitle: packageTitle,
+      pricePoints: pricePoints,
+      autoRenew: autoRenew,
+      transactionId: transactionId,
+      orderNo: orderNo,
+      speedMbps: speedMbps,
+      duration: duration,
+      occurredAt: occurredAt ?? DateTime.now(),
+    );
+  }
+
+  factory PackageBuyResult.review({
+    required String packageId,
+    required String packageTitle,
+    required int pricePoints,
+    required bool autoRenew,
+    required String transactionId,
+    String orderNo = '',
+    String? speedMbps,
+    String? duration,
+    DateTime? occurredAt,
+  }) {
+    return PackageBuyResult(
+      status: PackageBuyTxnStatus.review,
+      packageId: packageId,
+      packageTitle: packageTitle,
+      pricePoints: pricePoints,
+      autoRenew: autoRenew,
+      transactionId: transactionId,
+      orderNo: orderNo,
+      speedMbps: speedMbps,
+      duration: duration,
+      occurredAt: occurredAt ?? DateTime.now(),
+    );
+  }
+
+  static bool isReviewStatus(String status) =>
+      status.trim().toLowerCase() == 'review';
+
+  static bool isProcessingStatus(String status) {
+    final value = status.trim().toLowerCase();
+    return value.contains('process') || value == 'pending';
   }
 }

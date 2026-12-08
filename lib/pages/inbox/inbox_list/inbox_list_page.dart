@@ -17,6 +17,7 @@ import '../../../core/locale/app_locale_provider.dart';
 import '../../../core/network/api_error_text.dart';
 import '../../../core/network/network_recovery_controller.dart';
 import '../../../core/network/offline_navigation.dart';
+import '../../../core/push/notification_open.dart';
 import '../../../core/router/route_names/route_names.dart';
 import '../../../core/theme/app_colors/app_colors.dart';
 import '../../../core/theme/app_style/app_style.dart';
@@ -228,10 +229,16 @@ class _InboxList extends StatelessWidget {
           final item = items[index];
           return _InboxCard(
             item: item,
-            onTap: () => context.pushNamed(
-              RouteNames.inboxDetail,
-              pathParameters: {'id': item.id},
-            ),
+            onTap: () {
+              if (notificationOpensHistory(item.actionType)) {
+                context.pushNamed(RouteNames.history);
+                return;
+              }
+              context.pushNamed(
+                RouteNames.inboxDetail,
+                pathParameters: {'id': item.id},
+              );
+            },
           );
         },
       ),

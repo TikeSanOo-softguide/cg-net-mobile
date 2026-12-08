@@ -5,14 +5,16 @@ import '../../core/widgets/shimmer/shimmer.dart';
 
 /// Placeholder for [AppGlassTabBar] until the list has data.
 class GlassTabBarSkeleton extends StatelessWidget {
-  const GlassTabBarSkeleton({super.key});
+  const GlassTabBarSkeleton({super.key, this.compact = false});
+
+  final bool compact;
 
   @override
   Widget build(BuildContext context) {
-    return const Padding(
-      padding: EdgeInsets.fromLTRB(16, 8, 16, 0),
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
       child: ShimmerBox(
-        height: 50,
+        height: compact ? 36 : 50,
         borderRadius: AppStyle.radiusListCard,
       ),
     );

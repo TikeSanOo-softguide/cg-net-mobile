@@ -62,6 +62,7 @@ class ApiEndpoints {
   static const String broadbandBind = '/broadband-account/bind';
   static const String broadbandUnbind = '/broadband-account/unbind';
   static const String transactions = '/customer/transactions';
+  static const String transactionsSummary = '/customer/transactions/summary';
   static String transactionDetail(String id) => '/customer/transactions/$id';
   static const String profile = '/customer/profile';
   static const String customerPackages = '/customer/packages';

@@ -345,35 +345,55 @@ class _PayBillPageState extends ConsumerState<PayBillPage> {
         );
         ref.invalidate(userProfileProvider);
         ref.invalidate(cachedUserProfileProvider);
-        final pending = PayBillResult.isPendingStatus(paid.status);
+        final review = PayBillResult.isReviewStatus(paid.status);
+        final pending = PayBillResult.isProcessingStatus(paid.status);
         final note = paid.remark.trim().isNotEmpty
             ? paid.remark.trim()
             : _remark.text.trim();
-        final result = pending
-            ? PayBillResult.pending(
+        final result = review
+            ? PayBillResult.review(
                 amountPoints: paid.amountPoints,
                 account: paid.account,
                 serviceType: paid.serviceType,
                 productLabel: paid.productLabel,
                 speed: paid.productSpeed,
                 transactionId: paid.transactionNo,
+                orderNo: paid.orderNo,
                 occurredAt: paid.createdAt,
                 accountName: _quote?.customerName ?? '',
                 remark: note,
               )
-            : PayBillResult.success(
-                amountPoints: paid.amountPoints,
-                account: paid.account,
-                serviceType: paid.serviceType,
-                productLabel: paid.productLabel,
-                speed: paid.productSpeed,
-                transactionId: paid.transactionNo,
-                occurredAt: paid.createdAt,
-                accountName: _quote?.customerName ?? '',
-                remark: note,
-              );
+            : pending
+                ? PayBillResult.pending(
+                    amountPoints: paid.amountPoints,
+                    account: paid.account,
+                    serviceType: paid.serviceType,
+                    productLabel: paid.productLabel,
+                    speed: paid.productSpeed,
+                    transactionId: paid.transactionNo,
+                    orderNo: paid.orderNo,
+                    occurredAt: paid.createdAt,
+                    accountName: _quote?.customerName ?? '',
+                    remark: note,
+                  )
+                : PayBillResult.success(
+                    amountPoints: paid.amountPoints,
+                    account: paid.account,
+                    serviceType: paid.serviceType,
+                    productLabel: paid.productLabel,
+                    speed: paid.productSpeed,
+                    transactionId: paid.transactionNo,
+                    orderNo: paid.orderNo,
+                    occurredAt: paid.createdAt,
+                    accountName: _quote?.customerName ?? '',
+                    remark: note,
+                  );
         context.pushReplacementNamed(
-          pending ? RouteNames.payBillPending : RouteNames.payBillSuccess,
+          review
+              ? RouteNames.payBillReview
+              : pending
+                  ? RouteNames.payBillPending
+                  : RouteNames.payBillSuccess,
           extra: result,
         );
         return;

@@ -46,6 +46,11 @@ class AppStyle {
   static const BorderRadius borderRadiusListCard =
       BorderRadius.all(Radius.circular(radiusListCard));
 
+  /// Status chips (history, month, detail receipts).
+  static const double radiusStatusChip = 4;
+  static const BorderRadius borderRadiusStatusChip =
+      BorderRadius.all(Radius.circular(radiusStatusChip));
+
   static BorderRadius get borderRadiusSm => BorderRadius.circular(radiusSm);
   static BorderRadius get borderRadiusMd => BorderRadius.circular(radiusMd);
   static BorderRadius get borderRadiusLg => BorderRadius.circular(radiusLg);

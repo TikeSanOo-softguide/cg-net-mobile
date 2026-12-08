@@ -72,6 +72,7 @@ class MessageCodes {
   static const pkgKeyUsed = 'MSG-PKG-011';
   static const pkgKeyMismatch = 'MSG-PKG-012';
   static const pkgCannotReplay = 'MSG-PKG-013';
+  static const pkgManualReview = 'MSG-PKG-014';
 
   static const pwdChanged = 'MSG-PWD-001';
   static const pwdChangeExpired = 'MSG-PWD-002';
@@ -87,7 +88,12 @@ class MessageCodes {
   static const ftthAccountMissing = 'MSG-FTTH-004';
   static const ftthBillingFailed = 'MSG-FTTH-005';
   static const ftthPaid = 'MSG-FTTH-008';
+  static const ftthRefunded = 'MSG-FTTH-009';
   static const ftthProcessing = 'MSG-FTTH-010';
+  static const ftthManualReview = 'MSG-FTTH-015';
+
+  static const wltRefunded = 'MSG-WLT-001';
+  static const wltAdjusted = 'MSG-WLT-002';
 
   static const reqCancelled = 'MSG-REQ-001';
   static const reqSubmitted = 'MSG-REQ-002';
@@ -155,6 +161,7 @@ class MessageCodes {
     pkgKeyUsed,
     pkgKeyMismatch,
     pkgCannotReplay,
+    pkgManualReview,
     pwdChanged,
     pwdChangeExpired,
     devRegistered,
@@ -166,7 +173,11 @@ class MessageCodes {
     ftthAccountMissing,
     ftthBillingFailed,
     ftthPaid,
+    ftthRefunded,
     ftthProcessing,
+    ftthManualReview,
+    wltRefunded,
+    wltAdjusted,
     reqCancelled,
     reqSubmitted,
     reqUpdated,

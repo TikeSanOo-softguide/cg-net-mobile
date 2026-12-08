@@ -58,6 +58,7 @@ class PayBillQuote {
 class PayBillReceipt {
   PayBillReceipt({
     required this.transactionNo,
+    this.orderNo = '',
     required this.amount,
     required this.status,
     this.account = '',
@@ -70,6 +71,7 @@ class PayBillReceipt {
   }) : remark = remark ?? '';
 
   final String transactionNo;
+  final String orderNo;
   final String amount;
   final String status;
   final String account;
@@ -89,6 +91,7 @@ class PayBillReceipt {
         : const <String, dynamic>{};
     return PayBillReceipt(
       transactionNo: data['transaction_no']?.toString() ?? '',
+      orderNo: data['order_no']?.toString() ?? '',
       amount: data['amount']?.toString() ?? '',
       status: (data['billing_status'] ?? data['status'])?.toString() ?? '',
       account: data['account']?.toString() ?? '',

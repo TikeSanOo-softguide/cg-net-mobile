@@ -6,6 +6,7 @@ import '../../../components/app_button/app_button.dart';
 import '../../../components/app_card/app_card.dart';
 import '../../../components/app_curved_scaffold/app_curved_scaffold.dart';
 import '../../../core/network/api_error_text.dart';
+import '../../../core/network/message_codes.dart';
 import '../../../core/utils/date_time_format.dart';
 import '../../../core/theme/app_colors/app_colors.dart';
 import '../../../core/theme/app_style/app_style.dart';
@@ -57,7 +58,9 @@ class TopUpResultShell extends StatelessWidget {
             : 'topup.result_failure_title';
     final bodyKey = _isPending
         ? 'topup.result_pending_body'
-        : 'topup.result_failure_body';
+        : _isSuccess
+            ? MessageCodes.locKeyBody(MessageCodes.topupSuccess)
+            : 'topup.result_failure_body';
     final titleColor = _isPending
         ? AppColors.primary
         : _isSuccess
@@ -80,12 +83,12 @@ class TopUpResultShell extends StatelessWidget {
     final bodyText = !_isSuccess
         ? result.errorBodyKey?.tr() ??
             apiMessageText(result.errorBody, fallbackKey: bodyKey)
-        : '';
+        : bodyKey.tr();
     final statusTitle = 'topup.detail_status'.tr();
     final transactionId = result.transactionId.trim();
     final serial = result.serialMasked.trim();
     final amountLabel = result.amountPoints > 0
-        ? '${NumberFormat('#,##0').format(result.amountPoints)} ${'topup.pts'.tr()}'
+        ? '${NumberFormat('#,##0.0', 'en').format(result.amountPoints)} ${'topup.pts'.tr()}'
         : '—';
 
     final detailRows = <(String, String)>[
@@ -170,7 +173,7 @@ class TopUpResultShell extends StatelessWidget {
                         textBaseline: TextBaseline.alphabetic,
                         children: [
                           Text(
-                            '+${NumberFormat('#,##0').format(result.amountPoints)}',
+                            '+${NumberFormat('#,##0.0', 'en').format(result.amountPoints)}',
                             style: AppTheme.english(
                               fontSize: 22,
                               fontWeight: FontWeight.w500,
@@ -192,7 +195,7 @@ class TopUpResultShell extends StatelessWidget {
                         ],
                       ),
                     ],
-                    if (!_isSuccess) ...[
+                    if (bodyText.isNotEmpty) ...[
                       const SizedBox(height: 6),
                       Text(
                         bodyText,
@@ -375,7 +378,7 @@ class _DetailRows extends StatelessWidget {
                               ),
                               decoration: BoxDecoration(
                                 color: statusBackground,
-                                borderRadius: BorderRadius.circular(8),
+                                borderRadius: AppStyle.borderRadiusStatusChip,
                               ),
                               child: Text(
                                 rows[i].$2,

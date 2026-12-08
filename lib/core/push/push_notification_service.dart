@@ -14,6 +14,7 @@ import '../router/app_router/app_router.dart';
 import '../router/route_names/route_names.dart';
 import '../storage/secure_storage/secure_storage.dart';
 import 'in_app_notice.dart';
+import 'notification_open.dart';
 
 class PushNotificationService {
   PushNotificationService(this._ref);
@@ -23,7 +24,7 @@ class PushNotificationService {
   final _subscriptions = <StreamSubscription<dynamic>>[];
   bool _started = false;
   bool _sessionBootstrapCompleted = false;
-  bool _pendingInboxOpen = false;
+  String? _pendingOpenRoute;
 
   /// Must match `default_notification_channel_id` in AndroidManifest.xml.
   static const _channel = AndroidNotificationChannel(
@@ -71,10 +72,11 @@ class PushNotificationService {
 
     _subscriptions
       ..add(FirebaseMessaging.onMessage.listen(_showForeground))
-      ..add(FirebaseMessaging.onMessageOpenedApp.listen((_) => openInbox()))
+      ..add(FirebaseMessaging.onMessageOpenedApp.listen(openFromMessage))
       ..add(messaging.onTokenRefresh.listen(_register));
 
-    if (await messaging.getInitialMessage() != null) openInbox();
+    final initial = await messaging.getInitialMessage();
+    if (initial != null) openFromMessage(initial);
   }
 
   /// Enables authenticated push and inbox calls after session validation.
@@ -84,16 +86,16 @@ class PushNotificationService {
     unawaited(_ref.read(inboxUnreadCountProvider.notifier).refresh());
   }
 
-  bool completeSessionBootstrap({required bool authenticated}) {
+  String? completeSessionBootstrap({required bool authenticated}) {
     _sessionBootstrapCompleted = true;
     if (!authenticated) {
-      _pendingInboxOpen = false;
-      return false;
+      _pendingOpenRoute = null;
+      return null;
     }
 
-    final shouldOpenInbox = _pendingInboxOpen;
-    _pendingInboxOpen = false;
-    return shouldOpenInbox;
+    final route = _pendingOpenRoute;
+    _pendingOpenRoute = null;
+    return route;
   }
 
   /// Sends the current FCM token to the backend when the user is signed in.
@@ -153,18 +155,26 @@ class PushNotificationService {
       // The backend repeats the English title as the body.
       body: body == null || body == message.data['title_en'] ? null : body,
       receivedAt: now,
+      actionType: message.data['action_type'] as String?,
     );
   }
 
-  void openInbox() {
+  void openFromMessage(RemoteMessage message) {
+    openNotification(actionType: message.data['action_type'] as String?);
+  }
+
+  void openInbox() => openNotification();
+
+  void openNotification({String? actionType}) {
+    final route = notificationOpenRoute(actionType);
     if (!_sessionBootstrapCompleted) {
-      _pendingInboxOpen = true;
+      _pendingOpenRoute = route;
       return;
     }
 
     final router = _ref.read(appRouterProvider);
     if (_ref.read(sessionClockProvider).authenticated) {
-      router.go(RoutePaths.inboxList);
+      router.goNamed(route);
     } else {
       router.go(RoutePaths.login);
     }

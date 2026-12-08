@@ -8,6 +8,7 @@ class TopUpResult {
     required this.serialMasked,
     required this.transactionId,
     required this.occurredAt,
+    this.orderNo = '',
     this.errorTitleKey,
     this.errorBodyKey,
     this.errorTitle,
@@ -19,6 +20,7 @@ class TopUpResult {
   final int amountPoints;
   final String serialMasked;
   final String transactionId;
+  final String orderNo;
   final DateTime occurredAt;
 
   /// Localization keys for failure copy (preferred).
@@ -42,6 +44,7 @@ class TopUpResult {
     required int amountPoints,
     required String serialRaw,
     required String transactionId,
+    String orderNo = '',
     DateTime? occurredAt,
   }) {
     return TopUpResult(
@@ -49,6 +52,7 @@ class TopUpResult {
       amountPoints: amountPoints,
       serialMasked: maskSerial(serialRaw),
       transactionId: transactionId,
+      orderNo: orderNo,
       occurredAt: occurredAt ?? DateTime.now(),
     );
   }
@@ -57,6 +61,7 @@ class TopUpResult {
     required int amountPoints,
     required String serialRaw,
     required String transactionId,
+    String orderNo = '',
     DateTime? occurredAt,
     String? errorTitleKey,
     String? errorBodyKey,
@@ -68,6 +73,7 @@ class TopUpResult {
       amountPoints: amountPoints,
       serialMasked: maskSerial(serialRaw),
       transactionId: transactionId,
+      orderNo: orderNo,
       occurredAt: occurredAt ?? DateTime.now(),
       errorTitleKey: errorTitleKey,
       errorBodyKey: errorBodyKey,
@@ -80,6 +86,7 @@ class TopUpResult {
     required int amountPoints,
     required String serialRaw,
     required String transactionId,
+    String orderNo = '',
     DateTime? occurredAt,
   }) {
     return TopUpResult(
@@ -87,6 +94,7 @@ class TopUpResult {
       amountPoints: amountPoints,
       serialMasked: maskSerial(serialRaw),
       transactionId: transactionId,
+      orderNo: orderNo,
       occurredAt: occurredAt ?? DateTime.now(),
     );
   }

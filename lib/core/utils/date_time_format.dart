@@ -69,6 +69,25 @@ String formatDateTimeOf(DateTime? value, {bool isUTC = false}) {
   return _dateTimeDisplay.format(displayDate);
 }
 
+/// Today/Yesterday + 24h time, otherwise `dd/MM HH:mm`.
+String formatHistoryCardDate(
+  DateTime? value, {
+  required String todayLabel,
+  required String yesterdayLabel,
+}) {
+  if (value == null) return '—';
+  final local = value.toLocal();
+  final now = DateTime.now();
+  final today = DateTime(now.year, now.month, now.day);
+  final day = DateTime(local.year, local.month, local.day);
+  final time = DateFormat('HH:mm').format(local);
+  if (day == today) return '$todayLabel $time';
+  if (day == today.subtract(const Duration(days: 1))) {
+    return '$yesterdayLabel $time';
+  }
+  return '${DateFormat('dd/MM').format(local)} $time';
+}
+
 String formatReceiptDateTime(DateTime? value) {
   if (value == null) return '—';
   return _receiptDateTime.format(value.toLocal());

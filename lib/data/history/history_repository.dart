@@ -43,6 +43,46 @@ class HistoryRepository {
     );
   }
 
+  Future<({num incoming, num outgoing})> fetchFlowTotals({
+    required DateTime from,
+    required DateTime to,
+    CancelToken? cancelToken,
+  }) async {
+    try {
+      final response = await _dio.get<dynamic>(
+        ApiEndpoints.transactionsSummary,
+        queryParameters: {
+          'from': DateTime(from.year, from.month, from.day)
+              .toIso8601String()
+              .split('T')
+              .first,
+          'to': DateTime(to.year, to.month, to.day)
+              .toIso8601String()
+              .split('T')
+              .first,
+        },
+        cancelToken: cancelToken,
+      );
+      final data = response.data;
+      final map = data is Map && data['data'] is Map
+          ? Map<String, dynamic>.from(data['data'] as Map)
+          : data is Map
+              ? Map<String, dynamic>.from(data)
+              : <String, dynamic>{};
+      return (
+        incoming: _toNum(map['in']),
+        outgoing: _toNum(map['out']),
+      );
+    } on DioException catch (error) {
+      throw ApiException.fromDio(error);
+    }
+  }
+
+  num _toNum(Object? value) {
+    if (value is num) return value;
+    return num.tryParse(value?.toString() ?? '') ?? 0;
+  }
+
   Future<HistoryModel> fetchById(
     String id, {
     CancelToken? cancelToken,
@@ -136,6 +176,12 @@ class HistoryRepository {
             final itemType = item['type']?.toString().trim().toLowerCase() ?? '';
             if (normalizedType.toLowerCase() == 'ftth_bill') {
               return itemType == 'ftth_bill' || itemType == 'cg_bill';
+            }
+            if (normalizedType.toLowerCase() == 'topup') {
+              return itemType == 'topup' ||
+                  itemType == 'refund' ||
+                  itemType == 'adjustment' ||
+                  itemType == 'adjust';
             }
             return itemType == normalizedType.toLowerCase();
           })

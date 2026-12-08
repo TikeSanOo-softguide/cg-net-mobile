@@ -11,11 +11,13 @@ class PackageBuyApiResult {
     required this.isSuccess,
     this.message,
     this.transactionNo,
+    this.orderNo,
   });
 
   final bool isSuccess;
   final String? message;
   final String? transactionNo;
+  final String? orderNo;
 }
 
 class PackageBuyRepository {
@@ -49,6 +51,7 @@ class PackageBuyRepository {
         transactionNo: root['transaction_no']?.toString() ??
             data['transaction_no']?.toString() ??
             data['id']?.toString(),
+        orderNo: root['order_no']?.toString() ?? data['order_no']?.toString(),
       );
     } on DioException catch (error) {
       throw ApiException.fromDio(error);

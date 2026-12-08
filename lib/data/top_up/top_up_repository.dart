@@ -31,6 +31,7 @@ class TopUpAccountResult {
     this.amountPoints,
     this.balancePoints,
     this.transactionNo,
+    this.orderNo,
   });
 
   final bool isSuccess;
@@ -38,6 +39,7 @@ class TopUpAccountResult {
   final int? amountPoints;
   final int? balancePoints;
   final String? transactionNo;
+  final String? orderNo;
 }
 
 class TopUpRepository {
@@ -88,6 +90,8 @@ class TopUpRepository {
         balancePoints: _toInt(root['balance']) ?? _toInt(nestedData['balance']),
         transactionNo: root['transaction_no']?.toString() ??
             nestedData['transaction_no']?.toString(),
+        orderNo: root['order_no']?.toString() ??
+            nestedData['order_no']?.toString(),
       );
     } on DioException catch (error) {
       final responseData = _asMap(error.response?.data);

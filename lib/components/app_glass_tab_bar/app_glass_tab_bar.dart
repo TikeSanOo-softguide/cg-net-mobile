@@ -11,14 +11,17 @@ class AppGlassTabBar extends StatelessWidget {
     super.key,
     required this.controller,
     required this.labels,
+    this.compact = false,
   });
 
   final TabController controller;
   final List<String> labels;
+  final bool compact;
 
-  static const double _height = 50;
-  static const double _pad = 4;
-  static const double _pillInsetV = 3;
+  double get _height => compact ? 36 : 50;
+  double get _pad => compact ? 3 : 4;
+  double get _pillInsetV => compact ? 2 : 3;
+  double get _fontSize => compact ? 12 : 15;
 
   @override
   Widget build(BuildContext context) {
@@ -27,7 +30,7 @@ class AppGlassTabBar extends StatelessWidget {
     return Container(
       key: ValueKey('glass-tabs-$locale'),
       height: _height,
-      padding: const EdgeInsets.all(_pad),
+      padding: EdgeInsets.all(_pad),
       decoration: BoxDecoration(
         color: AppColors.surface,
         borderRadius: AppStyle.borderRadiusListCard,
@@ -57,7 +60,7 @@ class AppGlassTabBar extends StatelessWidget {
                       child: DecoratedBox(
                         decoration: BoxDecoration(
                           color: AppColors.primaryLight,
-                          borderRadius: BorderRadius.circular(8),
+                          borderRadius: BorderRadius.circular(compact ? 6 : 8),
                         ),
                       ),
                     ),
@@ -77,7 +80,7 @@ class AppGlassTabBar extends StatelessWidget {
                                   curve: Curves.easeOutCubic,
                                 );
                               },
-                              borderRadius: BorderRadius.circular(8),
+                              borderRadius: BorderRadius.circular(compact ? 6 : 8),
                               splashColor: Colors.transparent,
                               highlightColor: Colors.transparent,
                               child: SizedBox(
@@ -94,7 +97,7 @@ class AppGlassTabBar extends StatelessWidget {
                                         maxLines: 1,
                                         softWrap: false,
                                         style: AppTheme.english(
-                                          fontSize: 15,
+                                          fontSize: _fontSize,
                                           fontWeight: FontWeight.w500,
                                           color: Color.lerp(
                                             AppColors.textMuted,

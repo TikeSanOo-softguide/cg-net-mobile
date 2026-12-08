@@ -83,6 +83,7 @@ void main() {
   test('keeps the local session when the logout API fails', () async {
     const error = ApiException(ApiFailure.server);
     final preferences = await _mockSharedPreferences();
+    final events = <String>[];
     final storage = _TestSecureStorage();
     final push = _TestPushNotificationService(events);
     final container = ProviderContainer(
@@ -121,6 +122,7 @@ void main() {
 
   test('clears the local session after the logout API succeeds', () async {
     final preferences = await _mockSharedPreferences();
+    final events = <String>[];
     final storage = _TestSecureStorage();
     final push = _TestPushNotificationService(events);
     final container = ProviderContainer(

@@ -24,8 +24,11 @@ import '../../../pages/home/top_up/top_up_failure_page.dart';
 import '../../../pages/home/top_up/top_up_page.dart';
 import '../../../pages/home/top_up/top_up_pending_page.dart';
 import '../../../pages/home/top_up/top_up_result.dart';
+import '../../../pages/home/history/wallet_ledger_result.dart';
+import '../../../pages/home/history/wallet_ledger_result_page.dart';
 import '../../../pages/home/pay_bill/pay_bill_pending_page.dart';
 import '../../../pages/home/pay_bill/pay_bill_result.dart';
+import '../../../pages/home/pay_bill/pay_bill_review_page.dart';
 import '../../../pages/home/pay_bill/pay_bill_success_page.dart';
 import '../../../pages/home/top_up/top_up_success_page.dart';
 import '../../../pages/inbox/inbox_detail/inbox_detail_page.dart';
@@ -33,7 +36,9 @@ import '../../../pages/inbox/inbox_list/inbox_list_page.dart';
 import '../../../pages/launch/advertisement/advertisement_page.dart';
 import '../../../pages/launch/skip_timer_image/skip_timer_image_page.dart';
 import '../../../pages/package/package_detail/package_buy_failure_page.dart';
+import '../../../pages/package/package_detail/package_buy_processing_page.dart';
 import '../../../pages/package/package_detail/package_buy_result.dart';
+import '../../../pages/package/package_detail/package_buy_review_page.dart';
 import '../../../pages/package/package_detail/package_buy_success_page.dart';
 import '../../../pages/package/package_detail/package_detail_page.dart';
 import '../../../pages/package/package_list/package_list_page.dart';
@@ -355,6 +360,38 @@ final appRouterProvider = Provider<GoRouter>((ref) {
         },
       ),
       GoRoute(
+        path: RoutePaths.packageBuyProcessing,
+        name: RouteNames.packageBuyProcessing,
+        parentNavigatorKey: _rootNavigatorKey,
+        pageBuilder: (context, state) {
+          final result = state.extra;
+          final Widget child;
+          if (result is! PackageBuyResult ||
+              result.status != PackageBuyTxnStatus.processing) {
+            child = const NotFoundPage();
+          } else {
+            child = PackageBuyProcessingPage(result: result);
+          }
+          return slidePage(key: state.pageKey, child: child);
+        },
+      ),
+      GoRoute(
+        path: RoutePaths.packageBuyReview,
+        name: RouteNames.packageBuyReview,
+        parentNavigatorKey: _rootNavigatorKey,
+        pageBuilder: (context, state) {
+          final result = state.extra;
+          final Widget child;
+          if (result is! PackageBuyResult ||
+              result.status != PackageBuyTxnStatus.review) {
+            child = const NotFoundPage();
+          } else {
+            child = PackageBuyReviewPage(result: result);
+          }
+          return slidePage(key: state.pageKey, child: child);
+        },
+      ),
+      GoRoute(
         path: RoutePaths.payBillSuccess,
         name: RouteNames.payBillSuccess,
         parentNavigatorKey: _rootNavigatorKey,
@@ -388,6 +425,40 @@ final appRouterProvider = Provider<GoRouter>((ref) {
             child = const NotFoundPage();
           } else {
             child = PayBillPendingPage(result: result);
+          }
+          return slidePage(key: state.pageKey, child: child);
+        },
+      ),
+      GoRoute(
+        path: RoutePaths.payBillReview,
+        name: RouteNames.payBillReview,
+        parentNavigatorKey: _rootNavigatorKey,
+        pageBuilder: (context, state) {
+          final result = state.extra;
+          final Widget child;
+          if (result is! PayBillResult ||
+              result.status != PayBillTxnStatus.review) {
+            child = const NotFoundPage();
+          } else {
+            child = PayBillReviewPage(result: result);
+          }
+          return slidePage(key: state.pageKey, child: child);
+        },
+      ),
+      GoRoute(
+        path: RoutePaths.walletLedgerDetail,
+        name: RouteNames.walletLedgerDetail,
+        parentNavigatorKey: _rootNavigatorKey,
+        pageBuilder: (context, state) {
+          final result = state.extra;
+          final Widget child;
+          if (result is! WalletLedgerResult) {
+            child = const NotFoundPage();
+          } else {
+            child = WalletLedgerResultPage(
+              result: result,
+              showPrimary: state.uri.queryParameters['hideDone'] != '1',
+            );
           }
           return slidePage(key: state.pageKey, child: child);
         },

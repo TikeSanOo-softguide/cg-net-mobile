@@ -72,7 +72,7 @@ class ServicePlaceholderPage extends StatelessWidget {
     if (serviceId == 'pay_bill') {
       return const PayBillPage();
     }
-    if (serviceId == 'history') {
+    if (serviceId == 'history' || serviceId == 'check_bill') {
       return const ServiceHistoryPage();
     }
 

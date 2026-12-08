@@ -4,12 +4,12 @@ import 'package:flutter/material.dart';
 import '../../../components/app_button/app_button.dart';
 import '../../../components/app_card/app_card.dart';
 import '../../../components/app_curved_scaffold/app_curved_scaffold.dart';
-import '../../../core/network/api_error_text.dart';
 import '../../../core/network/message_codes.dart';
 import '../../../core/utils/date_time_format.dart';
 import '../../../core/theme/app_colors/app_colors.dart';
 import '../../../core/theme/app_style/app_style.dart';
 import '../../../core/theme/app_theme/app_theme.dart';
+import '../../../components/quick_action_icon_chip/quick_action_icon_chip.dart';
 import 'package_buy_result.dart';
 
 const _successGreen = Color(0xFF3D7A12);
@@ -43,32 +43,59 @@ class PackageBuyResultShell extends StatelessWidget {
   final bool showPrimary;
 
   bool get _isSuccess => result.status == PackageBuyTxnStatus.success;
+  bool get _isProcessing => result.status == PackageBuyTxnStatus.processing;
+  bool get _isReview => result.status == PackageBuyTxnStatus.review;
+  bool get _isFailure => result.status == PackageBuyTxnStatus.failure;
 
   @override
   Widget build(BuildContext context) {
-    final iconBg = _isSuccess ? _successSoft : _failureSoft;
-    final titleColor = _isSuccess ? _successGreen : _failureRed;
+    final titleColor = _isSuccess
+        ? _successGreen
+        : _isProcessing
+            ? QuickActionIconChip.processingAccent
+            : _isReview
+                ? QuickActionIconChip.reviewAccent
+                : _failureRed;
     final titleText = _isSuccess
         ? MessageCodes.locKey(MessageCodes.pkgPurchased).tr()
-        : result.errorTitleKey?.tr() ??
-            apiMessageText(
-              result.errorTitle,
-              fallbackKey:
-                  result.errorTitleKey ?? 'package.result_failure_title',
-            );
-    final bodyText = result.errorBodyKey?.tr() ??
-        apiMessageText(
-          result.errorBody,
-          fallbackKey: result.errorBodyKey ?? 'package.result_failure_body',
-        );
+        : _isProcessing
+            ? MessageCodes.locKey(MessageCodes.pkgProcessing).tr()
+            : _isReview
+                ? MessageCodes.locKey(MessageCodes.pkgManualReview).tr()
+                : (result.errorTitleKey ??
+                        MessageCodes.locKey(MessageCodes.pkgActivationRefunded))
+                    .tr();
+    final bodyText = _isSuccess
+        ? MessageCodes.locKeyBody(MessageCodes.pkgPurchased).tr()
+        : _isProcessing
+            ? MessageCodes.locKeyBody(MessageCodes.pkgProcessing).tr()
+            : _isReview
+                ? MessageCodes.locKeyBody(MessageCodes.pkgManualReview).tr()
+                : (result.errorBodyKey ??
+                        MessageCodes.locKeyBody(
+                          MessageCodes.pkgActivationRefunded,
+                        ))
+                    .tr();
     final when = formatReceiptDateTime(result.occurredAt);
     final priceLabel =
-        '${NumberFormat('#,##0').format(result.pricePoints)} ${'topup.pts'.tr()}';
+        '${NumberFormat('#,##0.0', 'en').format(result.pricePoints)} ${'topup.pts'.tr()}';
     final statusTitle = 'package.detail_status'.tr();
     final statusLabel = _isSuccess
         ? 'package.status_completed'.tr()
-        : 'package.status_failed'.tr();
+        : _isProcessing
+            ? 'package.status_processing'.tr()
+            : _isReview
+                ? 'package.status_review'.tr()
+                : 'package.status_failed'.tr();
+    final statusBackground = _isSuccess
+        ? _successSoft
+        : _isProcessing
+            ? QuickActionIconChip.processingSoft
+            : _isReview
+                ? QuickActionIconChip.reviewSoft
+                : _failureSoft;
     final transactionId = result.transactionId.trim();
+    final orderNo = result.orderNo.trim();
     final packageName = result.packageTitle.trim();
     final duration = result.duration?.trim() ?? '';
 
@@ -78,6 +105,10 @@ class PackageBuyResultShell extends StatelessWidget {
       (
         'package.detail_txn'.tr(),
         transactionId.isEmpty ? '—' : transactionId,
+      ),
+      (
+        'package.detail_order_no'.tr(),
+        orderNo.isEmpty ? '—' : orderNo,
       ),
       (
         'package.package_name'.tr(),
@@ -99,21 +130,42 @@ class PackageBuyResultShell extends StatelessWidget {
             height: 43,
             fit: BoxFit.contain,
           )
-        : Container(
-            width: 43,
-            height: 43,
-            alignment: Alignment.center,
-            decoration: BoxDecoration(
-              color: iconBg,
-              borderRadius: BorderRadius.circular(8),
-            ),
-            child: Image.asset(
-              _failureIconAsset,
-              width: 28,
-              height: 28,
-              fit: BoxFit.contain,
-            ),
-          );
+        : _isProcessing || _isReview
+            ? Container(
+                width: 43,
+                height: 43,
+                alignment: Alignment.center,
+                decoration: BoxDecoration(
+                  color: statusBackground,
+                  borderRadius: BorderRadius.circular(8),
+                ),
+                child: ColorFiltered(
+                  colorFilter: ColorFilter.mode(titleColor, BlendMode.srcIn),
+                  child: Image.asset(
+                    _isReview
+                        ? QuickActionIconChip.reviewAsset
+                        : QuickActionIconChip.processingAsset,
+                    width: 28,
+                    height: 28,
+                    fit: BoxFit.contain,
+                  ),
+                ),
+              )
+            : Container(
+                width: 43,
+                height: 43,
+                alignment: Alignment.center,
+                decoration: BoxDecoration(
+                  color: _failureSoft,
+                  borderRadius: BorderRadius.circular(8),
+                ),
+                child: Image.asset(
+                  _failureIconAsset,
+                  width: 28,
+                  height: 28,
+                  fit: BoxFit.contain,
+                ),
+              );
 
     return AppCurvedScaffold(
       title: Text('package.detail_page_title'.tr()),
@@ -145,7 +197,7 @@ class PackageBuyResultShell extends StatelessWidget {
                         letterSpacing: 0.5,
                       ),
                     ),
-                    if (_isSuccess && result.pricePoints > 0) ...[
+                    if (!_isFailure && result.pricePoints > 0) ...[
                       const SizedBox(height: 8),
                       Row(
                         mainAxisSize: MainAxisSize.min,
@@ -153,7 +205,7 @@ class PackageBuyResultShell extends StatelessWidget {
                         textBaseline: TextBaseline.alphabetic,
                         children: [
                           Text(
-                            '-${NumberFormat('#,##0').format(result.pricePoints)}',
+                            '-${NumberFormat('#,##0.0', 'en').format(result.pricePoints)}',
                             style: AppTheme.english(
                               fontSize: 22,
                               fontWeight: FontWeight.w500,
@@ -199,8 +251,7 @@ class PackageBuyResultShell extends StatelessWidget {
                       rows: detailRows,
                       statusTitle: statusTitle,
                       statusColor: titleColor,
-                      statusBackground:
-                          _isSuccess ? _successSoft : _failureSoft,
+                      statusBackground: statusBackground,
                     ),
                     if (showPrimary) ...[
                       const SizedBox(height: 40),
@@ -356,7 +407,7 @@ class _DetailRows extends StatelessWidget {
                               padding: const EdgeInsets.fromLTRB(8, 2, 6, 2),
                               decoration: BoxDecoration(
                                 color: statusBackground,
-                                borderRadius: BorderRadius.circular(8),
+                                borderRadius: AppStyle.borderRadiusStatusChip,
                               ),
                               child: Text(
                                 rows[i].$2,

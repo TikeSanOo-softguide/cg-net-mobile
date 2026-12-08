@@ -9,6 +9,7 @@ import '../../../components/app_card/app_card.dart';
 import '../../../components/app_curved_scaffold/app_curved_scaffold.dart';
 import '../../../components/app_refresh_indicator/app_refresh_indicator.dart';
 import '../../../core/network/message_codes.dart';
+import '../pay_bill/pay_bill_result.dart';
 import '../../../core/theme/app_colors/app_colors.dart';
 import '../../../core/theme/app_theme/app_theme.dart';
 import '../../../data/history/history_repository.dart';
@@ -206,25 +207,35 @@ ActivityItem _activityFromHistory(HistoryModel detail, ActivityItem previous) {
   final status = detail.status.toLowerCase();
   final known = type == 'topup' ||
       type == 'refund' ||
+      type == 'adjustment' ||
+      type == 'adjust' ||
       type == 'wifi_package' ||
       type == 'ftth_bill' ||
       type == 'cg_bill';
   final kind = switch (type) {
-    'topup' || 'refund' => ActivityKind.topUp,
+    'topup' || 'refund' || 'adjustment' || 'adjust' => ActivityKind.topUp,
     'wifi_package' => ActivityKind.package,
     'ftth_bill' || 'cg_bill' => ActivityKind.bill,
     _ => previous.kind,
   };
   final titleKey = detail.titleCode.isNotEmpty
       ? MessageCodes.locKey(detail.titleCode)
-      : known
-          ? _fallbackTitleKey(kind, status)
-          : previous.titleKey;
+      : type == 'refund'
+          ? MessageCodes.locKey(MessageCodes.wltRefunded)
+          : type == 'adjustment' || type == 'adjust'
+              ? MessageCodes.locKey(MessageCodes.wltAdjusted)
+              : known
+                  ? _fallbackTitleKey(kind, status)
+                  : previous.titleKey;
   final subtitleKey = detail.descriptionCode.isNotEmpty
       ? MessageCodes.locKeyBody(detail.descriptionCode)
-      : known
-          ? _fallbackBodyKey(kind, status)
-          : previous.subtitleKey;
+      : type == 'refund'
+          ? MessageCodes.locKeyBody(MessageCodes.wltRefunded)
+          : type == 'adjustment' || type == 'adjust'
+              ? MessageCodes.locKeyBody(MessageCodes.wltAdjusted)
+              : known
+                  ? _fallbackBodyKey(kind, status)
+                  : previous.subtitleKey;
   final hasDirection = detail.direction.isNotEmpty;
 
   return ActivityItem(
@@ -250,9 +261,19 @@ String _fallbackTitleKey(ActivityKind kind, String status) {
   return switch (kind) {
     ActivityKind.topUp => 'history.item_topup_title',
     ActivityKind.package => status == 'failed'
-        ? 'history.item_package_fail_title'
-        : 'history.item_package_success_title',
-    ActivityKind.bill => 'history.item_bill_title',
+        ? MessageCodes.locKey(MessageCodes.pkgActivationRefunded)
+        : status == 'review'
+            ? MessageCodes.locKey(MessageCodes.pkgManualReview)
+            : PayBillResult.isPendingStatus(status)
+                ? MessageCodes.locKey(MessageCodes.pkgProcessing)
+                : MessageCodes.locKey(MessageCodes.pkgPurchased),
+    ActivityKind.bill => status == 'failed'
+        ? MessageCodes.locKey(MessageCodes.ftthRefunded)
+        : status == 'review'
+            ? MessageCodes.locKey(MessageCodes.ftthManualReview)
+            : PayBillResult.isPendingStatus(status)
+                ? MessageCodes.locKey(MessageCodes.ftthProcessing)
+                : MessageCodes.locKey(MessageCodes.ftthPaid),
   };
 }
 
@@ -260,8 +281,18 @@ String _fallbackBodyKey(ActivityKind kind, String status) {
   return switch (kind) {
     ActivityKind.topUp => 'history.item_topup_body',
     ActivityKind.package => status == 'failed'
-        ? 'history.item_package_fail_body'
-        : 'history.item_package_success_body',
-    ActivityKind.bill => 'history.item_bill_body',
+        ? MessageCodes.locKeyBody(MessageCodes.pkgActivationRefunded)
+        : status == 'review'
+            ? MessageCodes.locKeyBody(MessageCodes.pkgManualReview)
+            : PayBillResult.isPendingStatus(status)
+                ? MessageCodes.locKeyBody(MessageCodes.pkgProcessing)
+                : MessageCodes.locKeyBody(MessageCodes.pkgPurchased),
+    ActivityKind.bill => status == 'failed'
+        ? MessageCodes.locKeyBody(MessageCodes.ftthRefunded)
+        : status == 'review'
+            ? MessageCodes.locKeyBody(MessageCodes.ftthManualReview)
+            : PayBillResult.isPendingStatus(status)
+                ? MessageCodes.locKeyBody(MessageCodes.ftthProcessing)
+                : MessageCodes.locKeyBody(MessageCodes.ftthPaid),
   };
 }

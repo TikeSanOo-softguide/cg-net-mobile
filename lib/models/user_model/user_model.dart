@@ -15,6 +15,7 @@ class InboxMessageModel {
     this.imageUrl,
     this.isRead = false,
     this.isFailure = false,
+    this.actionType,
   });
 
   final String id;
@@ -28,6 +29,7 @@ class InboxMessageModel {
   final InboxCategory category;
   final bool isRead;
   final bool isFailure;
+  final String? actionType;
 
   InboxMessageModel copyWith({bool? isRead}) {
     return InboxMessageModel(
@@ -42,6 +44,7 @@ class InboxMessageModel {
       imageUrl: imageUrl,
       isRead: isRead ?? this.isRead,
       isFailure: isFailure,
+      actionType: actionType,
     );
   }
 
@@ -74,6 +77,7 @@ class InboxMessageModel {
       category: category,
       isRead: json['is_read'] == true,
       isFailure: json['is_failure'] == true,
+      actionType: json['action_type']?.toString(),
     );
   }
 
@@ -91,6 +95,7 @@ class InboxMessageModel {
       },
       'is_read': isRead,
       'is_failure': isFailure,
+      'action_type': actionType,
     };
   }
 

@@ -7,7 +7,7 @@ import 'package:flutter_test/flutter_test.dart';
 void main() {
   Future<ProviderContainer> pumpHost(
     WidgetTester tester, {
-    required VoidCallback onTap,
+    required ValueChanged<InAppNotice> onTap,
   }) async {
     final container = ProviderContainer();
     addTearDown(container.dispose);
@@ -34,7 +34,7 @@ void main() {
 
   testWidgets('shows the notice and opens it on tap', (tester) async {
     var taps = 0;
-    final container = await pumpHost(tester, onTap: () => taps++);
+    final container = await pumpHost(tester, onTap: (_) => taps++);
 
     container.read(inAppNoticeProvider.notifier).state = notice('1');
     await tester.pumpAndSettle();
@@ -50,7 +50,7 @@ void main() {
   });
 
   testWidgets('hides itself after the display time', (tester) async {
-    final container = await pumpHost(tester, onTap: () {});
+    final container = await pumpHost(tester, onTap: (_) {});
 
     container.read(inAppNoticeProvider.notifier).state = notice('2');
     await tester.pumpAndSettle();

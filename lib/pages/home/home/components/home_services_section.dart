@@ -25,16 +25,16 @@ class HomeServicesSection extends ConsumerWidget {
           color: const Color(0xFF0100CA),
         ),
         _ServiceItem(
-          id: 'check_bill',
+          id: 'history',
           asset: 'assets/images/services/check_bill.png',
-          label: 'home.service_check'.tr(),
+          label: 'home.service_history'.tr(),
           color: const Color(0xFF0D9488),
         ),
         _ServiceItem(
-          id: 'history',
-          asset: 'assets/images/services/history.png',
-          label: 'home.service_history'.tr(),
-          color: const Color(0xFF7C3AED),
+          id: 'show_room',
+          asset: 'assets/images/services/show_room.png',
+          label: 'home.service_show_room'.tr(),
+          color: const Color(0xFFE11D48),
         ),
         _ServiceItem(
           id: 'installation',
@@ -57,12 +57,6 @@ class HomeServicesSection extends ConsumerWidget {
       ];
 
   List<_ServiceItem> get _extraItems => [
-        _ServiceItem(
-          id: 'show_room',
-          asset: 'assets/images/services/show_room.png',
-          label: 'home.service_show_room'.tr(),
-          color: const Color(0xFFE11D48),
-        ),
         _ServiceItem(
           id: 'change_plan',
           asset: 'assets/images/services/change_plan.png',

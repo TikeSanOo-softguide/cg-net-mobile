@@ -10,6 +10,7 @@ import '../../../core/utils/date_time_format.dart';
 import '../../../core/theme/app_colors/app_colors.dart';
 import '../../../core/theme/app_style/app_style.dart';
 import '../../../core/theme/app_theme/app_theme.dart';
+import '../../../components/quick_action_icon_chip/quick_action_icon_chip.dart';
 import 'pay_bill_result.dart';
 
 const _successGreen = Color(0xFF3D7A12);
@@ -32,35 +33,68 @@ class PayBillResultShell extends StatelessWidget {
   final VoidCallback? onBack;
   final bool showPrimary;
 
-  bool get _isSuccess => result.status == PayBillTxnStatus.success;
   bool get _isPending => result.status == PayBillTxnStatus.pending;
+  bool get _isReview => result.status == PayBillTxnStatus.review;
 
   @override
   Widget build(BuildContext context) {
-    final iconBg = _isPending ? AppColors.primaryLight : _successSoft;
-    final iconColor = _isPending ? AppColors.primary : _successGreen;
-    final titleKey = _isPending
-        ? MessageCodes.locKey(MessageCodes.ftthProcessing)
-        : MessageCodes.locKey(MessageCodes.ftthPaid);
-    final bodyKey = _isPending
-        ? MessageCodes.locKeyBody(MessageCodes.ftthProcessing)
-        : 'home.pay_bill_result_success_body';
-    final titleColor = _isPending ? AppColors.primary : _successGreen;
-    final statusLabel = _isPending
-        ? 'home.pay_bill_status_processing'.tr()
-        : 'home.pay_bill_status_completed'.tr();
+    final iconBg = _isReview
+        ? QuickActionIconChip.reviewSoft
+        : _isPending
+            ? AppColors.primaryLight
+            : _successSoft;
+    final iconColor = _isReview
+        ? QuickActionIconChip.reviewAccent
+        : _isPending
+            ? AppColors.primary
+            : _successGreen;
+    final titleKey = _isReview
+        ? MessageCodes.locKey(MessageCodes.ftthManualReview)
+        : _isPending
+            ? MessageCodes.locKey(MessageCodes.ftthProcessing)
+            : MessageCodes.locKey(MessageCodes.ftthPaid);
+    final titleColor = _isReview
+        ? QuickActionIconChip.reviewAccent
+        : _isPending
+            ? AppColors.primary
+            : _successGreen;
+    final statusLabel = _isReview
+        ? 'home.pay_bill_status_review'.tr()
+        : _isPending
+            ? 'home.pay_bill_status_processing'.tr()
+            : 'home.pay_bill_status_completed'.tr();
+    final statusBackground = _isReview
+        ? QuickActionIconChip.reviewSoft
+        : _isPending
+            ? AppColors.primaryLight
+            : _successSoft;
+    final bodyKey = _isReview
+        ? MessageCodes.locKeyBody(MessageCodes.ftthManualReview)
+        : _isPending
+            ? MessageCodes.locKeyBody(MessageCodes.ftthProcessing)
+            : 'home.pay_bill_result_success_body';
     final titleText = titleKey.tr();
     final bodyText = bodyKey.tr();
     final occurredAt = result.occurredAt;
     final account = result.account.trim();
+    final serviceType = result.serviceType.trim();
     final transactionId = result.transactionId.trim();
+    final orderNo = result.orderNo.trim();
     final remark = result.remark.trim();
 
     final statusTitle = 'home.pay_bill_status'.tr();
     final detailRows = <(String, String)>[
       (
+        'home.pay_bill_detail_type'.tr(),
+        'home.pay_bill_type'.tr(),
+      ),
+      (
         'home.pay_bill_account_number'.tr(),
         account.isEmpty ? '—' : account,
+      ),
+      (
+        'home.pay_bill_service'.tr(),
+        serviceType.isEmpty ? '—' : serviceType,
       ),
       (
         'home.pay_bill_transaction_date'.tr(),
@@ -71,9 +105,13 @@ class PayBillResultShell extends StatelessWidget {
         transactionId.isEmpty ? '—' : transactionId,
       ),
       (
+        'home.pay_bill_order_no'.tr(),
+        orderNo.isEmpty ? '—' : orderNo,
+      ),
+      (
         'home.pay_bill_amount'.tr(),
         result.amountPoints > 0
-            ? '${NumberFormat('#,##0').format(result.amountPoints)} ${'topup.pts'.tr()}'
+            ? '${NumberFormat('#,##0.0', 'en').format(result.amountPoints)} ${'topup.pts'.tr()}'
             : '—',
       ),
       (statusTitle, statusLabel),
@@ -83,7 +121,7 @@ class PayBillResultShell extends StatelessWidget {
       ),
     ];
 
-    final statusIcon = _isPending
+    final statusIcon = _isReview
         ? Container(
             width: 43,
             height: 43,
@@ -92,18 +130,37 @@ class PayBillResultShell extends StatelessWidget {
               color: iconBg,
               borderRadius: BorderRadius.circular(8),
             ),
-            child: Icon(
-              LucideIcons.loader_circle,
-              size: 28,
-              color: iconColor,
+            child: ColorFiltered(
+              colorFilter: ColorFilter.mode(iconColor, BlendMode.srcIn),
+              child: Image.asset(
+                QuickActionIconChip.reviewAsset,
+                width: 28,
+                height: 28,
+                fit: BoxFit.contain,
+              ),
             ),
           )
-        : Image.asset(
-            _successIconAsset,
-            width: 43,
-            height: 43,
-            fit: BoxFit.contain,
-          );
+        : _isPending
+            ? Container(
+                width: 43,
+                height: 43,
+                alignment: Alignment.center,
+                decoration: BoxDecoration(
+                  color: iconBg,
+                  borderRadius: BorderRadius.circular(8),
+                ),
+                child: Icon(
+                  LucideIcons.loader_circle,
+                  size: 28,
+                  color: iconColor,
+                ),
+              )
+            : Image.asset(
+                _successIconAsset,
+                width: 43,
+                height: 43,
+                fit: BoxFit.contain,
+              );
 
     return AppCurvedScaffold(
       title: Text('home.pay_bill_result_title'.tr()),
@@ -135,7 +192,7 @@ class PayBillResultShell extends StatelessWidget {
                         letterSpacing: 0.5,
                       ),
                     ),
-                    if (_isSuccess && result.amountPoints > 0) ...[
+                    if (result.amountPoints > 0) ...[
                       const SizedBox(height: 8),
                       Row(
                         mainAxisSize: MainAxisSize.min,
@@ -143,7 +200,7 @@ class PayBillResultShell extends StatelessWidget {
                         textBaseline: TextBaseline.alphabetic,
                         children: [
                           Text(
-                            '-${NumberFormat('#,##0').format(result.amountPoints)}',
+                            '-${NumberFormat('#,##0.0', 'en').format(result.amountPoints)}',
                             style: AppTheme.english(
                               fontSize: 22,
                               fontWeight: FontWeight.w500,
@@ -165,7 +222,7 @@ class PayBillResultShell extends StatelessWidget {
                         ],
                       ),
                     ],
-                    if (_isPending) ...[
+                    if (_isPending || _isReview) ...[
                       const SizedBox(height: 6),
                       Text(
                         bodyText,
@@ -189,8 +246,7 @@ class PayBillResultShell extends StatelessWidget {
                       rows: detailRows,
                       statusTitle: statusTitle,
                       statusColor: titleColor,
-                      statusBackground:
-                          _isPending ? AppColors.primaryLight : _successSoft,
+                      statusBackground: statusBackground,
                     ),
                     if (showPrimary) ...[
                       const SizedBox(height: 40),
@@ -346,7 +402,7 @@ class _DetailRows extends StatelessWidget {
                               padding: const EdgeInsets.fromLTRB(8, 2, 6, 2),
                               decoration: BoxDecoration(
                                 color: statusBackground,
-                                borderRadius: BorderRadius.circular(8),
+                                borderRadius: AppStyle.borderRadiusStatusChip,
                               ),
                               child: Text(
                                 rows[i].$2,

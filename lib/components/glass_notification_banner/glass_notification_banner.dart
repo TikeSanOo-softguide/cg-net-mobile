@@ -19,7 +19,7 @@ class GlassNotificationHost extends ConsumerStatefulWidget {
   });
 
   final Widget child;
-  final VoidCallback onTap;
+  final ValueChanged<InAppNotice> onTap;
 
   @override
   ConsumerState<GlassNotificationHost> createState() =>
@@ -73,8 +73,9 @@ class _GlassNotificationHostState extends ConsumerState<GlassNotificationHost>
   }
 
   void _handleTap() {
+    final notice = _notice;
     _dismiss();
-    widget.onTap();
+    if (notice != null) widget.onTap(notice);
   }
 
   @override
