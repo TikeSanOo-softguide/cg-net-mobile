@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../../../components/app_card/app_card.dart';
 import '../../../../components/page_skeletons/home_skeletons.dart';
 import '../../../../core/router/route_names/route_names.dart';
 import '../../../../core/theme/app_colors/app_colors.dart';
@@ -137,11 +138,11 @@ class _WidePlanCard extends StatelessWidget {
       );
     }
 
-    return Material(
-      color: AppColors.surface,
-      elevation: 0,
-      borderRadius: BorderRadius.circular(8),
-      clipBehavior: Clip.antiAlias,
+    return AppCard(
+      elevated: false,
+      bordered: false,
+      borderRadius: AppStyle.borderRadiusSm,
+      padding: EdgeInsets.zero,
       child: GestureDetector(
         behavior: HitTestBehavior.opaque,
         onTap: open,

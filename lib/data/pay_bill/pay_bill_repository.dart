@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../core/network/api_endpoints/api_endpoints.dart';
 import '../../core/network/api_exception.dart';
 import '../../core/network/dio_client/dio_client.dart';
+import '../../models/requests/installation_application/installation_application_model.dart';
 
 class PayBillQuote {
   const PayBillQuote({
@@ -20,6 +21,8 @@ class PayBillQuote {
     required this.phone,
     required this.address,
     required this.outstandingAmount,
+    this.monthCycle = 0,
+    this.monthCycleUnit = '',
   });
 
   final String account;
@@ -35,8 +38,32 @@ class PayBillQuote {
   final String phone;
   final String address;
   final num outstandingAmount;
+  final int monthCycle;
+  final String monthCycleUnit;
+
+  PayBillQuote applyProduct(InstallationApplicationOption product) {
+    return PayBillQuote(
+      account: account,
+      serviceType: serviceType,
+      productId: product.productId,
+      productName:
+          product.productName.trim().isEmpty ? productName : product.productName,
+      productLine: productLine,
+      productPrice: product.productPrice,
+      productSpeed: productSpeed,
+      duration: duration,
+      endTime: endTime,
+      customerName: customerName,
+      phone: phone,
+      address: address,
+      outstandingAmount: product.productPrice,
+      monthCycle: product.monthCycle,
+      monthCycleUnit: product.monthCycleUnit,
+    );
+  }
 
   factory PayBillQuote.fromJson(Map<String, dynamic> json) {
+    final cycle = _num(json['month_cycle']).round();
     return PayBillQuote(
       account: json['account']?.toString() ?? '',
       serviceType: json['service_type']?.toString() ?? '',
@@ -51,6 +78,9 @@ class PayBillQuote {
       phone: json['phone']?.toString() ?? '',
       address: json['address']?.toString() ?? '',
       outstandingAmount: _num(json['outstanding_amount']),
+      monthCycle: cycle > 0 ? cycle : _cycleFromDuration(json['duration']?.toString()),
+      monthCycleUnit: json['month_cycle_unit']?.toString() ??
+          _unitFromDuration(json['duration']?.toString()),
     );
   }
 }
@@ -152,9 +182,11 @@ class PayBillRepository {
     required String idempotencyKey,
     required String password,
     String remark = '',
+    String productId = '',
   }) async {
     try {
       final note = remark.trim();
+      final selectedProductId = productId.trim();
       final response = await _dio.post<Map<String, dynamic>>(
         ApiEndpoints.internetBillPay,
         data: {
@@ -163,6 +195,7 @@ class PayBillRepository {
           'idempotency_key': idempotencyKey,
           'password': password,
           if (note.isNotEmpty) 'remark': note,
+          if (selectedProductId.isNotEmpty) 'product_id': selectedProductId,
         },
       );
       return PayBillReceipt.fromJson(response.data ?? {});
@@ -182,6 +215,18 @@ String _text(Object? value) {
 num _num(Object? value) {
   if (value is num) return value;
   return num.tryParse(value?.toString() ?? '') ?? 0;
+}
+
+int _cycleFromDuration(String? raw) {
+  final match = RegExp(r'\d+').firstMatch(raw ?? '');
+  return int.tryParse(match?.group(0) ?? '') ?? 0;
+}
+
+String _unitFromDuration(String? raw) {
+  final text = raw ?? '';
+  if (text.contains('天')) return '天';
+  if (text.contains('月')) return '月';
+  return '';
 }
 
 DateTime? _parseTime(Object? raw) {

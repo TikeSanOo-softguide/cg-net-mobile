@@ -128,14 +128,14 @@ class _OfferCard extends StatelessWidget {
         elevated: false,
         bordered: false,
         color: AppColors.surface,
-        borderRadius: BorderRadius.circular(12),
+        borderRadius: AppStyle.borderRadiusSm,
         padding: EdgeInsets.zero,
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             ClipRRect(
               borderRadius: const BorderRadius.vertical(
-                top: Radius.circular(12),
+                top: Radius.circular(AppStyle.radiusSm),
               ),
               child: SizedBox(
                 height: imageHeight,

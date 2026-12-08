@@ -37,17 +37,17 @@ class HomePlanCard extends StatelessWidget {
       margin: AppStyle.pagePaddingH,
       elevated: false,
       bordered: false,
-      borderRadius: AppStyle.borderRadiusMd,
-      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+      borderRadius: AppStyle.borderRadiusSm,
+      padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 11),
       child: Row(
         children: [
           Container(
-            width: 36,
-            height: 36,
+            width: 35,
+            height: 35,
             alignment: Alignment.center,
             decoration: BoxDecoration(
               color: AppColors.primaryLight,
-              borderRadius: BorderRadius.circular(8),
+              borderRadius: BorderRadius.circular(7),
             ),
             child: ColorFiltered(
               colorFilter: const ColorFilter.mode(
@@ -56,30 +56,32 @@ class HomePlanCard extends StatelessWidget {
               ),
               child: Image.asset(
                 'assets/images/services/subscription.png',
-                width: 22,
-                height: 22,
+                width: 21,
+                height: 21,
                 fit: BoxFit.contain,
                 filterQuality: FilterQuality.high,
               ),
             ),
           ),
-          const SizedBox(width: 12),
+          const SizedBox(width: 11),
           Expanded(
             child: Text(
               'home.my_subscription'.tr(),
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
-              style: AppTheme.english(
+              style: AppTheme.body(
                 color: AppColors.textPrimary,
-                fontSize: 15,
-                fontWeight: FontWeight.w500,
+                weight: FontWeight.w500,
+              ).copyWith(
+                fontSize: 14,
                 height: AppTheme.lineHeightMyanmarSafe,
+                letterSpacing: 0.2,
               ),
             ),
           ),
           const Icon(
             LucideIcons.chevron_right,
-            size: 18,
+            size: 17,
             color: AppColors.textMuted,
           ),
         ],

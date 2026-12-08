@@ -220,112 +220,156 @@ class _HistoryFlowCard extends StatelessWidget {
 
     final incomingValue = incoming ?? 0;
     final outgoingValue = outgoing ?? 0;
-    final netValue = incomingValue - outgoingValue;
-    final netCredit = netValue >= 0;
-    const successGreen = Color(0xFF3D7A12);
-    const successSoft = Color(0xFFE8F5DC);
     const spentColor = Color(0xFFD90000);
-    const spentSoft = Color(0xFFFDE8E8);
-    final netColor = netCredit ? successGreen : spentColor;
-    final netSoft = netCredit ? successSoft : spentSoft;
 
     return Padding(
       padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
       child: AppCard(
         elevated: false,
         bordered: false,
-        padding: const EdgeInsets.fromLTRB(18, 16, 18, 16),
+        padding: EdgeInsets.zero,
         borderRadius: AppStyle.borderRadiusListCard,
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
+        color: AppColors.surface,
+        child: Stack(
           children: [
-            Container(
-              padding: const EdgeInsets.symmetric(
-                horizontal: 10,
-                vertical: 5,
-              ),
-              decoration: BoxDecoration(
-                color: AppColors.primaryLight,
-                borderRadius: AppStyle.borderRadiusStatusChip,
-              ),
-              child: Text(
-                monthLabel,
-                style: AppTheme.english(
-                  fontSize: 11,
-                  fontWeight: FontWeight.w600,
-                  color: AppColors.primary,
-                ),
-              ),
-            ),
-            const SizedBox(height: 14),
-            Row(
-              children: [
-                Expanded(
-                  child: _HistoryFlowSide(
-                    icon: LucideIcons.arrow_down_left,
-                    label: 'history.summary_in'.tr(),
-                    value: loading ? '—' : money(incomingValue, credit: true),
-                    color: successGreen,
-                    alignEnd: false,
-                  ),
-                ),
-                Container(
-                  width: 1,
-                  height: 42,
-                  margin: const EdgeInsets.symmetric(horizontal: 12),
-                  color: AppColors.borderLight,
-                ),
-                Expanded(
-                  child: _HistoryFlowSide(
-                    icon: LucideIcons.arrow_up_right,
-                    label: 'history.summary_out'.tr(),
-                    value: loading ? '—' : money(outgoingValue, credit: false),
-                    color: spentColor,
-                    alignEnd: true,
-                  ),
-                ),
-              ],
-            ),
-            const SizedBox(height: 14),
-            Container(
-              width: double.infinity,
-              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-              decoration: BoxDecoration(
-                color: netSoft,
-                borderRadius: AppStyle.borderRadiusStatusChip,
-              ),
-              child: Row(
+            const Positioned.fill(child: _HistoryDotField()),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(22, 22, 24, 48),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(
-                    'history.summary_net'.tr().toUpperCase(),
-                    style: AppTheme.english(
-                      fontSize: 11,
-                      fontWeight: FontWeight.w600,
-                      letterSpacing: 0.5,
-                      height: 1.2,
-                      color: netColor,
+                  Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 8,
+                      vertical: 3,
                     ),
-                  ),
-                  const SizedBox(width: 10),
-                  Expanded(
+                    decoration: BoxDecoration(
+                      color: AppColors.primaryLight,
+                      borderRadius: AppStyle.borderRadiusStatusChip,
+                    ),
                     child: Text(
-                      loading ? '—' : money(netValue, credit: netCredit),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      textAlign: TextAlign.right,
+                      monthLabel,
                       style: AppTheme.english(
-                        fontSize: 14,
-                        fontWeight: FontWeight.w700,
-                        letterSpacing: -0.2,
-                        height: 1.2,
-                        color: netColor,
+                        fontSize: 10,
+                        fontWeight: FontWeight.w600,
+                        color: AppColors.primary,
                       ),
                     ),
+                  ),
+                  const SizedBox(height: 10),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: _HistoryFlowSide(
+                          icon: LucideIcons.arrow_down_left,
+                          label: 'history.summary_in'.tr(),
+                          value: loading
+                              ? '—'
+                              : money(incomingValue, credit: true),
+                          color: QuickActionIconChip.successAccent,
+                          alignEnd: false,
+                        ),
+                      ),
+                      Container(
+                        width: 1,
+                        height: 42,
+                        margin: const EdgeInsets.symmetric(horizontal: 12),
+                        color: AppColors.borderLight,
+                      ),
+                      Expanded(
+                        child: _HistoryFlowSide(
+                          icon: LucideIcons.arrow_up_right,
+                          label: 'history.summary_out'.tr(),
+                          value: loading
+                              ? '—'
+                              : money(outgoingValue, credit: false),
+                          color: spentColor,
+                          alignEnd: true,
+                        ),
+                      ),
+                    ],
                   ),
                 ],
               ),
             ),
           ],
+        ),
+      ),
+    );
+  }
+}
+
+class _HistoryDotField extends StatelessWidget {
+  const _HistoryDotField();
+
+  /// x, y in -1..1 (Align), size, fade toward primaryLight.
+  static const _dots = <(double x, double y, double size, double fade)>[
+    (-0.9, -0.78, 6, 0.15),
+    (-0.72, -0.86, 4, 0.45),
+    (-0.86, -0.48, 4, 0.5),
+    (0.9, -0.78, 6, 0.15),
+    (0.72, -0.86, 4, 0.45),
+    (0.86, -0.48, 4, 0.5),
+    (-0.9, 0.78, 6, 0.15),
+    (-0.72, 0.86, 4, 0.45),
+    (-0.86, 0.48, 4, 0.5),
+    (0.9, 0.78, 6, 0.15),
+    (0.72, 0.86, 4, 0.45),
+    (0.86, 0.48, 4, 0.5),
+    (-0.22, 0.62, 4, 0.58),
+    (0.26, -0.58, 3, 0.65),
+  ];
+
+  @override
+  Widget build(BuildContext context) {
+    return IgnorePointer(
+      child: Stack(
+        children: [
+          for (final dot in _dots)
+            Align(
+              alignment: Alignment(dot.$1, dot.$2),
+              child: _HistoryDot(
+                size: dot.$3,
+                opacity: 0.9,
+                color: Color.lerp(
+                  AppColors.primaryMuted,
+                  AppColors.primaryLight,
+                  dot.$4,
+                )!,
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+class _HistoryDot extends StatelessWidget {
+  const _HistoryDot({
+    required this.size,
+    this.opacity = 1,
+    this.filled = true,
+    this.color = AppColors.primary,
+  });
+
+  final double size;
+  final double opacity;
+  final bool filled;
+  final Color color;
+
+  @override
+  Widget build(BuildContext context) {
+    return IgnorePointer(
+      ignoring: filled,
+      child: Opacity(
+        opacity: opacity,
+        child: Container(
+          width: size,
+          height: size,
+          decoration: BoxDecoration(
+            shape: BoxShape.circle,
+            color: color,
+          ),
         ),
       ),
     );
@@ -352,8 +396,10 @@ class _HistoryFlowSide extends StatelessWidget {
     final cross = alignEnd
         ? CrossAxisAlignment.end
         : CrossAxisAlignment.start;
+
     return Column(
       crossAxisAlignment: cross,
+      mainAxisSize: MainAxisSize.min,
       children: [
         Row(
           mainAxisSize: MainAxisSize.min,
@@ -407,56 +453,66 @@ class _HistoryPlainTabs extends StatelessWidget {
       animation: controller.animation ?? controller,
       builder: (context, _) {
         final value = controller.animation?.value ?? controller.index.toDouble();
-        return Row(
-          children: [
-            for (var i = 0; i < labels.length; i++)
-              Padding(
-                padding: EdgeInsets.only(right: i == labels.length - 1 ? 0 : 18),
-                child: GestureDetector(
-                  behavior: HitTestBehavior.opaque,
-                  onTap: () {
-                    if (controller.index == i) return;
-                    controller.animateTo(
-                      i,
-                      duration: const Duration(milliseconds: 220),
-                      curve: Curves.easeOutCubic,
-                    );
-                  },
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Text(
-                        labels[i].tr(),
-                        style: AppTheme.english(
-                          fontSize: 13,
-                          fontWeight: FontWeight.w600,
-                          color: Color.lerp(
-                            AppColors.textMuted,
-                            AppColors.primary,
-                            _tabStrength(value, i),
+        return SingleChildScrollView(
+          scrollDirection: Axis.horizontal,
+          child: Row(
+            children: [
+              for (var i = 0; i < labels.length; i++)
+                Padding(
+                  padding:
+                      EdgeInsets.only(right: i == labels.length - 1 ? 0 : 18),
+                  child: GestureDetector(
+                    behavior: HitTestBehavior.opaque,
+                    onTap: () {
+                      if (controller.index == i) return;
+                      controller.animateTo(
+                        i,
+                        duration: const Duration(milliseconds: 220),
+                        curve: Curves.easeOutCubic,
+                      );
+                    },
+                    child: Stack(
+                      alignment: Alignment.bottomCenter,
+                      children: [
+                        Padding(
+                          padding: const EdgeInsets.only(bottom: 8),
+                          child: Text(
+                            labels[i].tr(),
+                            style: AppTheme.english(
+                              fontSize: 13,
+                              fontWeight: FontWeight.w600,
+                              color: Color.lerp(
+                                AppColors.textMuted,
+                                AppColors.primary,
+                                _tabStrength(value, i),
+                              ),
+                              height: 1.2,
+                            ),
                           ),
-                          height: 1.2,
                         ),
-                      ),
-                      const SizedBox(height: 6),
-                      AnimatedContainer(
-                        duration: const Duration(milliseconds: 180),
-                        height: 2,
-                        width: 22,
-                        decoration: BoxDecoration(
-                          color: Color.lerp(
-                            Colors.transparent,
-                            AppColors.primary,
-                            _tabStrength(value, i),
+                        Positioned(
+                          left: 0,
+                          right: 0,
+                          bottom: 0,
+                          child: AnimatedContainer(
+                            duration: const Duration(milliseconds: 180),
+                            height: 2,
+                            decoration: BoxDecoration(
+                              color: Color.lerp(
+                                Colors.transparent,
+                                AppColors.primary,
+                                _tabStrength(value, i),
+                              ),
+                              borderRadius: BorderRadius.circular(2),
+                            ),
                           ),
-                          borderRadius: BorderRadius.circular(2),
                         ),
-                      ),
-                    ],
+                      ],
+                    ),
                   ),
                 ),
-              ),
-          ],
+            ],
+          ),
         );
       },
     );
@@ -598,7 +654,7 @@ class _HistoryList extends ConsumerWidget {
   Widget _emptyState() {
     final (asset, background) = switch (type) {
       'topup' => (
-          QuickActionIconChip.topUpAsset,
+          QuickActionIconChip.topUpHistoryAsset,
           QuickActionIconChip.topUpSoft,
         ),
       'wifi_package' => (
@@ -616,7 +672,11 @@ class _HistoryList extends ConsumerWidget {
     };
     return EmptyState(
       iconAsset: asset,
-      iconTint: type == 'wifi_package' ? AppColors.primary : null,
+      iconTint: type == 'wifi_package'
+          ? AppColors.primary
+          : type == 'topup'
+              ? AppColors.primary
+              : null,
       iconBackground: background,
       title: 'history.empty_title'.tr(),
       message: 'history.empty_body'.tr(),
@@ -640,18 +700,6 @@ bool _canOpen(HistoryModel item) {
 
 String _packageDuration(String cycle, String unit) {
   return [cycle.trim(), unit.trim()].where((part) => part.isNotEmpty).join();
-}
-
-String _firstSentence(String text) {
-  final value = text.trim();
-  if (value.isEmpty) return value;
-  final stop = RegExp(r'^.*?[.။。]').firstMatch(value);
-  if (stop != null) return stop.group(0)!.trim();
-  final comma = RegExp(r'^.*?[，,]').firstMatch(value);
-  if (comma != null) {
-    return comma.group(0)!.replaceAll(RegExp('[，,]\$'), '').trim();
-  }
-  return value;
 }
 
 Future<void> _openDetail(
@@ -904,7 +952,7 @@ class _HistoryRow extends StatelessWidget {
     if (_isReview) return QuickActionIconChip.reviewAsset;
     if (_isProcessing) return QuickActionIconChip.processingAsset;
     return switch (_type) {
-      'topup' => QuickActionIconChip.topUpAsset,
+      'topup' => QuickActionIconChip.topUpHistoryAsset,
       'wifi_package' || 'ftth_bill' || 'cg_bill' =>
         QuickActionIconChip.billAsset,
       'refund' || 'adjustment' || 'adjust' =>
@@ -913,10 +961,17 @@ class _HistoryRow extends StatelessWidget {
     };
   }
 
+  bool get _usesSuccessChip =>
+      (_isTopUp || _isBill || _isPackage) &&
+      !_isFail &&
+      !_isReview &&
+      !_isProcessing;
+
   Color get _iconBackground {
     if (_isFail) return QuickActionIconChip.failSoft;
     if (_isReview) return QuickActionIconChip.reviewSoft;
     if (_isProcessing) return QuickActionIconChip.processingSoft;
+    if (_usesSuccessChip) return QuickActionIconChip.successSoft;
     return switch (_type) {
       'topup' => QuickActionIconChip.topUpSoft,
       'wifi_package' || 'ftth_bill' || 'cg_bill' =>
@@ -931,66 +986,22 @@ class _HistoryRow extends StatelessWidget {
     if (_isFail) return QuickActionIconChip.failAccent;
     if (_isReview) return QuickActionIconChip.reviewAccent;
     if (_isProcessing) return QuickActionIconChip.processingAccent;
+    if (_usesSuccessChip) return QuickActionIconChip.successAccent;
     if (_isTopUp || _isRefundOrAdjust) return AppColors.primary;
     return null;
   }
 
   String get _fallbackTitleKey => switch (_type) {
         'topup' => 'history.item_topup_title',
-        'wifi_package' => _isFail
-            ? MessageCodes.locKey(MessageCodes.pkgActivationRefunded)
-            : _isReview
-                ? MessageCodes.locKey(MessageCodes.pkgManualReview)
-                : _isProcessing
-                    ? MessageCodes.locKey(MessageCodes.pkgProcessing)
-                    : MessageCodes.locKey(MessageCodes.pkgPurchased),
-        'ftth_bill' || 'cg_bill' => _isFail
-            ? MessageCodes.locKey(MessageCodes.ftthRefunded)
-            : _isReview
-                ? MessageCodes.locKey(MessageCodes.ftthManualReview)
-                : _isProcessing
-                    ? MessageCodes.locKey(MessageCodes.ftthProcessing)
-                    : MessageCodes.locKey(MessageCodes.ftthPaid),
+        'wifi_package' => 'history.item_package_title',
+        'ftth_bill' || 'cg_bill' => 'history.item_bill_title',
         'refund' => MessageCodes.locKey(MessageCodes.wltRefunded),
         'adjustment' || 'adjust' =>
           MessageCodes.locKey(MessageCodes.wltAdjusted),
         _ => 'history.tab_all',
       };
 
-  String get _fallbackBodyKey => switch (_type) {
-        'topup' => _isFail
-            ? 'topup.result_failure_body'
-            : _isProcessing || _isReview
-                ? 'topup.result_pending_body'
-                : MessageCodes.locKeyBody(MessageCodes.topupSuccess),
-        'wifi_package' => _isFail
-            ? MessageCodes.locKeyBody(MessageCodes.pkgActivationRefunded)
-            : _isReview
-                ? MessageCodes.locKeyBody(MessageCodes.pkgManualReview)
-                : _isProcessing
-                    ? MessageCodes.locKeyBody(MessageCodes.pkgProcessing)
-                    : MessageCodes.locKeyBody(MessageCodes.pkgPurchased),
-        'ftth_bill' || 'cg_bill' => _isFail
-            ? MessageCodes.locKeyBody(MessageCodes.ftthRefunded)
-            : _isReview
-                ? MessageCodes.locKeyBody(MessageCodes.ftthManualReview)
-                : _isProcessing
-                    ? MessageCodes.locKeyBody(MessageCodes.ftthProcessing)
-                    : MessageCodes.locKeyBody(MessageCodes.ftthPaid),
-        'refund' => MessageCodes.locKeyBody(MessageCodes.wltRefunded),
-        'adjustment' || 'adjust' =>
-          MessageCodes.locKeyBody(MessageCodes.wltAdjusted),
-        _ => 'history.empty_body',
-      };
-
-  Color get _titleColor {
-    if (_isFail) return QuickActionIconChip.failAccent;
-    if (_isReview) return QuickActionIconChip.reviewAccent;
-    if (_isProcessing) return QuickActionIconChip.processingAccent;
-    if (_isTopUp) return AppColors.primary;
-    if (_isSuccess) return AppColors.success;
-    return AppColors.primary;
-  }
+  Color get _titleColor => AppColors.textPrimary;
 
   String? get _statusKey {
     if (!_useDetailedLayout) return null;
@@ -1006,18 +1017,10 @@ class _HistoryRow extends StatelessWidget {
     if (_isFail) return QuickActionIconChip.failAccent;
     if (_isReview) return QuickActionIconChip.reviewAccent;
     if (_isProcessing) return QuickActionIconChip.processingAccent;
-    if (_isRefundOrAdjust) return AppColors.primary;
-    if (_isSuccess) return AppColors.success;
+    if (_isRefundOrAdjust || _isSuccess) {
+      return QuickActionIconChip.successAccent;
+    }
     return AppColors.warning;
-  }
-
-  Color get _statusFill {
-    if (_isFail) return QuickActionIconChip.failSoft;
-    if (_isReview) return QuickActionIconChip.reviewSoft;
-    if (_isProcessing) return QuickActionIconChip.processingSoft;
-    if (_isRefundOrAdjust) return AppColors.primaryLight;
-    if (_isSuccess) return const Color(0xFFE5F4EC);
-    return const Color(0xFFFFF1E0);
   }
 
   @override
@@ -1027,9 +1030,6 @@ class _HistoryRow extends StatelessWidget {
         ? _fallbackTitleKey.tr()
         : MessageCodes.locKey(item.titleCode).tr();
     final statusKey = _statusKey;
-    final body = _useDetailedLayout || item.descriptionCode.isEmpty
-        ? _fallbackBodyKey.tr()
-        : MessageCodes.locKeyBody(item.descriptionCode).tr();
     final amount = item.amount == null
         ? '-'
         : '${_isCredit ? '+' : '-'}${NumberFormat('#,##0.0', 'en').format(item.amount)} ${'topup.pts'.tr()}';
@@ -1040,7 +1040,7 @@ class _HistoryRow extends StatelessWidget {
     );
 
     final titleStyle = AppTheme.english(
-      fontSize: 14,
+      fontSize: 15,
       fontWeight: FontWeight.w500,
       color: _titleColor,
       height: locale.languageCode == 'my'
@@ -1054,7 +1054,7 @@ class _HistoryRow extends StatelessWidget {
       onTap: onTap,
       elevated: false,
       bordered: false,
-      padding: const EdgeInsets.fromLTRB(14, 10, 14, 10),
+      padding: const EdgeInsets.fromLTRB(16, 14, 16, 14),
       borderRadius: AppStyle.borderRadiusListCard,
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.center,
@@ -1063,10 +1063,10 @@ class _HistoryRow extends StatelessWidget {
             asset: _asset,
             background: _iconBackground,
             tint: _iconTint,
-            size: 38,
-            iconSize: 22,
+            size: 42,
+            iconSize: 24,
           ),
-          const SizedBox(width: 12),
+          const SizedBox(width: 8),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -1078,38 +1078,22 @@ class _HistoryRow extends StatelessWidget {
                       child: Text(
                         title,
                         maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
+                        overflow: TextOverflow.clip,
                         style: titleStyle,
                       ),
                     ),
                     const SizedBox(width: 10),
                     Text(
                       amount,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
                       style: AppTheme.english(
-                        fontSize: 13,
-                        fontWeight: FontWeight.w600,
+                        fontSize: 15,
+                        fontWeight: FontWeight.w700,
                         color: amountColor,
                       ),
                     ),
                   ],
                 ),
-                const SizedBox(height: 5),
-                Text(
-                  _firstSentence(body),
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
-                  style: AppTheme.english(
-                    fontSize: 14,
-                    fontWeight: FontWeight.w400,
-                    color: AppColors.textMuted,
-                    height: locale.languageCode == 'my'
-                        ? AppTheme.lineHeightMyanmarSafe
-                        : 1.35,
-                  ),
-                ),
-                const SizedBox(height: 8),
+                const SizedBox(height: 6),
                 Row(
                   crossAxisAlignment: CrossAxisAlignment.center,
                   children: [
@@ -1117,9 +1101,9 @@ class _HistoryRow extends StatelessWidget {
                       child: Text(
                         date,
                         maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
+                        overflow: TextOverflow.clip,
                         style: AppTheme.english(
-                          fontSize: 12,
+                          fontSize: 11,
                           fontWeight: FontWeight.w500,
                           height: 1.2,
                           color: AppColors.textMuted,
@@ -1128,25 +1112,13 @@ class _HistoryRow extends StatelessWidget {
                     ),
                     if (statusKey != null) ...[
                       const SizedBox(width: 10),
-                      Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 8,
-                          vertical: 2,
-                        ),
-                        decoration: BoxDecoration(
-                          color: _statusFill,
-                          borderRadius: AppStyle.borderRadiusStatusChip,
-                        ),
-                        child: Text(
-                          statusKey.tr(),
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: AppTheme.english(
-                            fontSize: 12,
-                            fontWeight: FontWeight.w500,
-                            height: 1.2,
-                            color: _statusColor,
-                          ),
+                      Text(
+                        statusKey.tr(),
+                        style: AppTheme.english(
+                          fontSize: 10,
+                          fontWeight: FontWeight.w500,
+                          height: 1.2,
+                          color: _statusColor,
                         ),
                       ),
                     ],

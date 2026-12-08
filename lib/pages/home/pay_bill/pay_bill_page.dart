@@ -20,7 +20,6 @@ import '../../../core/network/api_error_text.dart';
 import '../../../core/network/api_exception.dart';
 import '../../../core/network/message_codes.dart';
 import '../../../core/network/offline_navigation.dart';
-import '../../../core/utils/date_time_format.dart';
 import '../../../core/utils/loading_helper.dart';
 import '../../../core/router/route_names/route_names.dart';
 import '../../../core/storage/local_prefs/local_prefs.dart';
@@ -30,8 +29,13 @@ import '../../../core/theme/app_theme/app_theme.dart';
 import '../../../core/utils/api_field_error.dart';
 import '../../../data/pay_bill/pay_bill_repository.dart';
 import '../../../data/profile/profile_repository.dart';
+import '../../../data/requests/installation_application/installation_application_repository.dart';
+import '../../../models/requests/installation_application/installation_application_model.dart';
 import '../../profile/profile/profile_controller.dart';
+import '../../requests/installation_application/installation_plan_catalog.dart';
 import 'pay_bill_result.dart';
+import 'pay_bill_term_page.dart';
+import 'pay_bill_ticket.dart';
 import '../home/bound_broadband_provider.dart';
 
 class PayBillPage extends ConsumerStatefulWidget {
@@ -63,7 +67,7 @@ class _FavoriteAccount {
   }
 }
 
-enum _PayStep { account, confirm, pay }
+enum _PayStep { account, term, confirm, pay }
 
 class _PayBillPageState extends ConsumerState<PayBillPage> {
   static const _favoritesKey = 'pay_bill_favorites_v1';
@@ -81,6 +85,9 @@ class _PayBillPageState extends ConsumerState<PayBillPage> {
   PayBillQuote? _quote;
   String? _payKey;
   List<_FavoriteAccount> _favorites = const [];
+  List<InstallationApplicationOption> _packages = const [];
+  bool _termLoading = false;
+  bool _termFailed = false;
 
   @override
   void initState() {
@@ -174,8 +181,11 @@ class _PayBillPageState extends ConsumerState<PayBillPage> {
             _quote = quote;
             _favorite = saved;
             _payKey = null;
-            _step = _PayStep.confirm;
+            _packages = const [];
+            _termFailed = false;
+            _step = _PayStep.term;
           });
+          await _loadTerms();
           return;
         } on ApiException catch (error) {
           if (!mounted) return;
@@ -309,6 +319,7 @@ class _PayBillPageState extends ConsumerState<PayBillPage> {
                 idempotencyKey: key,
                 password: password,
                 remark: _remark.text.trim(),
+                productId: quote.productId,
               );
         } on ApiException catch (error) {
           if (isUnreachableError(error)) {
@@ -423,6 +434,82 @@ class _PayBillPageState extends ConsumerState<PayBillPage> {
     }
   }
 
+  Future<void> _loadTerms() async {
+    final quote = _quote;
+    if (quote == null) return;
+    setState(() {
+      _termLoading = true;
+      _termFailed = false;
+    });
+    try {
+      final products = await ref
+          .read(installationApplicationRepositoryProvider)
+          .fetchProducts(quote.serviceType);
+      if (!mounted) return;
+      final matched = matchingPayBillProducts(
+        products: products,
+        productLine: quote.productLine,
+        productSpeed: quote.productSpeed,
+      );
+      setState(() {
+        _packages = matched;
+        _termLoading = false;
+        _quote = _quoteWithDefaultCycle(quote, matched);
+      });
+    } catch (_) {
+      if (!mounted) return;
+      setState(() {
+        _termLoading = false;
+        _termFailed = true;
+        _packages = const [];
+      });
+    }
+  }
+
+  PayBillQuote _quoteWithDefaultCycle(
+    PayBillQuote quote,
+    List<InstallationApplicationOption> packages,
+  ) {
+    if (packages.isEmpty) return quote;
+    InstallationApplicationOption? selected;
+    for (final product in packages) {
+      if (product.productId == quote.productId) {
+        selected = product;
+        break;
+      }
+    }
+    if (selected == null && quote.monthCycle > 0) {
+      for (final product in packages) {
+        if (product.monthCycle != quote.monthCycle) continue;
+        if (quote.monthCycleUnit.isNotEmpty &&
+            product.monthCycleUnit != quote.monthCycleUnit) {
+          continue;
+        }
+        selected = product;
+        break;
+      }
+    }
+    selected ??= packages.first;
+    return quote.applyProduct(selected);
+  }
+
+  void _selectCycle(int cycle) {
+    final quote = _quote;
+    if (quote == null) return;
+    final speedMbps = payBillSpeedMbps(quote.productSpeed);
+    final product = matchedProduct(
+      products: _packages,
+      productLine: quote.productLine.trim(),
+      speedMbps: speedMbps > 0 ? speedMbps : null,
+      monthCycle: cycle,
+    );
+    if (product == null) return;
+    setState(() {
+      _payKey = null;
+      _quote = quote.applyProduct(product);
+    });
+  }
+
   String _newKey() {
     final now = DateTime.now().microsecondsSinceEpoch.toRadixString(16);
     final salt = Random().nextInt(0x7fffffff).toRadixString(16);
@@ -430,8 +517,12 @@ class _PayBillPageState extends ConsumerState<PayBillPage> {
   }
 
   void _back() {
-    if (_step == _PayStep.confirm) {
+    if (_step == _PayStep.term) {
       setState(() => _step = _PayStep.account);
+      return;
+    }
+    if (_step == _PayStep.confirm) {
+      setState(() => _step = _PayStep.term);
       return;
     }
     if (_step == _PayStep.pay) {
@@ -483,6 +574,15 @@ class _PayBillPageState extends ConsumerState<PayBillPage> {
                       );
                     },
                   )
+                else if (_step == _PayStep.term && _quote != null)
+                  PayBillTermSheet(
+                    quote: _quote!,
+                    packages: _packages,
+                    loading: _termLoading,
+                    failed: _termFailed,
+                    onRetry: _loadTerms,
+                    onSelectCycle: _selectCycle,
+                  )
                 else if (_step == _PayStep.confirm && _quote != null)
                   _ConfirmCard(
                     quote: _quote!,
@@ -514,6 +614,7 @@ class _PayBillPageState extends ConsumerState<PayBillPage> {
                   child: AppButton(
                     label: switch (_step) {
                       _PayStep.account => 'home.pay_bill_check'.tr(),
+                      _PayStep.term => 'common.continue'.tr(),
                       _PayStep.confirm => 'common.continue'.tr(),
                       _PayStep.pay => 'home.pay_bill_confirm'.tr(),
                     },
@@ -521,12 +622,15 @@ class _PayBillPageState extends ConsumerState<PayBillPage> {
                             _paying ||
                             (_step == _PayStep.account &&
                                 _payMode == 'mine' &&
-                                myAccount.isEmpty))
+                                myAccount.isEmpty) ||
+                            (_step == _PayStep.term && _termLoading))
                         ? null
                         : () {
                             switch (_step) {
                               case _PayStep.account:
                                 _check();
+                              case _PayStep.term:
+                                setState(() => _step = _PayStep.confirm);
                               case _PayStep.confirm:
                                 setState(() => _step = _PayStep.pay);
                               case _PayStep.pay:
@@ -1032,11 +1136,11 @@ class _ConfirmCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return _Ticket(
+    return PayBillTicket(
       label: 'home.pay_bill_outstanding'.tr(),
       amount: quote.outstandingAmount,
       children: [
-        ..._accountLines(quote),
+        ...payBillAccountLines(quote),
         if (showFavorite)
           GestureDetector(
             behavior: HitTestBehavior.opaque,
@@ -1194,214 +1298,15 @@ class _PaymentCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return _Ticket(
+    return PayBillTicket(
       label: 'home.pay_bill_amount'.tr(),
       amount: quote.outstandingAmount,
       children: [
-        ..._accountLines(quote),
+        ...payBillAccountLines(quote),
       ],
     );
   }
 }
 
-
-class _Ticket extends StatelessWidget {
-  const _Ticket({
-    required this.label,
-    required this.amount,
-    required this.children,
-  });
-
-  final String label;
-  final num amount;
-  final List<Widget> children;
-
-  @override
-  Widget build(BuildContext context) {
-    return AppCard(
-      elevated: false,
-      bordered: false,
-      padding: EdgeInsets.zero,
-      borderRadius: AppStyle.borderRadiusListCard,
-      child: Column(
-        children: [
-          Padding(
-            padding: const EdgeInsets.fromLTRB(20, 22, 20, 0),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  label,
-                  style: AppTheme.english(
-                    fontSize: 14,
-                    fontWeight: FontWeight.w500,
-                    color: AppColors.textMuted,
-                  ),
-                ),
-                const SizedBox(height: 8),
-                Row(
-                  crossAxisAlignment: CrossAxisAlignment.baseline,
-                  textBaseline: TextBaseline.alphabetic,
-                  children: [
-                    Text(
-                      NumberFormat('#,##0').format(amount.round()),
-                      style: AppTheme.amount(color: AppColors.primary),
-                    ),
-                    const SizedBox(width: 6),
-                    Text(
-                      'topup.pts'.tr(),
-                      style: AppTheme.english(
-                        fontSize: 14,
-                        fontWeight: FontWeight.w600,
-                        color: AppColors.primary,
-                      ),
-                    ),
-                  ],
-                ),
-              ],
-            ),
-          ),
-          const _TicketPerforation(),
-          Padding(
-            padding: const EdgeInsets.fromLTRB(20, 0, 20, 18),
-            child: Column(children: children),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-class _TicketPerforation extends StatelessWidget {
-  const _TicketPerforation();
-
-  static const _notch = 8.0;
-  static const _gap = 16.0;
-
-  @override
-  Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: _gap),
-      child: SizedBox(
-        height: _notch * 2,
-        child: Stack(
-          clipBehavior: Clip.hardEdge,
-          children: [
-            const Positioned.fill(
-              child: CustomPaint(painter: _DashLinePainter()),
-            ),
-            Align(
-              alignment: Alignment.centerLeft,
-              child: Transform.translate(
-                offset: const Offset(-_notch, 0),
-                child: const _TicketNotch(),
-              ),
-            ),
-            Align(
-              alignment: Alignment.centerRight,
-              child: Transform.translate(
-                offset: const Offset(_notch, 0),
-                child: const _TicketNotch(),
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-class _TicketNotch extends StatelessWidget {
-  const _TicketNotch();
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      width: _TicketPerforation._notch * 2,
-      height: _TicketPerforation._notch * 2,
-      decoration: const BoxDecoration(
-        color: AppColors.background,
-        shape: BoxShape.circle,
-      ),
-    );
-  }
-}
-
-class _DashLinePainter extends CustomPainter {
-  const _DashLinePainter();
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final paint = Paint()
-      ..color = AppColors.paperBorder
-      ..strokeWidth = 1
-      ..style = PaintingStyle.stroke;
-    const dash = 4.0;
-    const gap = 3.0;
-    const inset = 18.0;
-    var x = inset;
-    final y = size.height / 2;
-    final end = size.width - inset;
-    while (x < end) {
-      final next = (x + dash).clamp(x, end);
-      canvas.drawLine(Offset(x, y), Offset(next, y), paint);
-      x += dash + gap;
-    }
-  }
-
-  @override
-  bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
-}
-
-List<Widget> _accountLines(PayBillQuote quote) {
-  final plan = quote.productLine.trim().isNotEmpty
-      ? quote.productLine
-      : quote.productName;
-  return [
-    _line('home.pay_bill_service'.tr(), quote.serviceType),
-    _line('home.pay_bill_account_number'.tr(), quote.account),
-    _line('home.pay_bill_account_name'.tr(), quote.customerName),
-    _line('home.pay_bill_plan'.tr(), plan),
-    _line('home.pay_bill_speed'.tr(), quote.productSpeed),
-    _line('home.pay_bill_duration'.tr(), quote.duration),
-    _line('home.pay_bill_end_time'.tr(), formatReceiptDateTimeText(quote.endTime)),
-  ];
-}
-
-Widget _line(String label, String value, {bool emphasize = false}) {
-  final shown = value.trim().isEmpty ? '—' : value.trim();
-  return Padding(
-    padding: const EdgeInsets.only(bottom: 14),
-    child: Row(
-      crossAxisAlignment: CrossAxisAlignment.center,
-      children: [
-        Expanded(
-          flex: 5,
-          child: Text(
-            label,
-            style: AppTheme.english(
-              fontSize: 14,
-              fontWeight: FontWeight.w500,
-              color: AppColors.textMuted,
-            ),
-          ),
-        ),
-        const SizedBox(width: 10),
-        Expanded(
-          flex: 6,
-          child: Text(
-            shown,
-            textAlign: TextAlign.right,
-            style: AppTheme.english(
-              fontSize: 14,
-              fontWeight: FontWeight.w500,
-              color: emphasize ? AppColors.primary : AppColors.textPrimary,
-            ),
-          ),
-        ),
-      ],
-    ),
-  );
-}
 
 String _serviceLabel(String value) => value == 'CG' ? 'CG Router' : value;

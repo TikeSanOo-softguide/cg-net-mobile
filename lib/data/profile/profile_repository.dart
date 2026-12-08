@@ -149,7 +149,9 @@ class ProfileRepository {
               'phone': profile.phone,
               'name': profile.fullName,
               'status': profile.status,
-              if (profile.username != null) 'username': profile.username,
+              'username': (profile.username?.trim().isNotEmpty ?? false)
+                  ? profile.username!.trim()
+                  : profile.fullName,
             },
             'account': hasBroadbandAccount
                 ? {

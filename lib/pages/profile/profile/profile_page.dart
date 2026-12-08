@@ -108,11 +108,13 @@ class _ProfilePageState extends ConsumerState<ProfilePage> {
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
                               Text(
-                                profile.fullName.isNotEmpty
-                                    ? profile.fullName
-                                    : (profile.accountNumber.isNotEmpty
-                                        ? profile.accountNumber
-                                        : '---'),
+                                (profile.username?.trim().isNotEmpty ?? false)
+                                    ? profile.username!.trim()
+                                    : (profile.fullName.isNotEmpty
+                                        ? profile.fullName
+                                        : (profile.accountNumber.isNotEmpty
+                                            ? profile.accountNumber
+                                            : '---')),
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
                                 style: AppTheme.english(

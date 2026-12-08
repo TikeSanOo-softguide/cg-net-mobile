@@ -94,8 +94,9 @@ class PackageListPage extends ConsumerWidget {
                       onRetry: () => _retry(ref, state),
                     )
               : EmptyState(
-                  iconAsset: QuickActionIconChip.packageAsset,
-                  iconBackground: QuickActionIconChip.packageSoft,
+                  iconAsset: QuickActionIconChip.failAsset,
+                  iconBackground: QuickActionIconChip.failSoft,
+                  iconTint: QuickActionIconChip.failAccent,
                   title: 'common.error'.tr(),
                   message: apiMessageText(state.errorMessage),
                   actionLabel: 'common.retry'.tr(),

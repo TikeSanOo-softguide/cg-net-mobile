@@ -72,16 +72,18 @@ class HomeQuickActions extends ConsumerWidget {
         child: Padding(
           padding: const EdgeInsets.all(8),
           child: Row(
+            crossAxisAlignment: CrossAxisAlignment.center,
             children: [
               for (var i = 0; i < actions.length; i++) ...[
                 if (i > 0)
                   Container(
                     width: 1,
-                    height: 34,
+                    height: 32,
                     margin: const EdgeInsets.symmetric(horizontal: 2),
                     color: AppColors.borderLight,
                   ),
                 Expanded(
+                  flex: i == 1 ? 6 : 5,
                   child: Material(
                     color: Colors.transparent,
                     child: InkWell(
@@ -98,27 +100,30 @@ class HomeQuickActions extends ConsumerWidget {
                       child: SizedBox(
                         height: 44,
                         child: Row(
-                          mainAxisAlignment: MainAxisAlignment.center,
+                          crossAxisAlignment: CrossAxisAlignment.center,
                           children: [
                             QuickActionIconChip(
                               asset: actions[i].$1,
                               background: actions[i].$4,
                               tint: actions[i].$5,
-                              size: 34,
+                              size: 32,
                               iconSize: 18,
                             ),
-                            const SizedBox(width: 6),
+                            const SizedBox(width: 4),
                             Flexible(
                               child: Text(
                                 actions[i].$2,
                                 maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
+                                softWrap: false,
+                                overflow: TextOverflow.clip,
                                 style: AppTheme.captionSm(
                                   color: AppColors.textMuted,
                                 ).copyWith(
                                   fontSize: 12,
                                   fontWeight: FontWeight.w600,
-                                  height: AppStyle.lineHeightBody,
+                                  height: 1.2,
+                                  leadingDistribution:
+                                      TextLeadingDistribution.even,
                                 ),
                               ),
                             ),

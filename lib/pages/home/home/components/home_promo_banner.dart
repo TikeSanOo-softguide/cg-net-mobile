@@ -76,7 +76,7 @@ class _HomePromoBannerState extends ConsumerState<HomePromoBanner> {
       child: AspectRatio(
         aspectRatio: _bannerAspect,
         child: ClipRRect(
-          borderRadius: AppStyle.borderRadiusMd,
+          borderRadius: AppStyle.borderRadiusSm,
           child: Stack(
             fit: StackFit.expand,
             children: [

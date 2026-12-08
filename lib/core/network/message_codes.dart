@@ -91,6 +91,7 @@ class MessageCodes {
   static const ftthRefunded = 'MSG-FTTH-009';
   static const ftthProcessing = 'MSG-FTTH-010';
   static const ftthManualReview = 'MSG-FTTH-015';
+  static const ftthProductUnavailable = 'MSG-FTTH-016';
 
   static const wltRefunded = 'MSG-WLT-001';
   static const wltAdjusted = 'MSG-WLT-002';
@@ -176,6 +177,7 @@ class MessageCodes {
     ftthRefunded,
     ftthProcessing,
     ftthManualReview,
+    ftthProductUnavailable,
     wltRefunded,
     wltAdjusted,
     reqCancelled,

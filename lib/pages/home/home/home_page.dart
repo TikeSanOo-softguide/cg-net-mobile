@@ -48,7 +48,8 @@ class _HomePageState extends ConsumerState<HomePage> {
     final live = ref.read(profileControllerProvider);
     final hasIdentity = live.fullName.isNotEmpty ||
         live.phone.isNotEmpty ||
-        live.accountNumber.isNotEmpty;
+        live.accountNumber.isNotEmpty ||
+        (live.username?.trim().isNotEmpty ?? false);
     if (hasIdentity) return;
     ref.read(profileControllerProvider.notifier).fetchProfile();
   }
@@ -100,10 +101,16 @@ class _HomePageState extends ConsumerState<HomePage> {
     final profileSettled = ref.watch(profileHeaderSettledProvider);
     final hasLiveProfile = liveProfile.fullName.isNotEmpty ||
         liveProfile.phone.isNotEmpty ||
-        liveProfile.accountNumber.isNotEmpty;
+        liveProfile.accountNumber.isNotEmpty ||
+        (liveProfile.username?.trim().isNotEmpty ?? false);
     final displayProfile =
         hasLiveProfile ? liveProfile : cachedProfile.valueOrNull;
-    final phone = displayProfile?.phone.trim() ?? '';
+    final username = (displayProfile?.username?.trim().isNotEmpty ?? false)
+        ? displayProfile!.username!.trim()
+        : (displayProfile?.fullName.trim() ?? '');
+    final phone = displayProfile?.displayPhone.trim().isNotEmpty ?? false
+        ? displayProfile!.displayPhone.trim()
+        : (displayProfile?.phone.trim() ?? '');
     final balance = displayProfile?.walletBalance.trim() ?? '';
     final broadbandAccount =
         ref.watch(boundBroadbandProvider)?.account.trim() ?? '';
@@ -208,7 +215,12 @@ class _HomePageState extends ConsumerState<HomePage> {
               child: ColoredBox(
                 color: AppColors.primary,
                 child: HomePinnedBar(
-                  accountNumber: phone.isNotEmpty
+                  username: username.isNotEmpty
+                      ? username
+                      : profileSettled
+                          ? '—'
+                          : '',
+                  phone: phone.isNotEmpty
                       ? phone
                       : profileSettled
                           ? '—'

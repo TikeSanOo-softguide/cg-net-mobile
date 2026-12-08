@@ -326,7 +326,10 @@ class UserProfileModel {
         userData['user_code']?.toString() ??
         '';
     final status = userData['status']?.toString() ?? 'active';
-    final username = userData['username']?.toString();
+    final usernameRaw = userData['username']?.toString().trim();
+    final username = (usernameRaw != null && usernameRaw.isNotEmpty)
+        ? usernameRaw
+        : (fullName.isNotEmpty ? fullName : null);
     final packages = data['packages'] is List
         ? (data['packages'] as List)
             .whereType<Map>()

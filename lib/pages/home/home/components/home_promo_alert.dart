@@ -55,7 +55,7 @@ class _HomePromoAlertState extends State<HomePromoAlert>
     return Padding(
       padding: AppStyle.pagePaddingH,
       child: ClipRRect(
-        borderRadius: BorderRadius.circular(14),
+        borderRadius: AppStyle.borderRadiusSm,
         child: ColoredBox(
           color: AppColors.primaryLight,
           child: IntrinsicHeight(

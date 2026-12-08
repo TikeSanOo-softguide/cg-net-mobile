@@ -13,7 +13,6 @@ import '../../../components/page_skeletons/activity_skeletons.dart';
 import '../../../core/locale/app_locale_provider.dart';
 import '../../../core/network/api_error_text.dart';
 import '../../../core/network/api_exception.dart';
-import '../../../core/network/message_codes.dart';
 import '../../../core/network/network_recovery_controller.dart';
 import '../../../core/network/offline_navigation.dart';
 import '../../../core/router/route_names/route_names.dart';
@@ -295,8 +294,6 @@ class _ServiceHistoryRow extends StatelessWidget {
   bool get _isProcessing =>
       !_isFail && !_isReview && PayBillResult.isPendingStatus(item.status);
 
-  bool get _isSuccess => _status == 'completed';
-
   String get _asset {
     if (_isFail) return QuickActionIconChip.failAsset;
     if (_isReview) return QuickActionIconChip.reviewAsset;
@@ -308,39 +305,21 @@ class _ServiceHistoryRow extends StatelessWidget {
     if (_isFail) return QuickActionIconChip.failSoft;
     if (_isReview) return QuickActionIconChip.reviewSoft;
     if (_isProcessing) return QuickActionIconChip.processingSoft;
-    return QuickActionIconChip.billSoft;
+    return QuickActionIconChip.successSoft;
   }
 
   Color? get _iconTint {
     if (_isFail) return QuickActionIconChip.failAccent;
     if (_isReview) return QuickActionIconChip.reviewAccent;
     if (_isProcessing) return QuickActionIconChip.processingAccent;
-    return null;
+    return QuickActionIconChip.successAccent;
   }
 
-  String get _titleKey => _isFail
-      ? MessageCodes.locKey(MessageCodes.ftthRefunded)
-      : _isReview
-          ? MessageCodes.locKey(MessageCodes.ftthManualReview)
-          : _isProcessing
-              ? MessageCodes.locKey(MessageCodes.ftthProcessing)
-              : MessageCodes.locKey(MessageCodes.ftthPaid);
+  String get _titleKey => 'history.item_bill_title';
 
-  String get _bodyKey => _isFail
-      ? MessageCodes.locKeyBody(MessageCodes.ftthRefunded)
-      : _isReview
-          ? MessageCodes.locKeyBody(MessageCodes.ftthManualReview)
-          : _isProcessing
-              ? MessageCodes.locKeyBody(MessageCodes.ftthProcessing)
-              : MessageCodes.locKeyBody(MessageCodes.ftthPaid);
+  Color get _titleColor => AppColors.textPrimary;
 
-  Color get _titleColor {
-    if (_isFail) return QuickActionIconChip.failAccent;
-    if (_isReview) return QuickActionIconChip.reviewAccent;
-    if (_isProcessing) return QuickActionIconChip.processingAccent;
-    if (_isSuccess) return AppColors.success;
-    return AppColors.primary;
-  }
+  bool get _isSuccess => _status == 'completed';
 
   String get _statusKey => switch (_status) {
         'completed' => 'history.status_completed',
@@ -353,16 +332,8 @@ class _ServiceHistoryRow extends StatelessWidget {
     if (_isFail) return QuickActionIconChip.failAccent;
     if (_isReview) return QuickActionIconChip.reviewAccent;
     if (_isProcessing) return QuickActionIconChip.processingAccent;
-    if (_isSuccess) return AppColors.success;
+    if (_isSuccess) return QuickActionIconChip.successAccent;
     return AppColors.warning;
-  }
-
-  Color get _statusFill {
-    if (_isFail) return QuickActionIconChip.failSoft;
-    if (_isReview) return QuickActionIconChip.reviewSoft;
-    if (_isProcessing) return QuickActionIconChip.processingSoft;
-    if (_isSuccess) return const Color(0xFFE5F4EC);
-    return const Color(0xFFFFF1E0);
   }
 
   @override
@@ -381,7 +352,7 @@ class _ServiceHistoryRow extends StatelessWidget {
       onTap: onTap,
       elevated: false,
       bordered: false,
-      padding: const EdgeInsets.fromLTRB(14, 10, 14, 10),
+      padding: const EdgeInsets.fromLTRB(16, 14, 16, 14),
       borderRadius: AppStyle.borderRadiusListCard,
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.center,
@@ -390,10 +361,10 @@ class _ServiceHistoryRow extends StatelessWidget {
             asset: _asset,
             background: _iconBackground,
             tint: _iconTint,
-            size: 38,
-            iconSize: 22,
+            size: 42,
+            iconSize: 24,
           ),
-          const SizedBox(width: 12),
+          const SizedBox(width: 8),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -405,9 +376,9 @@ class _ServiceHistoryRow extends StatelessWidget {
                       child: Text(
                         _titleKey.tr(),
                         maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
+                        overflow: TextOverflow.clip,
                         style: AppTheme.english(
-                          fontSize: 14,
+                          fontSize: 15,
                           fontWeight: FontWeight.w500,
                           color: _titleColor,
                           height: locale.languageCode == 'my'
@@ -419,31 +390,15 @@ class _ServiceHistoryRow extends StatelessWidget {
                     const SizedBox(width: 10),
                     Text(
                       amount,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
                       style: AppTheme.english(
-                        fontSize: 13,
-                        fontWeight: FontWeight.w600,
+                        fontSize: 15,
+                        fontWeight: FontWeight.w700,
                         color: const Color(0xFFD90000),
                       ),
                     ),
                   ],
                 ),
-                const SizedBox(height: 5),
-                Text(
-                  _firstSentence(_bodyKey.tr()),
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
-                  style: AppTheme.english(
-                    fontSize: 14,
-                    fontWeight: FontWeight.w400,
-                    color: AppColors.textMuted,
-                    height: locale.languageCode == 'my'
-                        ? AppTheme.lineHeightMyanmarSafe
-                        : 1.35,
-                  ),
-                ),
-                const SizedBox(height: 8),
+                const SizedBox(height: 6),
                 Row(
                   crossAxisAlignment: CrossAxisAlignment.center,
                   children: [
@@ -451,9 +406,9 @@ class _ServiceHistoryRow extends StatelessWidget {
                       child: Text(
                         date,
                         maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
+                        overflow: TextOverflow.clip,
                         style: AppTheme.english(
-                          fontSize: 12,
+                          fontSize: 11,
                           fontWeight: FontWeight.w500,
                           height: 1.2,
                           color: AppColors.textMuted,
@@ -461,25 +416,13 @@ class _ServiceHistoryRow extends StatelessWidget {
                       ),
                     ),
                     const SizedBox(width: 10),
-                    Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 8,
-                        vertical: 2,
-                      ),
-                      decoration: BoxDecoration(
-                        color: _statusFill,
-                        borderRadius: AppStyle.borderRadiusStatusChip,
-                      ),
-                      child: Text(
-                        _statusKey.tr(),
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: AppTheme.english(
-                          fontSize: 12,
-                          fontWeight: FontWeight.w500,
-                          height: 1.2,
-                          color: _statusColor,
-                        ),
+                    Text(
+                      _statusKey.tr(),
+                      style: AppTheme.english(
+                        fontSize: 10,
+                        fontWeight: FontWeight.w500,
+                        height: 1.2,
+                        color: _statusColor,
                       ),
                     ),
                   ],
@@ -491,16 +434,4 @@ class _ServiceHistoryRow extends StatelessWidget {
       ),
     );
   }
-}
-
-String _firstSentence(String text) {
-  final value = text.trim();
-  if (value.isEmpty) return value;
-  final stop = RegExp(r'^.*?[.။。]').firstMatch(value);
-  if (stop != null) return stop.group(0)!.trim();
-  final comma = RegExp(r'^.*?[，,]').firstMatch(value);
-  if (comma != null) {
-    return comma.group(0)!.replaceAll(RegExp('[，,]\$'), '').trim();
-  }
-  return value;
 }

@@ -21,6 +21,8 @@ class QuickActionIconChip extends StatelessWidget {
   final Color? tint;
 
   static const topUpAsset = 'assets/images/quick_actions/top_up.png';
+  static const topUpHistoryAsset =
+      'assets/images/quick_actions/save_money.png';
   static const historyAsset = 'assets/images/quick_actions/history.png';
   static const paymentAsset = 'assets/images/quick_actions/payment.png';
   static const bindAsset = 'assets/images/quick_actions/bind.png';
@@ -45,6 +47,10 @@ class QuickActionIconChip extends StatelessWidget {
   /// Bill activity transfer icon `#0E9F8A` on a light teal chip.
   static const billSoft = Color(0xFFE6F5F2);
 
+  /// Success `#1B7A4E` on a light green chip.
+  static const successAccent = AppColors.success;
+  static const successSoft = Color(0xFFE5F4EC);
+
   /// Refund / adjustment cash-back `#FFD51E` on a light yellow chip.
   static const refundAccent = Color(0xFFFFD51E);
   static const refundSoft = Color(0xFFFFF8DB);
@@ -53,9 +59,9 @@ class QuickActionIconChip extends StatelessWidget {
   static const reviewAccent = AppColors.warning;
   static const reviewSoft = Color(0xFFFFF1E0);
 
-  /// Package processing — info `#0288D1` on a light blue chip.
-  static const processingAccent = Color(0xFF0288D1);
-  static const processingSoft = Color(0xFFE3F2FD);
+  /// Processing — primary on a light primary chip.
+  static const processingAccent = AppColors.primary;
+  static const processingSoft = AppColors.primaryLight;
 
   /// Fail / cancel `#D90000` on a soft red chip.
   static const failAccent = Color(0xFFD90000);

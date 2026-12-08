@@ -260,26 +260,18 @@ ActivityItem _activityFromHistory(HistoryModel detail, ActivityItem previous) {
 String _fallbackTitleKey(ActivityKind kind, String status) {
   return switch (kind) {
     ActivityKind.topUp => 'history.item_topup_title',
-    ActivityKind.package => status == 'failed'
-        ? MessageCodes.locKey(MessageCodes.pkgActivationRefunded)
-        : status == 'review'
-            ? MessageCodes.locKey(MessageCodes.pkgManualReview)
-            : PayBillResult.isPendingStatus(status)
-                ? MessageCodes.locKey(MessageCodes.pkgProcessing)
-                : MessageCodes.locKey(MessageCodes.pkgPurchased),
-    ActivityKind.bill => status == 'failed'
-        ? MessageCodes.locKey(MessageCodes.ftthRefunded)
-        : status == 'review'
-            ? MessageCodes.locKey(MessageCodes.ftthManualReview)
-            : PayBillResult.isPendingStatus(status)
-                ? MessageCodes.locKey(MessageCodes.ftthProcessing)
-                : MessageCodes.locKey(MessageCodes.ftthPaid),
+    ActivityKind.package => 'history.item_package_title',
+    ActivityKind.bill => 'history.item_bill_title',
   };
 }
 
 String _fallbackBodyKey(ActivityKind kind, String status) {
   return switch (kind) {
-    ActivityKind.topUp => 'history.item_topup_body',
+    ActivityKind.topUp => status == 'failed'
+        ? 'topup.result_failure_body'
+        : PayBillResult.isPendingStatus(status)
+            ? 'topup.result_pending_body'
+            : MessageCodes.locKeyBody(MessageCodes.topupSuccess),
     ActivityKind.package => status == 'failed'
         ? MessageCodes.locKeyBody(MessageCodes.pkgActivationRefunded)
         : status == 'review'

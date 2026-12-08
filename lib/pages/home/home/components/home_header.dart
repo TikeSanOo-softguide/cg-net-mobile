@@ -25,7 +25,8 @@ UserProfileModel? _loadedProfile(WidgetRef ref) {
   final live = ref.read(profileControllerProvider);
   if (live.fullName.isNotEmpty ||
       live.phone.isNotEmpty ||
-      live.accountNumber.isNotEmpty) {
+      live.accountNumber.isNotEmpty ||
+      (live.username?.trim().isNotEmpty ?? false)) {
     return live;
   }
   return ref.read(cachedUserProfileProvider).valueOrNull;
@@ -93,16 +94,18 @@ Future<void> onHomeBindTap(BuildContext context, WidgetRef ref) async {
   await context.pushNamed(RouteNames.bindBroadband);
 }
 
-/// Fixed home top: glass logo, phone, broadband account — does not scroll.
+/// Fixed home top: glass logo, username + phone, broadband account — does not scroll.
 class HomePinnedBar extends StatelessWidget {
   const HomePinnedBar({
     super.key,
-    required this.accountNumber,
+    required this.username,
+    required this.phone,
     required this.broadbandAccount,
     this.accountLoading = false,
   });
 
-  final String accountNumber;
+  final String username;
+  final String phone;
   final String broadbandAccount;
   final bool accountLoading;
 
@@ -112,7 +115,7 @@ class HomePinnedBar extends StatelessWidget {
   /// Logo glass chip.
   static const double _chipSize = 40;
 
-  /// Row tall enough for larger account / phone text.
+  /// Row tall enough for username text.
   static const double _rowH = 44;
 
   /// Status inset + vertical padding + content row.
@@ -156,18 +159,20 @@ class HomePinnedBar extends StatelessWidget {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text(
-                          'home.account_number'.tr(),
+                          username.isNotEmpty ? username : '—',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
                           style: AppTheme.english(
                             color: AppColors.onPrimary.withValues(alpha: 0.82),
-                            fontSize: 12,
+                            fontSize: 11,
                             fontWeight: FontWeight.w500,
                           ),
                         ),
-                        const SizedBox(height: 3),
+                        const SizedBox(height: 2),
                         accountLoading
                             ? const _OnPrimaryShimmer(width: 128, height: 14)
                             : Text(
-                                accountNumber,
+                                phone.isNotEmpty ? phone : '—',
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
                                 style: AppTheme.english(
@@ -385,7 +390,7 @@ class HomeBalanceHeader extends StatelessWidget {
       color: Colors.transparent,
       child: InkWell(
         onTap: onToggleBalance,
-        borderRadius: BorderRadius.circular(20),
+        borderRadius: BorderRadius.circular(12),
         overlayColor: WidgetStateProperty.all(
           Colors.white.withValues(alpha: 0.08),
         ),
@@ -393,7 +398,7 @@ class HomeBalanceHeader extends StatelessWidget {
           padding: const EdgeInsets.fromLTRB(10, 8, 10, 5),
           decoration: BoxDecoration(
             color: Colors.white.withValues(alpha: 0.10),
-            borderRadius: BorderRadius.circular(20),
+            borderRadius: BorderRadius.circular(12),
             border: Border.all(
               color: Colors.white.withValues(alpha: 0.18),
               width: 0.7,

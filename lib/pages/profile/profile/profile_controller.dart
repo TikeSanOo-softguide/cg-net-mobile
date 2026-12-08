@@ -56,7 +56,8 @@ class ProfileController extends StateNotifier<UserProfileModel> {
   static bool _hasIdentity(UserProfileModel profile) {
     return profile.fullName.isNotEmpty ||
         profile.phone.isNotEmpty ||
-        profile.accountNumber.isNotEmpty;
+        profile.accountNumber.isNotEmpty ||
+        (profile.username?.trim().isNotEmpty ?? false);
   }
 
   Future<void> _restoreCachedProfile() async {

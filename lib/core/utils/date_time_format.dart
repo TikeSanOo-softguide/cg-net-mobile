@@ -2,6 +2,7 @@ import 'package:intl/intl.dart';
 
 final _dateTimeDisplay = DateFormat('dd/MM/yyyy hh:mm a');
 final _receiptDateTime = DateFormat('d MMM yyyy, hh:mm a', 'en');
+final _historyCardTime = DateFormat('hh:mm a', 'en');
 
 final _dateOnlyPattern = RegExp(r'^\d{4}[-/]\d{2}[-/]\d{2}$');
 final _dateTimePrefixPattern = RegExp(r'^\d{4}-\d{2}-\d{2}[T ]');
@@ -69,7 +70,6 @@ String formatDateTimeOf(DateTime? value, {bool isUTC = false}) {
   return _dateTimeDisplay.format(displayDate);
 }
 
-/// Today/Yesterday + 24h time, otherwise `dd/MM HH:mm`.
 String formatHistoryCardDate(
   DateTime? value, {
   required String todayLabel,
@@ -80,12 +80,12 @@ String formatHistoryCardDate(
   final now = DateTime.now();
   final today = DateTime(now.year, now.month, now.day);
   final day = DateTime(local.year, local.month, local.day);
-  final time = DateFormat('HH:mm').format(local);
+  final time = _historyCardTime.format(local);
   if (day == today) return '$todayLabel $time';
   if (day == today.subtract(const Duration(days: 1))) {
     return '$yesterdayLabel $time';
   }
-  return '${DateFormat('dd/MM').format(local)} $time';
+  return formatReceiptDateTime(value);
 }
 
 String formatReceiptDateTime(DateTime? value) {
