@@ -1,5 +1,7 @@
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_map/flutter_map.dart';
+import 'package:latlong2/latlong.dart';
 
 import '../../components/app_card/app_card.dart';
 import '../../core/router/slide_page.dart';
@@ -16,6 +18,8 @@ void openRequestDetail(
   required String? ticketNumber,
   required String? createdAt,
   required List<RequestDetailLine> lines,
+  double? latitude,
+  double? longitude,
 }) {
   Navigator.of(context).push(
     SlidePageRoute<void>(
@@ -26,6 +30,8 @@ void openRequestDetail(
         ticketNumber: ticketNumber,
         createdAt: createdAt,
         lines: lines,
+        latitude: latitude,
+        longitude: longitude,
       ),
     ),
   );
@@ -51,6 +57,8 @@ class RequestDetailPage extends StatelessWidget {
     required this.ticketNumber,
     this.createdAt,
     required this.lines,
+    this.latitude,
+    this.longitude,
   });
 
   final String title;
@@ -59,6 +67,8 @@ class RequestDetailPage extends StatelessWidget {
   final String? ticketNumber;
   final String? createdAt;
   final List<RequestDetailLine> lines;
+  final double? latitude;
+  final double? longitude;
 
   @override
   Widget build(BuildContext context) {
@@ -166,6 +176,13 @@ class RequestDetailPage extends StatelessWidget {
                           value: line.value,
                         ),
                       ],
+                      if (latitude != null && longitude != null) ...[
+                        const SizedBox(height: 12),
+                        _LocationPreview(
+                          latitude: latitude!,
+                          longitude: longitude!,
+                        ),
+                      ],
                       if (note != null) ...[
                         const SizedBox(height: 12),
                         const SizedBox(
@@ -189,6 +206,72 @@ class RequestDetailPage extends StatelessWidget {
           ),
         ],
       ),
+    );
+  }
+}
+
+class _LocationPreview extends StatelessWidget {
+  const _LocationPreview({
+    required this.latitude,
+    required this.longitude,
+  });
+
+  final double latitude;
+  final double longitude;
+
+  @override
+  Widget build(BuildContext context) {
+    final location = LatLng(latitude, longitude);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Text(
+          'installationApplication.installation_location'.tr(),
+          style: AppTheme.caption(weight: FontWeight.w600),
+        ),
+        const SizedBox(height: 8),
+        ClipRRect(
+          borderRadius: AppStyle.borderRadiusMd,
+          child: SizedBox(
+            height: 180,
+            child: FlutterMap(
+              options: MapOptions(
+                initialCenter: location,
+                initialZoom: 16,
+                interactionOptions: const InteractionOptions(
+                  flags: InteractiveFlag.none,
+                ),
+              ),
+              children: [
+                TileLayer(
+                  urlTemplate: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
+                  userAgentPackageName: 'com.cgnet.mobile',
+                ),
+                MarkerLayer(
+                  markers: [
+                    Marker(
+                      point: location,
+                      width: 44,
+                      height: 44,
+                      alignment: Alignment.topCenter,
+                      child: const Icon(
+                        Icons.location_pin,
+                        size: 44,
+                        color: AppColors.error,
+                      ),
+                    ),
+                  ],
+                ),
+              ],
+            ),
+          ),
+        ),
+        const SizedBox(height: 8),
+        Text(
+          '${latitude.toStringAsFixed(6)}, ${longitude.toStringAsFixed(6)}',
+          style: AppTheme.caption(),
+        ),
+      ],
     );
   }
 }

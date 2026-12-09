@@ -3,8 +3,12 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_lucide/flutter_lucide.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_map/flutter_map.dart';
+import 'package:geolocator/geolocator.dart';
+import 'package:latlong2/latlong.dart';
 
 import '../../../components/app_card/app_card.dart';
+import '../../../components/app_button/app_button.dart';
 import '../../../components/offline_notice_bar/offline_notice_bar.dart';
 import '../../../components/app_spinner/app_spinner.dart';
 import '../../../components/app_choice_chip/app_choice_chip.dart';
@@ -43,6 +47,7 @@ class _InstallationApplicationFormPageState
   late final TextEditingController _phoneController;
   late final TextEditingController _addressController;
   late final TextEditingController _noteController;
+  late final TextEditingController _quantityController;
   int _step = 1;
   List<InstallationApplicationOption> _packages = const [];
   bool _loadingOptions = true;
@@ -52,6 +57,10 @@ class _InstallationApplicationFormPageState
   int? _speedMbps;
   int? _monthCycle;
   AutovalidateMode _customerAutovalidate = AutovalidateMode.disabled;
+  final MapController _mapController = MapController();
+  LatLng? _selectedLocation;
+  bool _loadingLocation = false;
+  String? _locationError;
 
   @override
   void initState() {
@@ -61,6 +70,10 @@ class _InstallationApplicationFormPageState
     _phoneController = TextEditingController(text: draft.phone);
     _addressController = TextEditingController(text: draft.address);
     _noteController = TextEditingController(text: draft.note ?? '');
+    _quantityController = TextEditingController(text: '${draft.quantity}');
+    if (draft.latitude != null && draft.longitude != null) {
+      _selectedLocation = LatLng(draft.latitude!, draft.longitude!);
+    }
     Future.microtask(() {
       _loadProducts();
     });
@@ -72,6 +85,8 @@ class _InstallationApplicationFormPageState
     _phoneController.dispose();
     _addressController.dispose();
     _noteController.dispose();
+    _quantityController.dispose();
+    _mapController.dispose();
     super.dispose();
   }
 
@@ -197,14 +212,22 @@ class _InstallationApplicationFormPageState
   Future<void> _continue() async {
     if (_step == 1) {
       if (_matchedProduct == null) return;
+      final quantity = int.tryParse(_quantityController.text.trim());
+      if (quantity == null || quantity < 1 || quantity > 20) return;
+      ref.read(installationRequestDraftProvider.notifier).setQuantity(quantity);
       setState(() => _step = 2);
       return;
     }
     if (_step == 2) {
       final valid = _formKey.currentState?.validate() ?? false;
-      if (!valid) {
+      if (!valid || _selectedLocation == null) {
         setState(
-          () => _customerAutovalidate = AutovalidateMode.onUserInteraction,
+          () {
+            _customerAutovalidate = AutovalidateMode.onUserInteraction;
+            if (_selectedLocation == null) {
+              _locationError = 'installationApplication.location_required'.tr();
+            }
+          },
         );
         return;
       }
@@ -257,6 +280,62 @@ class _InstallationApplicationFormPageState
     }
   }
 
+  void _selectLocation(LatLng location) {
+    setState(() {
+      _selectedLocation = location;
+      _locationError = null;
+    });
+    ref.read(installationRequestDraftProvider.notifier).setLocation(
+          location.latitude,
+          location.longitude,
+        );
+  }
+
+  Future<void> _useCurrentLocation() async {
+    if (_loadingLocation) return;
+    setState(() {
+      _loadingLocation = true;
+      _locationError = null;
+    });
+
+    try {
+      final serviceEnabled = await Geolocator.isLocationServiceEnabled();
+      if (!serviceEnabled) {
+        throw Exception(
+          'installationApplication.location_service_disabled'.tr(),
+        );
+      }
+
+      var permission = await Geolocator.checkPermission();
+      if (permission == LocationPermission.denied) {
+        permission = await Geolocator.requestPermission();
+      }
+      if (permission == LocationPermission.denied ||
+          permission == LocationPermission.deniedForever) {
+        throw Exception(
+          'installationApplication.location_permission_denied'.tr(),
+        );
+      }
+
+      final position = await Geolocator.getCurrentPosition(
+        locationSettings: const LocationSettings(
+          accuracy: LocationAccuracy.high,
+        ),
+      );
+      if (!mounted) return;
+      final location = LatLng(position.latitude, position.longitude);
+      _selectLocation(location);
+      _mapController.move(location, 16);
+    } catch (error) {
+      if (!mounted) return;
+      setState(() {
+        _locationError = error.toString().replaceFirst('Exception: ', '');
+      });
+    } finally {
+      if (mounted) setState(() => _loadingLocation = false);
+    }
+  }
+
   String _requiredMessage(String fieldKey) {
     return 'requests.required_field'.tr(namedArgs: {'field': fieldKey.tr()});
   }
@@ -282,6 +361,22 @@ class _InstallationApplicationFormPageState
       return 'requests.max_length'.tr(namedArgs: {'max': '255'});
     }
     return key.tr();
+  }
+
+  bool _quantityIsValid() {
+    final quantity = int.tryParse(_quantityController.text.trim());
+    return quantity != null && quantity >= 1 && quantity <= 20;
+  }
+
+  String? _quantityError(String? value) {
+    final quantity = int.tryParse(value?.trim() ?? '');
+    if (quantity == null || quantity < 1) {
+      return 'installationApplication.quantity_min_error'.tr();
+    }
+    if (quantity > 20) {
+      return 'installationApplication.quantity_max_error'.tr();
+    }
+    return null;
   }
 
   String? _noteError(String? value) {
@@ -349,7 +444,7 @@ class _InstallationApplicationFormPageState
         description: description,
         actionLabel: _step == 3 ? 'common.submit'.tr() : 'common.continue'.tr(),
         actionEnabled: switch (_step) {
-          1 => !_loadingOptions && product != null,
+          1 => !_loadingOptions && product != null && _quantityIsValid(),
           2 => true,
           _ => !submitting,
         },
@@ -515,6 +610,31 @@ class _InstallationApplicationFormPageState
               ),
             if (_monthCycle != null && product != null) ...[
               const SizedBox(height: AppStyle.spaceXl),
+              AppInput(
+                controller: _quantityController,
+                label: '${'installationApplication.quantity'.tr()} *',
+                hint: '1',
+                keyboardType: TextInputType.number,
+                textInputAction: TextInputAction.done,
+                maxLength: 2,
+                inputFormatters: [
+                  FilteringTextInputFormatter.digitsOnly,
+                  maxLengthLimiter(2),
+                ],
+                validator: _quantityError,
+                onChanged: (_) {
+                  setState(() {});
+                  final quantity = int.tryParse(
+                    _quantityController.text.trim(),
+                  );
+                  if (quantity != null && quantity >= 1 && quantity <= 20) {
+                    ref
+                        .read(installationRequestDraftProvider.notifier)
+                        .setQuantity(quantity);
+                  }
+                },
+              ),
+              const SizedBox(height: AppStyle.spaceXl),
               _SectionLabel(
                 label: 'installationApplication.selected_package'.tr(),
               ),
@@ -535,6 +655,79 @@ class _InstallationApplicationFormPageState
           ],
         ],
       ),
+    );
+  }
+
+  Widget _buildLocationMap() {
+    final center = _selectedLocation ?? const LatLng(16.8661, 96.1951);
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        _SectionLabel(
+          label: '${'installationApplication.installation_location'.tr()} *',
+        ),
+        const SizedBox(height: AppStyle.spaceSm),
+        ClipRRect(
+          borderRadius: AppStyle.borderRadiusMd,
+          child: SizedBox(
+            height: 220,
+            child: FlutterMap(
+              mapController: _mapController,
+              options: MapOptions(
+                initialCenter: center,
+                initialZoom: _selectedLocation == null ? 11 : 16,
+                onTap: (_, location) => _selectLocation(location),
+              ),
+              children: [
+                TileLayer(
+                  urlTemplate: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
+                  userAgentPackageName: 'com.cgnet.mobile',
+                ),
+                if (_selectedLocation != null)
+                  MarkerLayer(
+                    markers: [
+                      Marker(
+                        point: _selectedLocation!,
+                        width: 44,
+                        height: 44,
+                        alignment: Alignment.topCenter,
+                        child: const Icon(
+                          Icons.location_pin,
+                          size: 44,
+                          color: AppColors.error,
+                        ),
+                      ),
+                    ],
+                  ),
+              ],
+            ),
+          ),
+        ),
+        const SizedBox(height: AppStyle.spaceSm),
+        AppButton(
+          label: 'installationApplication.use_current_location'.tr(),
+          onPressed: _useCurrentLocation,
+          isLoading: _loadingLocation,
+          icon: LucideIcons.locate_fixed,
+          height: 42,
+        ),
+        if (_selectedLocation != null) ...[
+          const SizedBox(height: AppStyle.spaceSm),
+          Text(
+            '${'installationApplication.latitude'.tr()}: ${_selectedLocation!.latitude.toStringAsFixed(6)}  '
+            '${'installationApplication.longitude'.tr()}: ${_selectedLocation!.longitude.toStringAsFixed(6)}',
+            style: AppTheme.caption(),
+          ),
+        ],
+        if (_locationError != null) ...[
+          const SizedBox(height: AppStyle.spaceXs),
+          Text(
+            _locationError!,
+            style: AppTheme.fieldError(),
+          ),
+        ],
+      ],
     );
   }
 
@@ -624,6 +817,8 @@ class _InstallationApplicationFormPageState
               },
             ),
             const SizedBox(height: AppStyle.spaceXs),
+            _buildLocationMap(),
+            const SizedBox(height: AppStyle.spaceXs),
             AppInput(
               controller: _noteController,
               formFieldKey: _noteFieldKey,
@@ -693,6 +888,10 @@ class _InstallationApplicationFormPageState
                 label: 'installationApplication.installation_fee'.tr(),
                 value: _points(product.installationFee),
               ),
+              _ReviewRow(
+                label: 'installationApplication.quantity'.tr(),
+                value: '${draft.quantity}',
+              ),
             ],
           ],
         ),
@@ -713,6 +912,16 @@ class _InstallationApplicationFormPageState
               label: 'requests.address'.tr(),
               value: draft.address,
             ),
+            if (draft.latitude != null)
+              _ReviewRow(
+                label: 'installationApplication.latitude'.tr(),
+                value: draft.latitude!.toStringAsFixed(6),
+              ),
+            if (draft.longitude != null)
+              _ReviewRow(
+                label: 'installationApplication.longitude'.tr(),
+                value: draft.longitude!.toStringAsFixed(6),
+              ),
             _ReviewRow(
               label: 'requests.note'.tr(),
               value: draft.note ?? '',

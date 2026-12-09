@@ -24,6 +24,9 @@ class InstallationRequestDraft {
     this.photos = const [],
     this.status = 'under_review',
     this.ticketNumber,
+    this.latitude,
+    this.longitude,
+    this.quantity = 1,
   });
 
   final String existingId;
@@ -44,6 +47,9 @@ class InstallationRequestDraft {
   final List<Map<String, dynamic>> photos;
   final String status;
   final String? ticketNumber;
+  final double? latitude;
+  final double? longitude;
+  final int quantity;
 
   bool get isEditing => existingId.isNotEmpty;
 
@@ -67,6 +73,10 @@ class InstallationRequestDraft {
     List<Map<String, dynamic>>? photos,
     String? status,
     String? ticketNumber,
+    double? latitude,
+    bool clearLocation = false,
+    double? longitude,
+    int? quantity,
   }) {
     return InstallationRequestDraft(
       existingId: existingId ?? this.existingId,
@@ -89,6 +99,9 @@ class InstallationRequestDraft {
       photos: photos ?? this.photos,
       status: status ?? this.status,
       ticketNumber: ticketNumber ?? this.ticketNumber,
+      latitude: clearLocation ? null : latitude ?? this.latitude,
+      longitude: clearLocation ? null : longitude ?? this.longitude,
+      quantity: quantity ?? this.quantity,
     );
   }
 
@@ -111,6 +124,7 @@ class InstallationRequestDraft {
               'installation_fee': installationFee ?? 0,
               'month_cycle': monthCycle ?? 1,
               'month_cycle_unit': monthCycleUnit ?? '',
+              'quantity': quantity,
             },
       name: fullName.trim(),
       address: address.trim(),
@@ -118,6 +132,9 @@ class InstallationRequestDraft {
       photos: photos,
       note: note?.trim().isEmpty == true ? null : note?.trim(),
       status: status,
+      latitude: latitude,
+      longitude: longitude,
+      quantity: quantity,
     );
   }
 }
@@ -152,6 +169,9 @@ class InstallationRequestDraftNotifier
       photos: request?.photos ?? const [],
       status: request?.status ?? 'under_review',
       ticketNumber: request?.ticketNumber,
+      latitude: request?.latitude,
+      longitude: request?.longitude,
+      quantity: request?.quantity ?? 1,
     );
   }
 
@@ -195,6 +215,18 @@ class InstallationRequestDraftNotifier
   void setNote(String value) {
     if (state.note == value) return;
     state = state.copyWith(note: value);
+  }
+
+  void setLocation(double latitude, double longitude) {
+    state = state.copyWith(
+      latitude: latitude,
+      longitude: longitude,
+    );
+  }
+
+  void setQuantity(int quantity) {
+    if (state.quantity == quantity) return;
+    state = state.copyWith(quantity: quantity);
   }
 
   void reset() {

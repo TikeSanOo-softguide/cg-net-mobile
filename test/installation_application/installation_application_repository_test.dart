@@ -25,6 +25,10 @@ void main() {
       },
       'address': 'Installation address',
       'contact_phone': '09123456789',
+      'latitude': 16.8661,
+      'longitude': 96.1951,
+      'quantity': 1,
+      'quantity': 3,
       'photos': [
         {'url': 'https://example.test/photo.jpg'},
       ],
@@ -40,6 +44,9 @@ void main() {
     expect(model.productId, '249');
     expect(model.productName, '办公移动网_100M_月');
     expect(model.packageDetail?['product_speed'], '100M');
+    expect(model.latitude, 16.8661);
+    expect(model.longitude, 96.1951);
+    expect(model.quantity, 3);
     expect(model.photos, [
       {'url': 'https://example.test/photo.jpg'},
     ]);
@@ -59,6 +66,9 @@ void main() {
       },
       'address': 'Installation address',
       'contact_phone': '09123456789',
+      'latitude': 16.8661,
+      'longitude': 96.1951,
+      'quantity': 3,
       'photos': [
         {'url': 'https://example.test/photo.jpg'},
       ],
@@ -128,6 +138,9 @@ void main() {
       phone: '09123456789',
       photos: [],
       note: null,
+      latitude: 16.8661,
+      longitude: 96.1951,
+      quantity: 3,
     );
 
     final loaded = await repository.fetchRequests();
@@ -165,6 +178,9 @@ void main() {
       },
       'address': 'Installation address',
       'contact_phone': '09123456789',
+      'latitude': 16.8661,
+      'longitude': 96.1951,
+      'quantity': 3,
     });
   });
 
