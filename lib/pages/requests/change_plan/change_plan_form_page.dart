@@ -717,9 +717,6 @@ class _ChangePlanFormPageState extends ConsumerState<ChangePlanFormPage>
                   style: AppTheme.body(color: AppColors.textMuted),
                 )
               : _SelectedPackageSummary(
-                  packageName: product.productName.trim().isEmpty
-                      ? null
-                      : product.productName,
                   provider: providerLineOf(product),
                   speed: 'installationApplication.speed_mbps'.tr(
                     namedArgs: {'speed': '${productSpeedMbps(product)}'},
@@ -768,8 +765,6 @@ class _CurrentPackageSummary extends StatelessWidget {
     }
 
     return _SelectedPackageSummary(
-      packageName:
-          profile.productName.trim().isEmpty ? '—' : profile.productName,
       provider: network.isEmpty ? '—' : network,
       speed: speed.isEmpty
           ? '—'
@@ -857,14 +852,12 @@ class _SelectedPackageSummary extends StatelessWidget {
     required this.speed,
     required this.price,
     required this.period,
-    this.packageName,
   });
 
   final String provider;
   final String speed;
   final String price;
   final String period;
-  final String? packageName;
 
   @override
   Widget build(BuildContext context) {
@@ -895,13 +888,6 @@ class _SelectedPackageSummary extends StatelessWidget {
             label: 'installationApplication.package_price'.tr(),
             value: price,
           ),
-          if (packageName != null && packageName!.trim().isNotEmpty) ...[
-            const SizedBox(height: 8),
-            _SummaryRow(
-              label: 'installationApplication.package'.tr(),
-              value: packageName!,
-            ),
-          ],
         ],
       ),
     );

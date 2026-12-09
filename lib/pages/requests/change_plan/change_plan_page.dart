@@ -137,6 +137,28 @@ class _ChangePlanPageState extends ConsumerState<ChangePlanPage>
   }
 
   Future<void> _openForm({ChangePlanRequestModel? request}) async {
+    if (request == null) {
+      final accountNumber = _activeAccountNumber().trim().toUpperCase();
+      final hasPendingRequest =
+          ref.read(changePlanControllerProvider).requests.any((item) {
+        if (!_isUnderReview(item)) return false;
+
+        final itemAccount = item.broadbandAccountNumber?.trim().toUpperCase();
+        return itemAccount == null ||
+            itemAccount.isEmpty ||
+            (accountNumber.isNotEmpty && itemAccount == accountNumber);
+      });
+      if (hasPendingRequest) {
+        await showAppFailureModal(
+          context,
+          title: 'common.warning'.tr(),
+          body: 'changePlan.already_exists'.tr(),
+          buttonLabel: 'common.close'.tr(),
+        );
+        return;
+      }
+    }
+
     final result = await Navigator.of(context).push<Object?>(
       SlidePageRoute<Object?>(
         builder: (_) => request == null
@@ -149,6 +171,7 @@ class _ChangePlanPageState extends ConsumerState<ChangePlanPage>
       await showAppSuccessModal(
         context,
         title: 'common.success'.tr(),
+        buttonLabel: 'common.close'.tr(),
         body: MessageCodes.featureReqKey(
           feature: 'changePlan',
           code: result.code,
@@ -200,6 +223,7 @@ class _ChangePlanPageState extends ConsumerState<ChangePlanPage>
     await showAppSuccessModal(
       context,
       title: 'common.success'.tr(),
+      buttonLabel: 'common.close'.tr(),
       body: MessageCodes.featureReqKey(
         feature: 'changePlan',
         code: code,
@@ -222,17 +246,13 @@ class _ChangePlanPageState extends ConsumerState<ChangePlanPage>
                   accountNumber.toUpperCase(),
             )
             .toList();
-    final hasUnderReview = requests.any(_isUnderReview);
-
     return AppCurvedScaffold(
       title: Text(
         'home.service_change_plan'.tr(),
         style: AppTheme.topBarTitle(),
       ),
       showBack: true,
-      floatingActionButton: hasUnderReview
-          ? null
-          : AppAddFloatingActionButton(onPressed: _openForm),
+      floatingActionButton: AppAddFloatingActionButton(onPressed: _openForm),
       body: AppRefreshIndicator(
         recoveryKey: 'change-plan-list',
         onRefresh: _refresh,
@@ -353,7 +373,9 @@ class _ChangePlanPageState extends ConsumerState<ChangePlanPage>
 
 bool _isUnderReview(ChangePlanRequestModel request) {
   final status = _statusKey(request);
-  return status == 'pending' || status == 'under_review';
+  return status == 'pending' ||
+      status == 'under_review' ||
+      status == 'review';
 }
 
 String _statusKey(ChangePlanRequestModel request) {
@@ -375,6 +397,7 @@ class _ChangePlanCard extends StatelessWidget {
     switch (_statusKey(request)) {
       case 'under_review':
       case 'pending':
+      case 'review':
         return AppColors.warning;
       case 'approved':
         return AppColors.success;
@@ -391,6 +414,7 @@ class _ChangePlanCard extends StatelessWidget {
     switch (_statusKey(request)) {
       case 'under_review':
       case 'pending':
+      case 'review':
         return 'requests.status_under_review'.tr();
       case 'approved':
         return 'requests.status_approved'.tr();

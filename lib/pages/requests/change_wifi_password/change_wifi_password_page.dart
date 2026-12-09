@@ -162,32 +162,54 @@ class _ChangeWifiPasswordPageState extends ConsumerState<ChangeWifiPasswordPage>
     );
   }
 
-  void _openNewRequestPage({ChangePasswordRequestModel? request}) {
-    Navigator.of(context)
-        .push<Object?>(
+  Future<void> _openNewRequestPage({
+    ChangePasswordRequestModel? request,
+  }) async {
+    if (request == null) {
+      final accountNumber = _activeAccountNumber().trim().toUpperCase();
+      final hasPendingRequest =
+          ref.read(changeWifiPasswordControllerProvider).requests.any((item) {
+        if (!_isUnderReviewStatus(item.status)) return false;
+
+        final itemAccount = item.broadbandAccountNumber?.trim().toUpperCase();
+        return itemAccount == null ||
+            itemAccount.isEmpty ||
+            (accountNumber.isNotEmpty && itemAccount == accountNumber);
+      });
+      if (hasPendingRequest) {
+        await showAppFailureModal(
+          context,
+          title: 'common.warning'.tr(),
+          body: 'change_wifi.already_exists'.tr(),
+          buttonLabel: 'common.close'.tr(),
+        );
+        return;
+      }
+    }
+
+    final result = await Navigator.of(context).push<Object?>(
       SlidePageRoute<Object?>(
         builder: (_) => _NewRequestFormSheet(request: request),
       ),
-    )
-        .then((result) async {
-      if (!mounted || result == null || result == false) return;
+    );
+    if (!mounted || result == null || result == false) return;
 
-      if (result is ChangeWifiPasswordSaveResult) {
-        await showAppSuccessModal(
-          context,
-          title: request == null
-              ? 'change_wifi.submitted_title'.tr()
-              : 'common.success'.tr(),
-          body: MessageCodes.featureReqKey(
-            feature: 'change_wifi',
-            code: result.code,
-            fallbackKey: request == null
-                ? 'change_wifi.submitted_desc'
-                : 'change_wifi.update_success',
-          ).tr(),
-        );
-      }
-    });
+    if (result is ChangeWifiPasswordSaveResult) {
+      await showAppSuccessModal(
+        context,
+        title: request == null
+            ? 'change_wifi.submitted_title'.tr()
+            : 'common.success'.tr(),
+        buttonLabel: 'common.close'.tr(),
+        body: MessageCodes.featureReqKey(
+          feature: 'change_wifi',
+          code: result.code,
+          fallbackKey: request == null
+              ? 'change_wifi.submitted_desc'
+              : 'change_wifi.update_success',
+        ).tr(),
+      );
+    }
   }
 
   Future<void> _confirmCancel(ChangePasswordRequestModel request) async {
@@ -232,6 +254,7 @@ class _ChangeWifiPasswordPageState extends ConsumerState<ChangeWifiPasswordPage>
     await showAppSuccessModal(
       context,
       title: 'common.success'.tr(),
+      buttonLabel: 'common.close'.tr(),
       body: MessageCodes.featureReqKey(
         feature: 'change_wifi',
         code: result.code,
@@ -255,20 +278,15 @@ class _ChangeWifiPasswordPageState extends ConsumerState<ChangeWifiPasswordPage>
                   accountNumber.toUpperCase(),
             )
             .toList();
-    final hasUnderReviewRequest =
-        requests.any((request) => _isUnderReviewStatus(request.status));
-
     return AppCurvedScaffold(
       title: Text(
         title,
         style: AppTheme.topBarTitle(),
       ),
       showBack: true,
-      floatingActionButton: hasUnderReviewRequest
-          ? null
-          : AppAddFloatingActionButton(
-              onPressed: _openNewRequestPage,
-            ),
+      floatingActionButton: AppAddFloatingActionButton(
+        onPressed: _openNewRequestPage,
+      ),
       body: AppRefreshIndicator(
         recoveryKey: 'change-wifi-list',
         onRefresh: _fetchRequests,
@@ -943,7 +961,7 @@ class __NewRequestFormSheetState extends ConsumerState<_NewRequestFormSheet>
                               inputFormatters: [
                                 FilteringTextInputFormatter.allow(
                                   RegExp(
-                                    r'[0-9]|[!-/]|[:-@]|\[|\]|\\|\^|_|`|\{|\||\}|~',
+                                    r'[A-Za-z0-9]|[!-/]|[:-@]|\[|\]|\\|\^|_|`|\{|\||\}|~',
                                   ),
                                 ),
                                 maxLengthLimiter(30),
