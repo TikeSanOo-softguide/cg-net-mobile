@@ -7,6 +7,7 @@ import '../../../core/push/push_notification_service.dart';
 import '../../../core/storage/list_snapshot_store.dart';
 import '../../../core/storage/local_prefs/local_prefs.dart';
 import '../../../core/network/session_clock.dart';
+import '../../../core/session/session_user_id.dart';
 import '../../../core/storage/secure_storage/secure_storage.dart';
 import '../../../data/inbox/inbox_repository.dart';
 import '../../../data/profile/profile_repository.dart';
@@ -51,6 +52,7 @@ class ProfileController extends StateNotifier<UserProfileModel> {
   final ProfileRepository _profileRepository;
   final AuthApi _authApi;
   int _fetchSeq = 0;
+  int _sessionGeneration = 0;
   Future<void>? _activeFetch;
 
   static bool _hasIdentity(UserProfileModel profile) {
@@ -61,11 +63,14 @@ class ProfileController extends StateNotifier<UserProfileModel> {
   }
 
   Future<void> _restoreCachedProfile() async {
+    final generation = _sessionGeneration;
     try {
       final cachedProfile = await _profileRepository.readCachedProfile();
+      if (generation != _sessionGeneration || !mounted) return;
       if (cachedProfile != null && !_hasIdentity(state)) {
+        await _rememberSessionUser(cachedProfile, generation: generation);
+        if (generation != _sessionGeneration || !mounted) return;
         state = cachedProfile;
-        _rememberSessionUser(cachedProfile);
       }
     } catch (error, stackTrace) {
       FlutterError.reportError(
@@ -78,6 +83,7 @@ class ProfileController extends StateNotifier<UserProfileModel> {
       );
     }
 
+    if (generation != _sessionGeneration || !mounted) return;
     await fetchProfile();
   }
 
@@ -93,6 +99,7 @@ class ProfileController extends StateNotifier<UserProfileModel> {
 
   Future<void> _loadProfile() async {
     final seq = ++_fetchSeq;
+    final generation = _sessionGeneration;
     final firstLoad = !_hasIdentity(state);
     if (firstLoad) {
       Future.microtask(() {
@@ -102,9 +109,12 @@ class ProfileController extends StateNotifier<UserProfileModel> {
     }
     try {
       final user = await _profileRepository.fetchProfile();
-      if (seq != _fetchSeq) return;
+      if (seq != _fetchSeq || generation != _sessionGeneration) return;
+      await _rememberSessionUser(user, generation: generation);
+      if (seq != _fetchSeq || generation != _sessionGeneration || !mounted) {
+        return;
+      }
       state = user;
-      _rememberSessionUser(user);
       _syncBoundBroadband(user);
       _ref.invalidate(cachedUserProfileProvider);
     } catch (_) {
@@ -120,9 +130,11 @@ class ProfileController extends StateNotifier<UserProfileModel> {
     }
   }
 
-  void updateProfile(UserProfileModel profile) {
+  Future<void> updateProfile(UserProfileModel profile) async {
+    final generation = _sessionGeneration;
+    await _rememberSessionUser(profile, generation: generation);
+    if (generation != _sessionGeneration || !mounted) return;
     state = profile;
-    _rememberSessionUser(profile);
   }
 
   void clearProfile() {
@@ -135,23 +147,25 @@ class ProfileController extends StateNotifier<UserProfileModel> {
     );
     _ref.read(boundBroadbandProvider.notifier).state = null;
     _ref.read(profileHeaderSettledProvider.notifier).state = false;
-    _ref.read(localPrefsProvider).clearSessionUserId();
     _ref.read(listSnapshotStoreProvider).clear();
     _ref.invalidate(userProfileProvider);
     _ref.invalidate(cachedUserProfileProvider);
   }
 
-  void _rememberSessionUser(UserProfileModel profile) {
+  Future<void> _rememberSessionUser(
+    UserProfileModel profile, {
+    required int generation,
+  }) async {
     final id = profile.id.trim();
-    if (id.isEmpty) return;
-    final current = _ref
-        .read(sharedPreferencesProvider)
-        .getString(LocalPrefs.sessionUserIdKey)
-        ?.trim();
+    if (id.isEmpty || generation != _sessionGeneration) return;
+    final preferences = _ref.read(sharedPreferencesProvider);
+    final current = preferences.getString(LocalPrefs.sessionUserIdKey)?.trim();
     if (current != null && current.isNotEmpty && current != id) {
       _ref.read(listSnapshotStoreProvider).clear();
     }
-    _ref.read(localPrefsProvider).setSessionUserId(id);
+    await preferences.setString(LocalPrefs.sessionUserIdKey, id);
+    if (generation != _sessionGeneration || !mounted) return;
+    _ref.read(currentUserIdProvider.notifier).state = id;
   }
 
   void _syncBoundBroadband(UserProfileModel profile) {
@@ -189,7 +203,13 @@ class ProfileController extends StateNotifier<UserProfileModel> {
   }
 
   Future<void> _clearLocalSession() async {
+    _sessionGeneration++;
+    ++_fetchSeq;
+    _activeFetch = null;
     await _secureStorage.clearToken();
+    final preferences = _ref.read(sharedPreferencesProvider);
+    await preferences.remove(LocalPrefs.sessionUserIdKey);
+    _ref.read(currentUserIdProvider.notifier).state = null;
     _ref.read(sessionClockProvider).clearAuthentication();
     await _ref.read(inboxRepositoryProvider).clearCache();
     _ref.read(inboxUnreadCountProvider.notifier).clear();

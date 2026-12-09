@@ -12,6 +12,7 @@ import 'core/device/device_identity_store.dart';
 import 'core/network/network_monitor.dart';
 import 'core/network/network_recovery_controller.dart';
 import 'core/network/session_clock.dart';
+import 'core/session/session_user_id.dart';
 import 'core/storage/secure_storage/secure_storage.dart';
 import 'core/push/push_notification_service.dart';
 import 'pages/inbox/inbox_list/inbox_unread_count.dart';
@@ -26,9 +27,16 @@ Future<void> main() async {
   await PushNotificationService.initializeFirebase();
 
   final prefs = await SharedPreferences.getInstance();
+  final secureStorage = SecureStorage();
+  final storedUserId = prefs.getString(LocalPrefs.sessionUserIdKey)?.trim();
+  final initialUserId = await secureStorage.hasToken() &&
+          storedUserId != null &&
+          storedUserId.isNotEmpty
+      ? storedUserId
+      : null;
   final savedLanguageRaw = prefs.getString(LocalPrefs.languageKey) ?? 'en';
   final savedLanguage = savedLanguageRaw == 'mm' ? 'my' : savedLanguageRaw;
-  final device = await DeviceIdentityStore(SecureStorage()).load();
+  final device = await DeviceIdentityStore(secureStorage).load();
 
   runApp(
     EasyLocalization(
@@ -44,6 +52,7 @@ Future<void> main() async {
         overrides: [
           sharedPreferencesProvider.overrideWithValue(prefs),
           deviceIdentityProvider.overrideWithValue(device),
+          currentUserIdProvider.overrideWith((ref) => initialUserId),
         ],
         child: const CgNetApp(),
       ),

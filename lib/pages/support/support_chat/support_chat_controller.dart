@@ -6,6 +6,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../../core/network/api_exception.dart';
 import '../../../core/network/offline_navigation.dart';
+import '../../../core/session/session_user_id.dart';
 import '../../../core/storage/local_prefs/local_prefs.dart';
 import '../../../data/chat/chat_repository.dart';
 import '../../../data/chat/chat_realtime_service.dart';
@@ -39,6 +40,8 @@ class ChatMessage {
   final String? imageUrl;
 }
 
+const _staffIntroductionMessageId = 'staff-introduction';
+
 int _compareChatMessages(ChatMessage left, ChatMessage right) {
   final timeOrder = left.sentAt.compareTo(right.sentAt);
   if (timeOrder != 0) return timeOrder;
@@ -65,6 +68,10 @@ class SupportChatState {
     this.isClosingConversation = false,
     this.realtimeReconnectRevision = 0,
     this.errorMessage,
+    this.canSendMessageFlag = false,
+    this.canSelectOptionFlag = false,
+    this.isClosedFlag = false,
+    this.canStartNewConversationFlag = true,
   });
 
   final ChatConversationStatus status;
@@ -80,16 +87,25 @@ class SupportChatState {
   final bool isClosingConversation;
   final int realtimeReconnectRevision;
   final String? errorMessage;
+  final bool canSendMessageFlag;
+  final bool canSelectOptionFlag;
+  final bool isClosedFlag;
+  final bool canStartNewConversationFlag;
 
   bool get hasConversation =>
       conversationId != null || status != ChatConversationStatus.unknown;
   bool get isWaiting => status == ChatConversationStatus.waiting;
   bool get isChatFlow => status == ChatConversationStatus.chatFlow;
   bool get isOpen => status == ChatConversationStatus.open;
-  bool get isClosed => status == ChatConversationStatus.closed;
-  bool get canStartChat => isClosed || !hasConversation;
+  bool get isClosed => isClosedFlag;
+  bool get canSendMessage => canSendMessageFlag;
+  bool get canSelectOption => canSelectOptionFlag;
+  bool get canStartNewConversation => canStartNewConversationFlag;
   bool get composerEnabled =>
-      isOpen && !isLoading && !isSendingMessage && !isClosingConversation;
+      canSendMessage &&
+      !isLoading &&
+      !isSendingMessage &&
+      !isClosingConversation;
 
   SupportChatState copyWith({
     ChatConversationStatus? status,
@@ -105,6 +121,10 @@ class SupportChatState {
     bool? isClosingConversation,
     int? realtimeReconnectRevision,
     String? errorMessage,
+    bool? canSendMessageFlag,
+    bool? canSelectOptionFlag,
+    bool? isClosedFlag,
+    bool? canStartNewConversationFlag,
     bool clearConversationId = false,
     bool clearFlowMessage = false,
     bool clearErrorMessage = false,
@@ -128,6 +148,11 @@ class SupportChatState {
           realtimeReconnectRevision ?? this.realtimeReconnectRevision,
       errorMessage:
           clearErrorMessage ? null : errorMessage ?? this.errorMessage,
+      canSendMessageFlag: canSendMessageFlag ?? this.canSendMessageFlag,
+      canSelectOptionFlag: canSelectOptionFlag ?? this.canSelectOptionFlag,
+      isClosedFlag: isClosedFlag ?? this.isClosedFlag,
+      canStartNewConversationFlag:
+          canStartNewConversationFlag ?? this.canStartNewConversationFlag,
     );
   }
 
@@ -161,6 +186,11 @@ class SupportChatState {
       flowMessage: conversation?.message,
       options: conversation?.options ?? const [],
       messages: messages,
+      canSendMessageFlag: conversation?.canSendMessage ?? false,
+      canSelectOptionFlag: conversation?.canSelectOption ?? false,
+      isClosedFlag: conversation?.isClosedFlag ?? false,
+      canStartNewConversationFlag:
+          conversation?.canStartNewConversation ?? false,
       isLoading: false,
       isSubmittingOption: false,
       isStartingChat: false,
@@ -173,10 +203,19 @@ class SupportChatController extends StateNotifier<SupportChatState> {
   SupportChatController(
     this._repository,
     this._realtime, {
+    required String? userId,
     SharedPreferences? preferences,
-  })  : _cache = ChatTranscriptCache(preferences),
+    ChatChannel channel = ChatChannel.bot,
+  })  : _userId = userId?.trim(),
+        _cache = ChatTranscriptCache(
+          preferences,
+          channel: channel,
+          ownerId: userId,
+        ),
+        _channel = channel,
         super(const SupportChatState()) {
-    final cached = _readCachedState();
+    final cached =
+        _userId == null || _userId.isEmpty ? null : _readCachedState();
     if (cached != null) state = cached;
     _realtimeEventsSubscription = _realtime.events.listen(
       _handleRealtimeEvent,
@@ -203,10 +242,73 @@ class SupportChatController extends StateNotifier<SupportChatState> {
 
   final ChatRepository _repository;
   final ChatRealtimeClient _realtime;
+  final String? _userId;
   final ChatTranscriptCache _cache;
+  final ChatChannel _channel;
+  String? _staffRealtimeUserId;
+
+  Future<void> ensureStaffIntroduction({
+    required String text,
+    required DateTime sentAt,
+  }) async {
+    if (_channel != ChatChannel.staff ||
+        state.conversationId != null ||
+        state.messages.isNotEmpty ||
+        state.flowMessage != null) {
+      return;
+    }
+
+    state = state.copyWith(
+      messages: [
+        ChatMessage(
+          id: _staffIntroductionMessageId,
+          senderType: 'system',
+          text: text,
+          isMine: false,
+          sentAt: sentAt,
+        ),
+      ],
+    );
+    await _cache.save(_cachedStateJson(state));
+  }
+
+  Future<void> subscribeStaffUserChannel() async {
+    final userId = _userId;
+    if (_channel != ChatChannel.staff ||
+        !mounted ||
+        userId == null ||
+        userId.isEmpty) {
+      debugPrint(
+          '[Chat realtime] Cannot subscribe without the authenticated user ID.');
+      return;
+    }
+    if (_staffRealtimeUserId == userId) return;
+
+    final previousUserId = _staffRealtimeUserId;
+    _staffRealtimeUserId = userId;
+    if (previousUserId != null) {
+      await _realtime.unsubscribeUser(previousUserId);
+    }
+    if (!mounted || _staffRealtimeUserId != userId) return;
+    await _realtime.subscribeUser(userId);
+    if (!mounted || _staffRealtimeUserId != userId) {
+      await _realtime.unsubscribeUser(userId);
+    }
+  }
+
+  List<ChatMessage> _preservedStaffIntroduction(
+    SupportChatState previousState,
+  ) {
+    if (_channel != ChatChannel.staff) return const [];
+    return previousState.messages
+        .where((message) => message.id == _staffIntroductionMessageId)
+        .take(1)
+        .toList();
+  }
 
   @override
   set state(SupportChatState value) {
+    if (!mounted) return;
     super.state = value;
     _persist(value);
   }
@@ -218,18 +320,27 @@ class SupportChatController extends StateNotifier<SupportChatState> {
   }
 
   void _persist(SupportChatState value) {
+    if (_userId == null || _userId.isEmpty) return;
     if (value.isLoading || value.isStartingChat) return;
     if (!_hasTranscript(value)) {
       unawaited(_cache.clear());
       return;
     }
-    unawaited(_cache.save({
+    unawaited(_cache.save(_cachedStateJson(value)));
+  }
+
+  Map<String, dynamic> _cachedStateJson(SupportChatState value) {
+    return {
       'status': value.status.name,
       'conversationId': value.conversationId,
       'flowMessage': value.flowMessage,
       'options': value.options.map(_optionJson).toList(),
       'messages': value.messages.map(_messageJson).toList(),
-    }));
+      'canSendMessage': value.canSendMessageFlag,
+      'canSelectOption': value.canSelectOptionFlag,
+      'isClosed': value.isClosedFlag,
+      'canStartNewConversation': value.canStartNewConversationFlag,
+    };
   }
 
   SupportChatState? _readCachedState() {
@@ -259,6 +370,10 @@ class SupportChatController extends StateNotifier<SupportChatState> {
           : flowMessage,
       options: options,
       messages: messages,
+      canSendMessageFlag: json['canSendMessage'] == true,
+      canSelectOptionFlag: json['canSelectOption'] == true,
+      isClosedFlag: json['isClosed'] == true,
+      canStartNewConversationFlag: json['canStartNewConversation'] == true,
     );
     if (!_hasTranscript(restored)) return null;
     return restored;
@@ -353,12 +468,16 @@ class SupportChatController extends StateNotifier<SupportChatState> {
   Future<void> loadCurrentConversation({
     String? conversationId,
     String language = 'en',
+    bool startIfMissing = true,
+    bool useCachedConversationId = true,
   }) async {
+    if (_userId == null || _userId.isEmpty || !mounted) return;
     debugPrint('[ChatInit] 1. loadCurrentConversation entered');
     final initializationTimer = Stopwatch()..start();
     final requestId = ++_activeRequestId;
     final previousState = state;
-    final targetConversationId = conversationId ?? previousState.conversationId;
+    final targetConversationId = conversationId ??
+        (useCachedConversationId ? previousState.conversationId : null);
     final keepVisible = _hasTranscript(previousState);
     state = keepVisible
         ? state.copyWith(clearErrorMessage: true)
@@ -372,6 +491,7 @@ class SupportChatController extends StateNotifier<SupportChatState> {
       var conversation = await _repository.fetchCurrentConversation(
         conversationId: targetConversationId,
         language: language,
+        channel: _channel,
       );
       debugPrint('[ChatInit] 3. fetchCurrentConversation completed');
       if (kDebugMode) {
@@ -394,17 +514,19 @@ class SupportChatController extends StateNotifier<SupportChatState> {
 
       if (noActiveConversation) {
         _unsubscribeCurrentConversationInBackground();
-        state = state.copyWith(
+        state = SupportChatState(
           status: ChatConversationStatus.unknown,
-          conversationId: null,
-          flowMessage: null,
+          realtimeReconnectRevision: previousState.realtimeReconnectRevision,
           options: const [],
-          messages: const [],
-          isLoading: false,
-          isSendingMessage: false,
-          clearErrorMessage: true,
+          messages: _preservedStaffIntroduction(previousState),
+          canSendMessageFlag: conversation.canSendMessage,
+          canSelectOptionFlag: conversation.canSelectOption,
+          isClosedFlag: conversation.isClosedFlag,
+          canStartNewConversationFlag: conversation.canStartNewConversation,
         );
-        await startConversation(language: language);
+        if (startIfMissing && _channel == ChatChannel.bot) {
+          await startConversation(language: language);
+        }
         if (kDebugMode) {
           debugPrint(
             '[Chat] screen initialization completed: ${initializationTimer.elapsedMilliseconds} ms',
@@ -443,7 +565,9 @@ class SupportChatController extends StateNotifier<SupportChatState> {
                               prompt: loadedState.flowMessage,
                             )
                       : const <ChatFlowOption>[];
-      final mergedMessages = sameConversation
+      final hasStaffIntroduction =
+          _preservedStaffIntroduction(previousState).isNotEmpty;
+      final mergedMessages = sameConversation || hasStaffIntroduction
           ? _mergeMessages(previousState.messages, loadedState.messages)
           : loadedState.messages;
 
@@ -463,6 +587,26 @@ class SupportChatController extends StateNotifier<SupportChatState> {
     } on ApiException catch (error) {
       if (requestId != _activeRequestId) return;
 
+      if (error.statusCode == 404 &&
+          (_channel == ChatChannel.staff || targetConversationId != null)) {
+        debugPrint(
+          '[Chat] No ${_channel.name} conversation found; clearing its cached transcript.',
+        );
+        await _unsubscribeCurrentConversation();
+        if (requestId != _activeRequestId) return;
+        await _cache.clear();
+        if (requestId != _activeRequestId) return;
+        state = SupportChatState(
+          realtimeReconnectRevision: previousState.realtimeReconnectRevision,
+          messages: _preservedStaffIntroduction(previousState),
+          canStartNewConversationFlag: true,
+        );
+        if (_channel == ChatChannel.bot && startIfMissing) {
+          await startConversation(language: language);
+        }
+        return;
+      }
+
       if (kDebugMode) {
         debugPrint(
           '[Chat] loading conversations failed after ${conversationsTimer.elapsedMilliseconds} ms: ${error.messageKey}',
@@ -476,9 +620,11 @@ class SupportChatController extends StateNotifier<SupportChatState> {
         errorMessage: storedApiMessage(error, messageKeyOnly: true),
         isSendingMessage: false,
       );
-    } catch (_) {
+    } catch (error, stackTrace) {
       if (requestId != _activeRequestId) return;
       if (kDebugMode) {
+        debugPrint('[Chat] Loading current conversation failed: $error');
+        debugPrintStack(stackTrace: stackTrace);
         debugPrint(
           '[Chat] loading conversations failed after ${conversationsTimer.elapsedMilliseconds} ms',
         );
@@ -492,6 +638,15 @@ class SupportChatController extends StateNotifier<SupportChatState> {
         isSendingMessage: false,
       );
     }
+  }
+
+  Future<void> refreshStaffConversation({String language = 'en'}) async {
+    if (_channel != ChatChannel.staff) return;
+    await loadCurrentConversation(
+      language: language,
+      startIfMissing: false,
+      useCachedConversationId: false,
+    );
   }
 
   List<ChatFlowOption> _mostRecentFlowOptions(
@@ -512,14 +667,18 @@ class SupportChatController extends StateNotifier<SupportChatState> {
     final conversationId = _realtimeConversationId;
     _realtimeConversationId = null;
     if (conversationId != null) {
-      try {
-        await _realtime.unsubscribeConversation(conversationId);
-      } catch (error) {
-        if (kDebugMode) {
-          debugPrint(
-            '[Reverb] unsubscribe failed for conversation $conversationId: $error',
-          );
-        }
+      await _unsubscribeConversation(conversationId);
+    }
+  }
+
+  Future<void> _unsubscribeConversation(String conversationId) async {
+    try {
+      await _realtime.unsubscribeConversation(conversationId);
+    } catch (error) {
+      if (kDebugMode) {
+        debugPrint(
+          '[Reverb] unsubscribe failed for conversation $conversationId: $error',
+        );
       }
     }
   }
@@ -529,7 +688,13 @@ class SupportChatController extends StateNotifier<SupportChatState> {
   }
 
   Future<void> startConversation({String language = 'en'}) async {
-    if (state.isStartingChat || state.isSubmittingOption) return;
+    if (_userId == null ||
+        _userId.isEmpty ||
+        !state.canStartNewConversation ||
+        state.isStartingChat ||
+        state.isSubmittingOption) {
+      return;
+    }
     final requestId = ++_activeRequestId;
     final startTimer = Stopwatch()..start();
     state = state.copyWith(
@@ -543,6 +708,7 @@ class SupportChatController extends StateNotifier<SupportChatState> {
     try {
       final conversation = await _repository.startConversation(
         language: language,
+        channel: _channel,
       );
       if (kDebugMode) {
         debugPrint(
@@ -577,9 +743,11 @@ class SupportChatController extends StateNotifier<SupportChatState> {
         isLoading: false,
         errorMessage: storedApiMessage(error, messageKeyOnly: true),
       );
-    } catch (_) {
+    } catch (error, stackTrace) {
       if (requestId != _activeRequestId) return;
       if (kDebugMode) {
+        debugPrint('[Chat] Starting conversation failed: $error');
+        debugPrintStack(stackTrace: stackTrace);
         debugPrint(
           '[Chat] starting conversation request failed after ${startTimer.elapsedMilliseconds} ms',
         );
@@ -596,8 +764,9 @@ class SupportChatController extends StateNotifier<SupportChatState> {
     String optionId, {
     String language = 'en',
   }) async {
+    if (_channel == ChatChannel.staff) return null;
     final conversationId = state.conversationId;
-    if (!state.isChatFlow ||
+    if (!state.canSelectOption ||
         state.isSubmittingOption ||
         state.isClosingConversation ||
         optionId.trim().isEmpty ||
@@ -716,6 +885,7 @@ class SupportChatController extends StateNotifier<SupportChatState> {
         await loadCurrentConversation(
           conversationId: conversationId,
           language: language,
+          startIfMissing: _channel != ChatChannel.staff,
         );
         if (mounted) {
           state = state.copyWith(errorMessage: 'support.option_expired');
@@ -727,8 +897,12 @@ class SupportChatController extends StateNotifier<SupportChatState> {
         errorMessage: storedApiMessage(error, messageKeyOnly: true),
       );
       return null;
-    } catch (_) {
+    } catch (error, stackTrace) {
       if (requestId != _activeRequestId) return null;
+      if (kDebugMode) {
+        debugPrint('[Chat] Selecting option failed: $error');
+        debugPrintStack(stackTrace: stackTrace);
+      }
       state = state.copyWith(
         isSubmittingOption: false,
         errorMessage: 'api.unknown',
@@ -743,8 +917,9 @@ class SupportChatController extends StateNotifier<SupportChatState> {
   }
 
   Future<bool> navigateToMainMenu({String language = 'en'}) async {
+    if (_channel == ChatChannel.staff) return false;
     final conversationId = state.conversationId;
-    if (!state.isChatFlow ||
+    if (!state.canSelectOption ||
         state.isLoading ||
         state.isSubmittingOption ||
         state.isNavigatingToMainMenu ||
@@ -786,8 +961,12 @@ class SupportChatController extends StateNotifier<SupportChatState> {
         errorMessage: storedApiMessage(error, messageKeyOnly: true),
       );
       return false;
-    } catch (_) {
+    } catch (error, stackTrace) {
       if (requestId != _activeRequestId) return false;
+      if (kDebugMode) {
+        debugPrint('[Chat] Navigating to main menu failed: $error');
+        debugPrintStack(stackTrace: stackTrace);
+      }
       state = state.copyWith(
         isNavigatingToMainMenu: false,
         errorMessage: 'api.unknown',
@@ -798,7 +977,8 @@ class SupportChatController extends StateNotifier<SupportChatState> {
 
   Future<bool> closeConversation() async {
     final conversationId = state.conversationId;
-    if ((!state.isOpen && !state.isWaiting) ||
+    if ((!state.canSendMessage && !state.isWaiting) ||
+        state.isClosed ||
         state.isClosingConversation ||
         state.isLoading ||
         state.isSendingMessage ||
@@ -822,6 +1002,10 @@ class SupportChatController extends StateNotifier<SupportChatState> {
         status: ChatConversationStatus.closed,
         options: const [],
         isClosingConversation: false,
+        canSendMessageFlag: false,
+        canSelectOptionFlag: false,
+        isClosedFlag: true,
+        canStartNewConversationFlag: true,
         clearFlowMessage: true,
         clearErrorMessage: true,
       );
@@ -852,27 +1036,51 @@ class SupportChatController extends StateNotifier<SupportChatState> {
     if (conversationId == null || conversationId == _realtimeConversationId) {
       return;
     }
+    final previousConversationId = _realtimeConversationId;
     _realtimeConversationId = conversationId;
+    if (previousConversationId != null) {
+      unawaited(_unsubscribeConversation(previousConversationId));
+    }
     unawaited(_subscribe(conversationId));
   }
 
   Future<void> _subscribe(String conversationId) async {
     try {
       await _realtime.subscribeConversation(conversationId);
-    } catch (_) {
+    } catch (error) {
       if (kDebugMode) {
         debugPrint(
-          '[Reverb] subscription failed for conversation $conversationId',
+          '[Reverb] subscription failed for conversation $conversationId: $error',
         );
       }
     }
+    if (!mounted || _realtimeConversationId != conversationId) {
+      await _unsubscribeConversation(conversationId);
+    }
   }
 
-  Future<void> leaveChat() => _unsubscribeCurrentConversation();
+  Future<void> leaveChat() async {
+    final userId = _staffRealtimeUserId;
+    _staffRealtimeUserId = null;
+    final conversationId = _realtimeConversationId;
+    _realtimeConversationId = null;
+    if (conversationId != null) {
+      await _unsubscribeConversation(conversationId);
+    }
+    if (userId != null) {
+      await _realtime.unsubscribeUser(userId);
+    }
+  }
 
   void _handleRealtimeEvent(ChatRealtimeEvent event) {
+    if (!mounted) return;
     switch (event) {
       case ChatRealtimeMessageEvent(:final message):
+        if (message.channel != _channel) return;
+        if (_channel == ChatChannel.staff) {
+          unawaited(refreshStaffConversation());
+          return;
+        }
         final conversationId = state.conversationId;
         if (conversationId == null ||
             message.conversationId != conversationId ||
@@ -898,9 +1106,36 @@ class SupportChatController extends StateNotifier<SupportChatState> {
           );
         }
         break;
-      case ChatRealtimeConversationEvent(:final conversationId, :final status):
+      case ChatRealtimeConversationStartedEvent(:final channel):
+        if (_channel != ChatChannel.staff || channel != ChatChannel.staff) {
+          return;
+        }
+        unawaited(refreshStaffConversation());
+        break;
+      case ChatRealtimeConversationEvent(
+          :final conversationId,
+          :final status,
+          :final channel,
+          :final canSendMessage,
+          :final canSelectOption,
+          :final isClosed,
+          :final canStartNewConversation,
+        ):
+        if (channel != _channel) return;
         if (state.conversationId == null ||
             state.conversationId != conversationId) {
+          return;
+        }
+        if (canSendMessage == null ||
+            canSelectOption == null ||
+            isClosed == null ||
+            canStartNewConversation == null) {
+          unawaited(
+            loadCurrentConversation(
+              conversationId: conversationId,
+              startIfMissing: _channel == ChatChannel.bot,
+            ),
+          );
           return;
         }
         if (kDebugMode) {
@@ -913,17 +1148,12 @@ class SupportChatController extends StateNotifier<SupportChatState> {
           isLoading: false,
           isStartingChat: false,
           isSendingMessage: false,
+          canSendMessageFlag: canSendMessage,
+          canSelectOptionFlag: canSelectOption,
+          isClosedFlag: isClosed,
+          canStartNewConversationFlag: canStartNewConversation,
           clearErrorMessage: true,
         );
-        if (status == ChatConversationStatus.closed) {
-          state = state.copyWith(
-            flowMessage: null,
-            options: const [],
-          );
-        }
-        if (status == ChatConversationStatus.open && state.messages.isEmpty) {
-          unawaited(loadCurrentConversation(conversationId: conversationId));
-        }
         if (kDebugMode) {
           debugPrint(
             '[Chat controller] Status after update: ${state.status.name}',
@@ -958,17 +1188,35 @@ class SupportChatController extends StateNotifier<SupportChatState> {
       final latestConversation = await _repository.fetchCurrentConversation(
         conversationId: conversationId,
         language: language,
+        channel: _channel,
       );
-      if (latestConversation.status == ChatConversationStatus.closed) {
+      if (latestConversation.isClosed) {
         state = state.copyWith(isSendingMessage: false);
         await loadCurrentConversation(
           conversationId: conversationId,
           language: language,
+          startIfMissing: _channel != ChatChannel.staff,
         );
         return false;
       }
-    } on ApiException {
-    } catch (_) {}
+    } on ApiException catch (error) {
+      if (error.statusCode == 404) {
+        await loadCurrentConversation(
+          conversationId: conversationId,
+          language: language,
+          startIfMissing: _channel == ChatChannel.bot,
+        );
+        return false;
+      }
+      if (kDebugMode) {
+        debugPrint('[Chat] Send preflight failed: ${error.messageKey}');
+      }
+    } catch (error, stackTrace) {
+      if (kDebugMode) {
+        debugPrint('[Chat] Send preflight failed: $error');
+        debugPrintStack(stackTrace: stackTrace);
+      }
+    }
 
     final clientMessageId = _retryMessageText == trimmed &&
             _retryClientMessageId != null
@@ -1003,6 +1251,7 @@ class SupportChatController extends StateNotifier<SupportChatState> {
         await loadCurrentConversation(
           conversationId: conversationId,
           language: language,
+          startIfMissing: _channel != ChatChannel.staff,
         );
         return false;
       }
@@ -1088,17 +1337,25 @@ class SupportChatController extends StateNotifier<SupportChatState> {
 
   @override
   void dispose() {
+    _activeRequestId++;
+    unawaited(leaveChat());
     unawaited(_realtimeEventsSubscription.cancel());
     unawaited(_realtimeConnectionSubscription.cancel());
     super.dispose();
   }
 }
 
-final supportChatControllerProvider =
-    StateNotifierProvider<SupportChatController, SupportChatState>((ref) {
+final supportChatControllerProvider = StateNotifierProvider.autoDispose
+    .family<SupportChatController, SupportChatState, ChatChannel>(
+        (ref, channel) {
+  final userId = ref.watch(currentUserIdProvider);
   return SupportChatController(
     ref.watch(chatRepositoryProvider),
     ref.watch(chatRealtimeClientProvider),
+    userId: userId,
     preferences: ref.watch(sharedPreferencesProvider),
+    channel: channel,
   );
 });
+
+final supportHelpTabSelectionRevisionProvider = StateProvider<int>((ref) => 0);

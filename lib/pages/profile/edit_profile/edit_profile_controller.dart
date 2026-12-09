@@ -33,13 +33,15 @@ class EditProfileController extends StateNotifier<EditProfileState> {
       final updated = await _ref.read(profileRepositoryProvider).updateProfile(
             fullName: fullName,
           );
-      _ref.read(profileControllerProvider.notifier).updateProfile(updated);
+      await _ref
+          .read(profileControllerProvider.notifier)
+          .updateProfile(updated);
       state = state.copyWith(isLoading: false);
       return true;
     } on ApiException catch (e) {
       if (e.failure == ApiFailure.unknown || e.failure == ApiFailure.server) {
         final current = _ref.read(profileControllerProvider);
-        _ref.read(profileControllerProvider.notifier).updateProfile(
+        await _ref.read(profileControllerProvider.notifier).updateProfile(
               current.copyWith(fullName: fullName),
             );
         state = state.copyWith(isLoading: false);
