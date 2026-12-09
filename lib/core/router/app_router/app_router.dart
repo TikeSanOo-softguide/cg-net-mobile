@@ -52,6 +52,8 @@ import '../../../pages/profile/profile/profile_page.dart';
 import '../../../pages/shared_pages/force_update/force_update_page.dart';
 import '../../../pages/shared_pages/not_found/not_found_page.dart';
 import '../../../pages/support/support_chat/support_chat_page.dart';
+import '../../../pages/support/support_chat/support_conversations_controller.dart';
+import '../../../pages/support/support_chat/support_conversations_page.dart';
 import '../../../models/change_password_model/change_password_otp_session.dart';
 import '../../network/session_clock.dart';
 import '../../storage/secure_storage/secure_storage.dart';
@@ -532,9 +534,32 @@ final appRouterProvider = Provider<GoRouter>((ref) {
           StatefulShellBranch(
             routes: [
               GoRoute(
-                path: RoutePaths.supportChat,
-                name: RouteNames.supportChat,
-                builder: (context, state) => const SupportChatPage(),
+                path: RoutePaths.supportConversations,
+                name: RouteNames.supportConversations,
+                builder: (context, state) => const SupportConversationsPage(),
+                routes: [
+                  GoRoute(
+                    path: 'chat',
+                    name: RouteNames.supportNewChat,
+                    builder: (context, state) => SupportChatPage(
+                      chatType: (state.uri.queryParameters['channel'] ??
+                                  state.uri.queryParameters['type']) ==
+                              'staff'
+                          ? SupportChatType.staff
+                          : SupportChatType.bot,
+                    ),
+                  ),
+                  GoRoute(
+                    path: 'chat/:conversationId',
+                    name: RouteNames.supportChat,
+                    builder: (context, state) => SupportChatPage(
+                      conversationId: state.pathParameters['conversationId'],
+                      chatType: state.uri.queryParameters['channel'] == 'staff'
+                          ? SupportChatType.staff
+                          : SupportChatType.bot,
+                    ),
+                  ),
+                ],
               ),
             ],
           ),

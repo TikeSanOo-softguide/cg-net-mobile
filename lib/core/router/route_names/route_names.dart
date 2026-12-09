@@ -35,6 +35,8 @@ class RouteNames {
   static const walletLedgerDetail = 'walletLedgerDetail';
   static const inboxList = 'inboxList';
   static const inboxDetail = 'inboxDetail';
+  static const supportConversations = 'supportConversations';
+  static const supportNewChat = 'supportNewChat';
   static const supportChat = 'supportChat';
 
   static const profile = 'profile';
@@ -86,7 +88,9 @@ class RoutePaths {
   static const walletLedgerDetail = '/history/wallet-ledger';
   static const inboxList = '/inbox';
   static const inboxDetail = '/inbox/:id';
-  static const supportChat = '/support';
+  static const supportConversations = '/support';
+  static const supportNewChat = '/support/chat';
+  static const supportChat = '/support/chat/:conversationId';
 
   static const profile = '/profile';
   static const editProfile = '/profile/edit';

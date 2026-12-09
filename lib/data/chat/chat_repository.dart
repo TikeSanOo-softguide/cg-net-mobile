@@ -7,6 +7,17 @@ import '../../core/network/api_exception.dart';
 import '../../core/network/dio_client/dio_client.dart';
 import '../../core/utils/image_url_helper.dart';
 
+enum ChatChannel {
+  bot,
+  staff;
+
+  static ChatChannel parse(Object? value) {
+    return value?.toString().toLowerCase() == 'staff'
+        ? ChatChannel.staff
+        : ChatChannel.bot;
+  }
+}
+
 enum ChatConversationStatus {
   unknown,
   chatFlow,
@@ -255,6 +266,7 @@ class ChatMessageModel {
     this.selectedOption,
     this.flowOptions = const [],
     this.attachmentUrl,
+    this.channel = ChatChannel.bot,
   });
 
   final String? id;
@@ -265,6 +277,7 @@ class ChatMessageModel {
   final ChatFlowOption? selectedOption;
   final List<ChatFlowOption> flowOptions;
   final String? attachmentUrl;
+  final ChatChannel channel;
 
   factory ChatMessageModel.fromJson(Map<String, dynamic> json) {
     final text = _stringValue(
@@ -342,6 +355,7 @@ class ChatMessageModel {
       selectedOption: selectedOption,
       flowOptions: flowOptions,
       attachmentUrl: ImageUrlHelper.resolve({'image_url': attachmentValue}),
+      channel: ChatChannel.parse(json['channel']),
     );
   }
 
@@ -367,6 +381,12 @@ class ChatConversationModel {
     required this.message,
     this.options = const [],
     this.messages = const [],
+    this.channel = ChatChannel.bot,
+    this.canSendMessage = false,
+    this.canSelectOption = false,
+    this.isClosedFlag = false,
+    this.canStartNewConversation = false,
+    this.agent,
   });
 
   final String? id;
@@ -374,8 +394,14 @@ class ChatConversationModel {
   final String? message;
   final List<ChatFlowOption> options;
   final List<ChatMessageModel> messages;
+  final ChatChannel channel;
+  final bool canSendMessage;
+  final bool canSelectOption;
+  final bool isClosedFlag;
+  final bool canStartNewConversation;
+  final Map<String, dynamic>? agent;
 
-  bool get isClosed => status == ChatConversationStatus.closed;
+  bool get isClosed => isClosedFlag;
   bool get isActive =>
       status == ChatConversationStatus.chatFlow ||
       status == ChatConversationStatus.waiting ||
@@ -481,6 +507,9 @@ class ChatConversationModel {
                   payload['conversation']['conversation_id']
               : null),
     );
+    final agentValue = payload['agent'];
+    final agent =
+        agentValue is Map ? Map<String, dynamic>.from(agentValue) : null;
 
     var status = _normalizeStatus(statusValue);
     if (status == ChatConversationStatus.unknown) {
@@ -495,6 +524,13 @@ class ChatConversationModel {
       message: message.isNotEmpty ? message : null,
       options: options,
       messages: messages,
+      channel: ChatChannel.parse(payload['channel']),
+      canSendMessage: _boolValue(payload['can_send_message']) ?? false,
+      canSelectOption: _boolValue(payload['can_select_option']) ?? false,
+      isClosedFlag: _boolValue(payload['is_closed']) ?? false,
+      canStartNewConversation:
+          _boolValue(payload['can_start_new_conversation']) ?? false,
+      agent: agent,
     );
   }
 
@@ -563,6 +599,7 @@ class ChatConversationModel {
         return ChatConversationStatus.chatFlow;
       case 'WAITING':
       case 'WAITING_AGENT':
+      case 'WAITING_FOR_AGENT':
         return ChatConversationStatus.waiting;
       case 'OPEN':
       case 'LIVE_CHAT':
@@ -581,6 +618,23 @@ class ChatConversationModel {
   static String _stringValue(Object? value) {
     if (value == null) return '';
     return value.toString().trim();
+  }
+
+  static bool? _boolValue(Object? value) {
+    if (value is bool) return value;
+    if (value is num) return value != 0;
+    switch (_stringValue(value).toLowerCase()) {
+      case 'true':
+      case '1':
+      case 'yes':
+        return true;
+      case 'false':
+      case '0':
+      case 'no':
+        return false;
+      default:
+        return null;
+    }
   }
 
   static int _compareMessages(ChatMessageModel left, ChatMessageModel right) {
@@ -611,14 +665,18 @@ class ChatRepository {
 
   Future<ChatConversationModel> startConversation({
     String language = 'en',
+    ChatChannel channel = ChatChannel.bot,
   }) async {
     try {
       debugPrint('[ChatRepository] startConversation entered');
       final response = await _dio.post<dynamic>(
         ApiEndpoints.chatStart,
-        data: {'language': language},
+        data: {'language': language, 'channel': channel.name},
       );
-      return _parseConversationResponse(response.data);
+      return _parseConversationResponse(
+        response.data,
+        expectedChannel: channel,
+      );
     } on DioException catch (error) {
       throw ApiException.fromDio(error);
     }
@@ -627,6 +685,7 @@ class ChatRepository {
   Future<ChatConversationModel> fetchCurrentConversation({
     String? conversationId,
     String language = 'en',
+    ChatChannel channel = ChatChannel.bot,
   }) async {
     try {
       debugPrint('[ChatRepository] fetchCurrentConversation entered');
@@ -636,9 +695,13 @@ class ChatRepository {
           if (conversationId != null)
             'conversation_id': int.parse(conversationId),
           'language': language,
+          'channel': channel.name,
         },
       );
-      return _parseConversationResponse(response.data);
+      return _parseConversationResponse(
+        response.data,
+        expectedChannel: channel,
+      );
     } on DioException catch (error) {
       throw ApiException.fromDio(error);
     }
@@ -770,10 +833,20 @@ class ChatRepository {
     }
   }
 
-  ChatConversationModel _parseConversationResponse(dynamic data) {
+  ChatConversationModel _parseConversationResponse(
+    dynamic data, {
+    ChatChannel? expectedChannel,
+  }) {
     final Map<String, dynamic> root =
         data is Map ? Map<String, dynamic>.from(data) : <String, dynamic>{};
-    return ChatConversationModel.fromJson(root);
+    final conversation = ChatConversationModel.fromJson(root);
+    if (expectedChannel != null && conversation.channel != expectedChannel) {
+      throw const ApiException(
+        ApiFailure.unknown,
+        detail: 'Chat response channel did not match the request.',
+      );
+    }
+    return conversation;
   }
 }
 

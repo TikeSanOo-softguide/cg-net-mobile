@@ -32,16 +32,38 @@ class ChatRealtimeConversationEvent extends ChatRealtimeEvent {
   const ChatRealtimeConversationEvent({
     required this.conversationId,
     required this.status,
+    this.channel = ChatChannel.bot,
+    this.canSendMessage,
+    this.canSelectOption,
+    this.isClosed,
+    this.canStartNewConversation,
   });
 
   final String conversationId;
   final ChatConversationStatus status;
+  final ChatChannel channel;
+  final bool? canSendMessage;
+  final bool? canSelectOption;
+  final bool? isClosed;
+  final bool? canStartNewConversation;
+}
+
+class ChatRealtimeConversationStartedEvent extends ChatRealtimeEvent {
+  const ChatRealtimeConversationStartedEvent({
+    required this.channel,
+    this.conversationId,
+  });
+
+  final ChatChannel channel;
+  final String? conversationId;
 }
 
 abstract interface class ChatRealtimeClient {
   Stream<ChatRealtimeEvent> get events;
   Stream<ChatRealtimeConnectionState> get connectionStates;
 
+  Future<void> subscribeUser(String userId);
+  Future<void> unsubscribeUser(String userId);
   Future<void> subscribeConversation(String conversationId);
   Future<void> unsubscribeConversation(String conversationId);
 }
@@ -54,6 +76,37 @@ class ChatRealtimeEventParser {
     required Object? data,
   }) {
     final normalizedEventName = eventName.replaceFirst(RegExp(r'^\.'), '');
+    if (normalizedEventName == 'conversation.started') {
+      try {
+        final decoded = data is String ? jsonDecode(data) : data;
+        if (decoded is! Map) {
+          throw const FormatException('Expected an object event payload.');
+        }
+        final payload = Map<String, dynamic>.from(decoded);
+        final conversation = payload['conversation'];
+        final conversationData =
+            conversation is Map ? Map<String, dynamic>.from(conversation) : {};
+        final channel = ChatChannel.parse(
+          payload['channel'] ?? conversationData['channel'],
+        );
+        final conversationId = _stringValue(
+          payload['conversation_id'] ?? conversationData['id'],
+        );
+        return ChatRealtimeConversationStartedEvent(
+          channel: channel,
+          conversationId: conversationId.isEmpty ? null : conversationId,
+        );
+      } catch (error, stackTrace) {
+        if (kDebugMode) {
+          debugPrint(
+            '[Chat realtime] Could not parse $normalizedEventName: $error; payload=$data',
+          );
+          debugPrintStack(stackTrace: stackTrace);
+        }
+        return null;
+      }
+    }
+
     if (normalizedEventName != 'chat.message.created' &&
         normalizedEventName != 'chat.conversation.status_changed') {
       return null;
@@ -70,6 +123,10 @@ class ChatRealtimeEventParser {
         final rawMessage = payload['message'] is Map
             ? Map<String, dynamic>.from(payload['message'] as Map)
             : payload;
+        if (!rawMessage.containsKey('channel') &&
+            payload.containsKey('channel')) {
+          rawMessage['channel'] = payload['channel'];
+        }
         final message = ChatMessageModel.fromJson(rawMessage);
         if (message.id == null || message.conversationId == null) {
           throw const FormatException(
@@ -89,6 +146,12 @@ class ChatRealtimeEventParser {
       return ChatRealtimeConversationEvent(
         conversationId: conversationId,
         status: status,
+        channel: ChatChannel.parse(payload['channel']),
+        canSendMessage: _boolValue(payload['can_send_message']),
+        canSelectOption: _boolValue(payload['can_select_option']),
+        isClosed: _boolValue(payload['is_closed']),
+        canStartNewConversation:
+            _boolValue(payload['can_start_new_conversation']),
       );
     } catch (error, stackTrace) {
       if (kDebugMode) {
@@ -102,6 +165,16 @@ class ChatRealtimeEventParser {
   }
 
   static String _stringValue(Object? value) => value?.toString().trim() ?? '';
+
+  static bool? _boolValue(Object? value) {
+    if (value is bool) return value;
+    if (value is num) return value != 0;
+    return switch (_stringValue(value).toLowerCase()) {
+      'true' || '1' || 'yes' => true,
+      'false' || '0' || 'no' => false,
+      _ => null,
+    };
+  }
 
   static ChatConversationStatus _normalizeStatus(String value) {
     switch (value.toLowerCase()) {
@@ -128,8 +201,12 @@ class ChatRealtimeService implements ChatRealtimeClient {
   final StreamController<ChatRealtimeEvent> _events =
       StreamController<ChatRealtimeEvent>.broadcast();
   reverb.ReverbClient? _client;
-  StreamSubscription<reverb.ChannelEvent>? _channelSubscription;
-  String? _channelName;
+  final Map<String, StreamSubscription<reverb.ChannelEvent>>
+      _channelSubscriptions = {};
+  final Map<String, int> _channelSubscriberCounts = {};
+  final Map<String, StreamSubscription<reverb.ChannelEvent>>
+      _userChannelSubscriptions = {};
+  final Map<String, int> _userChannelSubscriberCounts = {};
   Future<void>? _connecting;
 
   @override
@@ -178,22 +255,99 @@ class ChatRealtimeService implements ChatRealtimeClient {
   }
 
   @override
-  Future<void> subscribeConversation(String conversationId) async {
+  Future<void> subscribeUser(String userId) async {
     try {
-      final nextChannelName = 'private-chat.conversation.$conversationId';
-      if (_channelName == nextChannelName &&
+      final channelName = 'private-App.Models.User.$userId';
+      if (_userChannelSubscriptions.containsKey(userId) &&
           _reverb.connectionState == reverb.ConnectionState.connected) {
+        _userChannelSubscriberCounts.update(
+          userId,
+          (count) => count + 1,
+          ifAbsent: () => 1,
+        );
         return;
       }
 
-      if (_channelName != nextChannelName) {
-        await _channelSubscription?.cancel();
-        if (_channelName != null) {
-          try {
-            _reverb.unsubscribeFromChannel(_channelName!);
-          } catch (_) {}
+      await _connect();
+      if (_reverb.connectionState != reverb.ConnectionState.connected) {
+        if (kDebugMode) {
+          debugPrint(
+            '[Chat realtime] Realtime disconnected; skipping user channel subscription $channelName',
+          );
         }
-        _channelName = null;
+        return;
+      }
+      if (_userChannelSubscriptions.containsKey(userId)) {
+        _userChannelSubscriberCounts.update(
+          userId,
+          (count) => count + 1,
+          ifAbsent: () => 1,
+        );
+        return;
+      }
+
+      final channel = _reverb.subscribeToPrivateChannel(channelName);
+      _userChannelSubscriptions[userId] = channel.stream.listen(
+        (event) => _handleChannelEvent(channelName, event),
+        onError: (Object error, StackTrace stackTrace) {
+          if (kDebugMode) {
+            debugPrint('[Chat realtime] User channel stream error: $error');
+          }
+        },
+      );
+      _userChannelSubscriberCounts[userId] = 1;
+      if (kDebugMode) {
+        debugPrint('[Chat realtime] Subscribed: $channelName');
+      }
+    } catch (error) {
+      if (kDebugMode) {
+        debugPrint(
+          '[Chat realtime] Could not subscribe to user channel for $userId: $error',
+        );
+      }
+    }
+  }
+
+  @override
+  Future<void> unsubscribeUser(String userId) async {
+    try {
+      final channelName = 'private-App.Models.User.$userId';
+      final subscription = _userChannelSubscriptions[userId];
+      if (subscription == null) return;
+      final subscriberCount = _userChannelSubscriberCounts[userId] ?? 1;
+      if (subscriberCount > 1) {
+        _userChannelSubscriberCounts[userId] = subscriberCount - 1;
+        return;
+      }
+
+      await subscription.cancel();
+      _userChannelSubscriptions.remove(userId);
+      _userChannelSubscriberCounts.remove(userId);
+      _reverb.unsubscribeFromChannel(channelName);
+      if (kDebugMode) {
+        debugPrint('[Chat realtime] Unsubscribed: $channelName');
+      }
+    } catch (error) {
+      if (kDebugMode) {
+        debugPrint(
+          '[Chat realtime] Could not unsubscribe user channel for $userId: $error',
+        );
+      }
+    }
+  }
+
+  @override
+  Future<void> subscribeConversation(String conversationId) async {
+    try {
+      final nextChannelName = 'private-chat.conversation.$conversationId';
+      if (_channelSubscriptions.containsKey(conversationId) &&
+          _reverb.connectionState == reverb.ConnectionState.connected) {
+        _channelSubscriberCounts.update(
+          conversationId,
+          (count) => count + 1,
+          ifAbsent: () => 1,
+        );
+        return;
       }
 
       final setupTimer = Stopwatch()..start();
@@ -210,18 +364,25 @@ class ChatRealtimeService implements ChatRealtimeClient {
         }
         return;
       }
-      if (_channelName == nextChannelName) return;
+      if (_channelSubscriptions.containsKey(conversationId)) {
+        _channelSubscriberCounts.update(
+          conversationId,
+          (count) => count + 1,
+          ifAbsent: () => 1,
+        );
+        return;
+      }
 
       final channel = _reverb.subscribeToPrivateChannel(nextChannelName);
-      _channelName = nextChannelName;
-      _channelSubscription = channel.stream.listen(
-        _handleChannelEvent,
+      _channelSubscriptions[conversationId] = channel.stream.listen(
+        (event) => _handleChannelEvent(nextChannelName, event),
         onError: (Object error, StackTrace stackTrace) {
           if (kDebugMode) {
             debugPrint('[Chat realtime] Channel stream error: $error');
           }
         },
       );
+      _channelSubscriberCounts[conversationId] = 1;
       if (kDebugMode) {
         debugPrint(
           '[Reverb] subscription setup completed: ${setupTimer.elapsedMilliseconds} ms',
@@ -240,14 +401,18 @@ class ChatRealtimeService implements ChatRealtimeClient {
   Future<void> unsubscribeConversation(String conversationId) async {
     try {
       final channelName = 'private-chat.conversation.$conversationId';
-      if (_channelName != channelName) return;
+      final subscription = _channelSubscriptions[conversationId];
+      if (subscription == null) return;
+      final subscriberCount = _channelSubscriberCounts[conversationId] ?? 1;
+      if (subscriberCount > 1) {
+        _channelSubscriberCounts[conversationId] = subscriberCount - 1;
+        return;
+      }
 
-      await _channelSubscription?.cancel();
-      _channelSubscription = null;
-      try {
-        _reverb.unsubscribeFromChannel(channelName);
-      } catch (_) {}
-      _channelName = null;
+      await subscription.cancel();
+      _channelSubscriptions.remove(conversationId);
+      _channelSubscriberCounts.remove(conversationId);
+      _reverb.unsubscribeFromChannel(channelName);
       if (kDebugMode) {
         debugPrint('[Chat realtime] Unsubscribed: $channelName');
       }
@@ -309,8 +474,11 @@ class ChatRealtimeService implements ChatRealtimeClient {
     }
   }
 
-  void _handleChannelEvent(reverb.ChannelEvent event) {
-    if (event.channelName != _channelName) return;
+  void _handleChannelEvent(
+    String channelName,
+    reverb.ChannelEvent event,
+  ) {
+    if (event.channelName != channelName) return;
     if (kDebugMode) {
       debugPrint(
         '[Chat realtime] Event received: ${event.eventName} on ${event.channelName}',
@@ -336,6 +504,13 @@ class ChatRealtimeService implements ChatRealtimeClient {
           debugPrint(
             '[Chat realtime] Parsed conversation $conversationId status ${status.name}',
           );
+        case ChatRealtimeConversationStartedEvent(
+            :final conversationId,
+            :final channel
+          ):
+          debugPrint(
+            '[Chat realtime] Parsed conversation start ${conversationId ?? 'unknown'} on ${channel.name}',
+          );
       }
     }
     _events.add(parsedEvent);
@@ -357,9 +532,12 @@ class ChatRealtimeService implements ChatRealtimeClient {
   }
 
   Future<void> dispose() async {
-    if (_channelName != null) {
-      final conversationId =
-          _channelName!.replaceFirst('private-chat.conversation.', '');
+    for (final userId in _userChannelSubscriptions.keys.toList()) {
+      _userChannelSubscriberCounts[userId] = 1;
+      await unsubscribeUser(userId);
+    }
+    for (final conversationId in _channelSubscriptions.keys.toList()) {
+      _channelSubscriberCounts[conversationId] = 1;
       await unsubscribeConversation(conversationId);
     }
     _reverb.disconnect();

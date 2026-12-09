@@ -17,17 +17,26 @@ import '../../../core/network/network_recovery_controller.dart';
 import '../../../core/network/offline_navigation.dart';
 import '../../../core/network/server_availability.dart';
 import '../../../core/router/route_names/route_names.dart';
+import '../../../core/session/session_user_id.dart';
 import '../../../core/theme/app_colors/app_colors.dart';
 import '../../../core/theme/app_style/app_style.dart';
 import '../../../core/theme/app_theme/app_theme.dart';
 import '../../../data/chat/chat_repository.dart';
 import 'support_chat_controller.dart';
+import 'support_conversations_controller.dart';
 
 part 'support_chat_body.dart';
 part 'support_chat_widgets.dart';
 
 class SupportChatPage extends ConsumerStatefulWidget {
-  const SupportChatPage({super.key});
+  const SupportChatPage({
+    super.key,
+    this.conversationId,
+    this.chatType = SupportChatType.bot,
+  });
+
+  final String? conversationId;
+  final SupportChatType chatType;
 
   @override
   ConsumerState<SupportChatPage> createState() => _SupportChatPageState();
@@ -39,12 +48,22 @@ class _SupportChatPageState extends ConsumerState<SupportChatPage>
   final _scroll = ScrollController();
   final _inputFocus = FocusNode();
   bool _hasInitializedChat = false;
+  bool _hasSubscribedStaffUserChannel = false;
+  bool _staffConversationStarted = false;
+  SupportChatController? _controllerForCleanup;
+  final DateTime _staffIntroductionTime = DateTime.now();
   bool _isSendingPendingImages = false;
   String? _submittingOptionId;
   final List<PlatformFile> _pendingImages = [];
-  String? _localeCode;
   bool _showJumpToLatest = false;
   int _unreadCount = 0;
+
+  ChatChannel get _channel => widget.chatType == SupportChatType.staff
+      ? ChatChannel.staff
+      : ChatChannel.bot;
+
+  AutoDisposeStateNotifierProvider<SupportChatController, SupportChatState>
+      get _chatProvider => supportChatControllerProvider(_channel);
 
   @override
   void initState() {
@@ -60,7 +79,6 @@ class _SupportChatPageState extends ConsumerState<SupportChatPage>
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
-    unawaited(ref.read(supportChatControllerProvider.notifier).leaveChat());
     _input.dispose();
     _scroll.dispose();
     _inputFocus.dispose();
@@ -71,6 +89,10 @@ class _SupportChatPageState extends ConsumerState<SupportChatPage>
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state == AppLifecycleState.resumed) {
+      if (widget.chatType == SupportChatType.staff) {
+        unawaited(_refreshStaffCurrent());
+        return;
+      }
       // Do not reload the conversation when returning from an external URL.
       // Keep the current flow step and its options unchanged.
       if (kDebugMode) {
@@ -84,18 +106,22 @@ class _SupportChatPageState extends ConsumerState<SupportChatPage>
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
+    _initializeChatForCurrentUser();
+  }
 
-    final localeCode = context.locale.languageCode;
+  void _initializeChatForCurrentUser() {
+    _controllerForCleanup ??= ref.read(_chatProvider.notifier);
+    if (widget.chatType == SupportChatType.staff &&
+        !_hasSubscribedStaffUserChannel) {
+      _hasSubscribedStaffUserChannel = true;
+      unawaited(_controllerForCleanup!.subscribeStaffUserChannel());
+    }
 
     // Initialize the chat only once.
     // Changing the app language must not reload the current step.
-    if (_hasInitializedChat) {
-      _localeCode = localeCode;
-      return;
-    }
+    if (_hasInitializedChat) return;
 
     _hasInitializedChat = true;
-    _localeCode = localeCode;
 
     if (kDebugMode) {
       debugPrint('[Chat] screen initialization started');
@@ -105,13 +131,56 @@ class _SupportChatPageState extends ConsumerState<SupportChatPage>
     // modifying the Riverpod provider.
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
-
-      unawaited(
-        ref
-            .read(supportChatControllerProvider.notifier)
-            .loadCurrentConversation(language: localeCode),
-      );
+      unawaited(_loadChat(conversationId: widget.conversationId));
     });
+  }
+
+  Future<void> _loadChat({String? conversationId}) async {
+    final currentState = ref.read(_chatProvider);
+    final targetConversationId = conversationId ?? currentState.conversationId;
+    final isStaffChat = widget.chatType == SupportChatType.staff;
+    final controller = ref.read(_chatProvider.notifier);
+    final language = context.locale.languageCode;
+    final staffIntroduction =
+        isStaffChat ? 'support.staff_introduction'.tr() : null;
+
+    if (isStaffChat) {
+      await controller.refreshStaffConversation(language: language);
+    } else {
+      await controller.loadCurrentConversation(
+        conversationId: targetConversationId,
+        language: language,
+        startIfMissing: true,
+      );
+    }
+    if (!mounted || staffIntroduction == null) return;
+    await controller.ensureStaffIntroduction(
+      text: staffIntroduction,
+      sentAt: _staffIntroductionTime,
+    );
+  }
+
+  Future<void> _refreshStaffCurrent() async {
+    if (!mounted || widget.chatType != SupportChatType.staff) return;
+    await ref.read(_chatProvider.notifier).refreshStaffConversation(
+          language: context.locale.languageCode,
+        );
+  }
+
+  Future<void> _startStaffConversation() async {
+    setState(() => _staffConversationStarted = true);
+    await ref
+        .read(_chatProvider.notifier)
+        .startConversation(language: context.locale.languageCode);
+    if (!mounted) return;
+
+    final state = ref.read(_chatProvider);
+    if (state.errorMessage != null) {
+      setState(() => _staffConversationStarted = false);
+      return;
+    }
+
+    _scrollToBottom(animated: false);
   }
 
   bool get _isNearBottom {
@@ -184,7 +253,7 @@ class _SupportChatPageState extends ConsumerState<SupportChatPage>
 
     if (text.isEmpty && _pendingImages.isEmpty) return;
 
-    final state = ref.read(supportChatControllerProvider);
+    final state = ref.read(_chatProvider);
 
     if (!state.composerEnabled ||
         state.isSendingMessage ||
@@ -192,7 +261,7 @@ class _SupportChatPageState extends ConsumerState<SupportChatPage>
       return;
     }
 
-    final controller = ref.read(supportChatControllerProvider.notifier);
+    final controller = ref.read(_chatProvider.notifier);
     if (_pendingImages.isEmpty) {
       final sent = await controller.sendText(
         text,
@@ -265,15 +334,15 @@ class _SupportChatPageState extends ConsumerState<SupportChatPage>
   }
 
   Future<void> _onSelectOption(String optionId) async {
+    if (widget.chatType == SupportChatType.staff) return;
     if (_submittingOptionId != null) return;
 
     setState(() => _submittingOptionId = optionId);
     try {
-      final result =
-          await ref.read(supportChatControllerProvider.notifier).selectOption(
-                optionId,
-                language: context.locale.languageCode,
-              );
+      final result = await ref.read(_chatProvider.notifier).selectOption(
+            optionId,
+            language: context.locale.languageCode,
+          );
       if (!mounted) return;
       setState(() => _submittingOptionId = null);
       if (result == null || result.action != ChatFlowOptionAction.goToUrl) {
@@ -383,8 +452,37 @@ class _SupportChatPageState extends ConsumerState<SupportChatPage>
 
   @override
   Widget build(BuildContext context) {
+    ref.listen<String?>(
+      currentUserIdProvider,
+      (previous, next) {
+        if (previous == next) return;
+        _hasInitializedChat = false;
+        _hasSubscribedStaffUserChannel = false;
+        _staffConversationStarted = false;
+        _controllerForCleanup = null;
+        _input.clear();
+        _pendingImages.clear();
+        _submittingOptionId = null;
+        _isSendingPendingImages = false;
+        _unreadCount = 0;
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (!mounted) return;
+          _initializeChatForCurrentUser();
+        });
+      },
+    );
+    if (widget.chatType == SupportChatType.staff) {
+      ref.listen<int>(
+        supportHelpTabSelectionRevisionProvider,
+        (previous, next) {
+          if (previous != null && previous != next) {
+            unawaited(_refreshStaffCurrent());
+          }
+        },
+      );
+    }
     ref.listen(
-      supportChatControllerProvider.select((state) => state.messages.length),
+      _chatProvider.select((state) => state.messages.length),
       (previous, next) {
         if (previous == null || next < previous) {
           _scrollToBottom(animated: false);
@@ -392,7 +490,7 @@ class _SupportChatPageState extends ConsumerState<SupportChatPage>
         }
         if (next == previous) return;
 
-        final newest = ref.read(supportChatControllerProvider).messages.last;
+        final newest = ref.read(_chatProvider).messages.last;
 
         if (newest.isMine || _isNearBottom) {
           _scrollToBottom();
@@ -402,7 +500,7 @@ class _SupportChatPageState extends ConsumerState<SupportChatPage>
       },
     );
     ref.listen(
-      supportChatControllerProvider.select((state) => state.status),
+      _chatProvider.select((state) => state.status),
       (previous, next) {
         if (previous == next) return;
         if (next == ChatConversationStatus.waiting &&
@@ -416,7 +514,7 @@ class _SupportChatPageState extends ConsumerState<SupportChatPage>
       },
     );
     ref.listen(
-      supportChatControllerProvider.select((state) => state.isStartingChat),
+      _chatProvider.select((state) => state.isStartingChat),
       (previous, next) {
         if (previous == true && next == false) {
           _scrollToBottom(animated: false);
@@ -424,26 +522,32 @@ class _SupportChatPageState extends ConsumerState<SupportChatPage>
       },
     );
     ref.listen(
-      supportChatControllerProvider.select((state) => state.errorMessage),
+      _chatProvider.select((state) => state.errorMessage),
       (previous, next) {
         if (isServerUnavailableMessage(next)) {
-          final current = ref.read(supportChatControllerProvider);
+          if (widget.chatType == SupportChatType.staff &&
+              !_staffConversationStarted) {
+            return;
+          }
+          final current = ref.read(_chatProvider);
           final hasChat = current.hasConversation ||
               current.messages.isNotEmpty ||
               current.flowMessage != null;
           if (hasChat) {
             GlobalServerNotice.showDown();
             ref.read(serverListRecoveryProvider).arm(
-              'support-chat',
-              () => ref
-                  .read(supportChatControllerProvider.notifier)
-                  .loadCurrentConversation(),
-            );
+                  'support-chat',
+                  _loadChat,
+                );
           }
           return;
         }
         if (!isUnreachableMessage(next)) return;
-        final current = ref.read(supportChatControllerProvider);
+        if (widget.chatType == SupportChatType.staff &&
+            !_staffConversationStarted) {
+          return;
+        }
+        final current = ref.read(_chatProvider);
         final hasChat = current.hasConversation ||
             current.messages.isNotEmpty ||
             current.flowMessage != null;
@@ -451,21 +555,21 @@ class _SupportChatPageState extends ConsumerState<SupportChatPage>
       },
     );
     ref.listen(
-      supportChatControllerProvider
-          .select((state) => state.realtimeReconnectRevision),
+      _chatProvider.select((state) => state.realtimeReconnectRevision),
       (previous, next) {
         if (previous != null && next > previous) {
+          if (widget.chatType == SupportChatType.staff &&
+              !_staffConversationStarted) {
+            return;
+          }
           unawaited(
-            ref
-                .read(supportChatControllerProvider.notifier)
-                .loadCurrentConversation(
-                  language: context.locale.languageCode,
-                ),
+            _loadChat(),
           );
         }
       },
     );
-    final state = ref.watch(supportChatControllerProvider);
+    final state = ref.watch(_chatProvider);
+    final isStaffChat = widget.chatType == SupportChatType.staff;
     final inputFocused = _inputFocus.hasFocus;
     final hasExistingChat = state.hasConversation ||
         state.messages.isNotEmpty ||
@@ -487,7 +591,13 @@ class _SupportChatPageState extends ConsumerState<SupportChatPage>
                 width: 0.6,
               ),
             ),
-            child: const _SupportRobotIcon(size: 20),
+            child: isStaffChat
+                ? const Icon(
+                    LucideIcons.headset,
+                    size: 20,
+                    color: AppColors.onPrimary,
+                  )
+                : const _SupportRobotIcon(size: 20),
           ),
           const SizedBox(width: 8),
           Flexible(
@@ -496,7 +606,10 @@ class _SupportChatPageState extends ConsumerState<SupportChatPage>
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  'support.chat_title'.tr(),
+                  (isStaffChat
+                          ? 'support.staff_chat_title'
+                          : 'support.bot_chat_title')
+                      .tr(),
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: AppTheme.english(
@@ -538,7 +651,9 @@ class _SupportChatPageState extends ConsumerState<SupportChatPage>
           ),
         ],
       ),
-      trailing: state.isOpen || state.isWaiting
+      trailing: (!isStaffChat || hasExistingChat) &&
+              !state.isClosed &&
+              (state.canSendMessage || state.isWaiting)
           ? PopupMenuButton<String>(
               icon: const Icon(
                 LucideIcons.ellipsis,
@@ -578,7 +693,7 @@ class _SupportChatPageState extends ConsumerState<SupportChatPage>
                       ),
                       const SizedBox(width: 8),
                       Text(
-                        'Close conversation',
+                        context.tr('support.close_conversation'),
                         style: AppTheme.english(
                           fontSize: 12,
                           fontWeight: FontWeight.w600,
@@ -593,20 +708,26 @@ class _SupportChatPageState extends ConsumerState<SupportChatPage>
           : null,
       topBarContentHeight: 48,
       showBack: true,
-      onBack: () => context.goNamed(RouteNames.home),
+      onBack: () {
+        if (context.canPop()) {
+          context.pop();
+        } else {
+          context.goNamed(RouteNames.supportConversations);
+        }
+      },
       body: ColoredBox(
         color: AppColors.background,
-        child: (state.isLoading || state.isStartingChat) && !hasExistingChat
-            ? const SupportChatSkeleton()
-            : _buildBody(state, inputFocused),
+        child: isStaffChat
+            ? _buildStaffBody(state, inputFocused)
+            : (state.isLoading || state.isStartingChat) && !hasExistingChat
+                ? const SupportChatSkeleton()
+                : _buildBody(state, inputFocused),
       ),
     );
   }
 
   Future<void> closeConversation() async {
-    final closed = await ref
-        .read(supportChatControllerProvider.notifier)
-        .closeConversation();
+    final closed = await ref.read(_chatProvider.notifier).closeConversation();
     if (!mounted || !closed) return;
   }
 

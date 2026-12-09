@@ -13,6 +13,8 @@ class LocalPrefs {
   static const homeBannersCacheKey = 'home_banners_v1';
   static const inboxUnreadCountKey = 'inbox_unread_count_v1';
   static const chatCacheKey = 'support_chat_v1';
+  static const botChatCacheKey = 'support_chat_bot_v1';
+  static const staffChatCacheKey = 'support_chat_staff_v1';
   static const sessionUserIdKey = 'session_user_id';
 
   Future<void> setLanguageCode(String code) async {

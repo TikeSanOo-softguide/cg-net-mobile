@@ -1,8 +1,106 @@
 part of 'support_chat_page.dart';
 
 extension _SupportChatPageView on _SupportChatPageState {
-  Widget _buildBody(SupportChatState state, bool inputFocused) {
-    if (state.isChatFlow) {
+  Widget _buildStaffBody(SupportChatState state, bool inputFocused) {
+    if ((state.canStartNewConversation &&
+            !state.canSendMessage &&
+            !state.isClosed) ||
+        state.isStartingChat) {
+      final hasHistory = state.messages.isNotEmpty || state.flowMessage != null;
+      return Column(
+        children: [
+          Expanded(
+            child: _buildHistoryList(
+              hasHistory
+                  ? state
+                  : state.copyWith(
+                      messages: [
+                        ChatMessage(
+                          id: 'staff-introduction',
+                          senderType: 'system',
+                          text: 'support.staff_introduction'.tr(),
+                          isMine: false,
+                          sentAt: _staffIntroductionTime,
+                        ),
+                      ],
+                    ),
+              showFlowHistoryOptions: false,
+            ),
+          ),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
+            child: Column(
+              children: [
+                if (state.errorMessage != null) ...[
+                  Text(
+                    state.errorMessage!.tr(),
+                    textAlign: TextAlign.center,
+                    style: AppTheme.bodySecondary(color: AppColors.error),
+                  ),
+                  const SizedBox(height: 8),
+                ],
+                SizedBox(
+                  width: double.infinity,
+                  child: ElevatedButton(
+                    onPressed: state.isLoading ||
+                            state.isStartingChat ||
+                            state.isSubmittingOption ||
+                            (!state.canStartNewConversation &&
+                                _staffConversationStarted)
+                        ? null
+                        : _startStaffConversation,
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: AppColors.primary,
+                      foregroundColor: AppColors.onPrimary,
+                      disabledBackgroundColor:
+                          AppColors.primary.withValues(alpha: 0.45),
+                      minimumSize: const Size.fromHeight(38),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 12,
+                        vertical: 8,
+                      ),
+                      elevation: 0,
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(8),
+                      ),
+                    ),
+                    child: Text(
+                      state.isStartingChat
+                          ? 'support.starting_conversation'.tr()
+                          : 'support.start_new_conversation'.tr(),
+                      textAlign: TextAlign.center,
+                      style: AppTheme.english(
+                        fontSize: 12,
+                        fontWeight: FontWeight.w500,
+                        color: AppColors.onPrimary,
+                        height: AppStyle.lineHeightCaption,
+                        letterSpacing: 0,
+                      ),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
+      );
+    }
+
+    return _buildBody(
+      state,
+      inputFocused,
+      hideFlowHistoryOptions: true,
+      allowFlowSelection: false,
+    );
+  }
+
+  Widget _buildBody(
+    SupportChatState state,
+    bool inputFocused, {
+    bool hideFlowHistoryOptions = false,
+    bool allowFlowSelection = true,
+  }) {
+    if (allowFlowSelection && state.canSelectOption) {
       return Column(
         children: [
           Align(
@@ -15,11 +113,10 @@ extension _SupportChatPageView on _SupportChatPageState {
                     !state.isSubmittingOption &&
                     !state.isNavigatingToMainMenu,
                 onTap: () async {
-                  final navigated = await ref
-                      .read(supportChatControllerProvider.notifier)
-                      .navigateToMainMenu(
-                        language: context.locale.languageCode,
-                      );
+                  final navigated =
+                      await ref.read(_chatProvider.notifier).navigateToMainMenu(
+                            language: context.locale.languageCode,
+                          );
                   if (mounted && navigated) _scrollToBottom();
                 },
               ),
@@ -32,10 +129,51 @@ extension _SupportChatPageView on _SupportChatPageState {
       );
     }
 
-    if (state.isWaiting) {
+    if (state.isWaiting && !state.canSendMessage) {
+      final staffIntroductionOnly = widget.chatType == SupportChatType.staff &&
+          state.messages.isNotEmpty &&
+          state.messages.every(
+            (message) => message.id == 'staff-introduction',
+          );
       return Column(
         children: [
-          Expanded(child: _buildHistoryList(state)),
+          Expanded(
+            child: widget.chatType == SupportChatType.staff &&
+                    state.messages.isEmpty
+                ? Center(
+                    child: Padding(
+                      padding: const EdgeInsets.all(24),
+                      child: Text(
+                        'support.staff_waiting_message'.tr(),
+                        textAlign: TextAlign.center,
+                        style: AppTheme.bodySecondary(),
+                      ),
+                    ),
+                  )
+                : staffIntroductionOnly
+                    ? Column(
+                        children: [
+                          Expanded(
+                            child: _buildHistoryList(
+                              state,
+                              showFlowHistoryOptions: false,
+                            ),
+                          ),
+                          Padding(
+                            padding: const EdgeInsets.fromLTRB(24, 8, 24, 16),
+                            child: Text(
+                              'support.staff_waiting_message'.tr(),
+                              textAlign: TextAlign.center,
+                              style: AppTheme.bodySecondary(),
+                            ),
+                          ),
+                        ],
+                      )
+                    : _buildHistoryList(
+                        state,
+                        showFlowHistoryOptions: !hideFlowHistoryOptions,
+                      ),
+          ),
           Padding(
             padding: const EdgeInsets.all(16),
             child: Row(
@@ -87,7 +225,12 @@ extension _SupportChatPageView on _SupportChatPageState {
     if (state.isClosed) {
       return Column(
         children: [
-          Expanded(child: _buildHistoryList(state)),
+          Expanded(
+            child: _buildHistoryList(
+              state,
+              showFlowHistoryOptions: !hideFlowHistoryOptions,
+            ),
+          ),
           Padding(
             padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
             child: Column(
@@ -123,54 +266,58 @@ extension _SupportChatPageView on _SupportChatPageState {
                     style: AppTheme.bodySecondary(color: AppColors.error),
                   ),
                 ],
-                const SizedBox(height: 16),
-                Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 24),
-                  child: SizedBox(
-                    width: double.infinity,
-                    child: ElevatedButton(
-                      onPressed: state.isStartingChat
-                          ? null
-                          : () async {
-                              await ref
-                                  .read(supportChatControllerProvider.notifier)
-                                  .startConversation(
-                                    language: context.locale.languageCode,
-                                  );
-                              if (mounted) _scrollToBottom(animated: false);
-                            },
-                      style: ElevatedButton.styleFrom(
-                        backgroundColor: AppColors.primary,
-                        foregroundColor: AppColors.onPrimary,
-                        disabledBackgroundColor:
-                            AppColors.primary.withValues(alpha: 0.45),
-                        disabledForegroundColor: AppColors.onPrimary,
-                        minimumSize: const Size.fromHeight(38),
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 12,
-                          vertical: 8,
+                if (state.canStartNewConversation) ...[
+                  const SizedBox(height: 16),
+                  Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 24),
+                    child: SizedBox(
+                      width: double.infinity,
+                      child: ElevatedButton(
+                        onPressed: state.isStartingChat
+                            ? null
+                            : () async {
+                                await ref
+                                    .read(_chatProvider.notifier)
+                                    .startConversation(
+                                      language: context.locale.languageCode,
+                                    );
+                                if (mounted) {
+                                  _scrollToBottom(animated: false);
+                                }
+                              },
+                        style: ElevatedButton.styleFrom(
+                          backgroundColor: AppColors.primary,
+                          foregroundColor: AppColors.onPrimary,
+                          disabledBackgroundColor:
+                              AppColors.primary.withValues(alpha: 0.45),
+                          disabledForegroundColor: AppColors.onPrimary,
+                          minimumSize: const Size.fromHeight(38),
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 12,
+                            vertical: 8,
+                          ),
+                          elevation: 0,
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(8),
+                          ),
                         ),
-                        elevation: 0,
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(8),
-                        ),
-                      ),
-                      child: Text(
-                        state.isStartingChat
-                            ? 'support.starting_conversation'.tr()
-                            : 'support.start_new_conversation'.tr(),
-                        textAlign: TextAlign.center,
-                        style: AppTheme.english(
-                          fontSize: 12,
-                          fontWeight: FontWeight.w500,
-                          color: AppColors.onPrimary,
-                          height: AppStyle.lineHeightCaption,
-                          letterSpacing: 0,
+                        child: Text(
+                          state.isStartingChat
+                              ? 'support.starting_conversation'.tr()
+                              : 'support.start_new_conversation'.tr(),
+                          textAlign: TextAlign.center,
+                          style: AppTheme.english(
+                            fontSize: 12,
+                            fontWeight: FontWeight.w500,
+                            color: AppColors.onPrimary,
+                            height: AppStyle.lineHeightCaption,
+                            letterSpacing: 0,
+                          ),
                         ),
                       ),
                     ),
                   ),
-                ),
+                ],
               ],
             ),
           ),
@@ -178,10 +325,15 @@ extension _SupportChatPageView on _SupportChatPageState {
       );
     }
 
-    if (state.isOpen) {
+    if (state.canSendMessage) {
       return Column(
         children: [
-          Expanded(child: _buildHistoryList(state)),
+          Expanded(
+            child: _buildHistoryList(
+              state,
+              showFlowHistoryOptions: !hideFlowHistoryOptions,
+            ),
+          ),
           if (_shownChatError(state.errorMessage) != null)
             Padding(
               padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
@@ -354,11 +506,9 @@ extension _SupportChatPageView on _SupportChatPageState {
           armOfflineRetry(
             recovery: ref.read(networkRecoveryControllerProvider),
             key: 'support-chat-reload',
-            reload: () => ref
-                .read(supportChatControllerProvider.notifier)
-                .loadCurrentConversation(),
+            reload: _loadChat,
             stillOffline: () => isUnreachableMessage(
-              ref.read(supportChatControllerProvider).errorMessage,
+              ref.read(_chatProvider).errorMessage,
             ),
           );
         },
@@ -367,9 +517,7 @@ extension _SupportChatPageView on _SupportChatPageState {
     if (isServerUnavailableMessage(state.errorMessage)) {
       return ServerUnavailableEmptyState(
         recoveryKey: 'support-chat',
-        onRetry: () => ref
-            .read(supportChatControllerProvider.notifier)
-            .loadCurrentConversation(),
+        onRetry: _loadChat,
       );
     }
 
@@ -390,9 +538,7 @@ extension _SupportChatPageView on _SupportChatPageState {
               const SizedBox(height: 16),
             ],
             ElevatedButton(
-              onPressed: () => ref
-                  .read(supportChatControllerProvider.notifier)
-                  .loadCurrentConversation(),
+              onPressed: _loadChat,
               style: ElevatedButton.styleFrom(
                 backgroundColor: AppColors.primary,
                 padding:
@@ -483,6 +629,7 @@ extension _SupportChatPageView on _SupportChatPageState {
   Widget _buildHistoryList(
     SupportChatState state, {
     bool showCurrentOptions = false,
+    bool showFlowHistoryOptions = true,
   }) {
     final activeOptions =
         showCurrentOptions ? state.options : const <ChatFlowOption>[];
@@ -542,7 +689,9 @@ extension _SupportChatPageView on _SupportChatPageState {
                 );
               }
 
-              if (!message.isMine && message.flowOptions.isNotEmpty) {
+              if (showFlowHistoryOptions &&
+                  !message.isMine &&
+                  message.flowOptions.isNotEmpty) {
                 return Padding(
                   padding: const EdgeInsets.only(bottom: 14),
                   child: _BotFlowCard(
