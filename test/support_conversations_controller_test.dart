@@ -6,6 +6,7 @@ import 'package:cg_net_mobile/pages/support/support_chat/support_conversation_ti
 import 'package:cg_net_mobile/pages/support/support_chat/support_conversations_page.dart';
 import 'package:cg_net_mobile/core/storage/local_prefs/local_prefs.dart';
 import 'package:cg_net_mobile/core/session/session_user_id.dart';
+import 'package:cg_net_mobile/core/locale/app_locale_provider.dart';
 import 'package:dio/dio.dart';
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
@@ -188,7 +189,7 @@ void main() {
 
     await tester.pumpWidget(
       EasyLocalization(
-        supportedLocales: const [Locale('en')],
+        supportedLocales: const [Locale('en'), Locale('my')],
         path: 'assets/translations',
         fallbackLocale: const Locale('en'),
         child: Builder(
@@ -233,6 +234,18 @@ void main() {
       ),
       findsOneWidget,
     );
+
+    final pageContext = tester.element(find.byType(SupportConversationsPage));
+    final providerContainer = ProviderScope.containerOf(pageContext);
+    await tester.runAsync(
+      () => pageContext.setLocale(const Locale('my')),
+    );
+    providerContainer.read(appLocaleProvider.notifier).state = 'my';
+    await tester.pumpAndSettle();
+
+    expect(find.text('စကားဝိုင်းများ'), findsOneWidget);
+    expect(find.text('အကူအညီ Chat Bot'), findsOneWidget);
+    expect(find.text('ဝန်ထမ်းနှင့် စကားပြောရန်'), findsOneWidget);
   });
 }
 

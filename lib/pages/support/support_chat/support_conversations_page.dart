@@ -7,6 +7,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../components/app_curved_scaffold/app_curved_scaffold.dart';
+import '../../../core/locale/app_locale_provider.dart';
 import '../../../core/router/route_names/route_names.dart';
 import '../../../core/theme/app_colors/app_colors.dart';
 import '../../../core/theme/app_theme/app_theme.dart';
@@ -47,6 +48,7 @@ class _SupportConversationsPageState
 
   @override
   Widget build(BuildContext context) {
+    final locale = ref.watch(appLocaleProvider);
     final state = ref.watch(supportConversationsControllerProvider);
     final controller =
         ref.read(supportConversationsControllerProvider.notifier);
@@ -74,6 +76,7 @@ class _SupportConversationsPageState
     );
 
     return AppCurvedScaffold(
+      key: ValueKey('support-conversations-$locale'),
       title: Text('support.chat_list_title'.tr()),
       showBack: false,
       body: Column(

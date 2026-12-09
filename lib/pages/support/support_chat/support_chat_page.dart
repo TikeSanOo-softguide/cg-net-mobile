@@ -693,7 +693,7 @@ class _SupportChatPageState extends ConsumerState<SupportChatPage>
                       ),
                       const SizedBox(width: 8),
                       Text(
-                        'Close conversation',
+                        context.tr('support.close_conversation'),
                         style: AppTheme.english(
                           fontSize: 12,
                           fontWeight: FontWeight.w600,

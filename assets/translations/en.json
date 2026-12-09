@@ -605,6 +605,7 @@
     "staff_waiting_message": "We will get back to you as soon as possible...",
     "staff_introduction": "Hello! Welcome to our support team. Tap Start new conversation to get help.",
     "conversation_closed": "Conversation closed",
+    "close_conversation": "Close conversation",
     "starting_conversation": "Starting...",
     "start_new_conversation": "Start new conversation",
     "select_option_prompt": "Please select an option:",

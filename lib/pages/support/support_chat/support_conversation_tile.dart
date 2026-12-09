@@ -19,6 +19,8 @@ class SupportConversationTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final isBot = conversation.type == SupportChatType.bot;
+    final title = context.tr(conversation.title);
+    final preview = context.tr(conversation.preview);
 
     return Material(
       color: AppColors.surface,
@@ -34,7 +36,7 @@ class SupportConversationTile extends StatelessWidget {
                 width: 44,
                 height: 44,
                 decoration: const BoxDecoration(
-                  color: AppColors.primary, // avatar အပြည့်
+                  color: AppColors.primary,
                   shape: BoxShape.circle,
                 ),
                 child: Icon(
@@ -53,7 +55,7 @@ class SupportConversationTile extends StatelessWidget {
                       children: [
                         Expanded(
                           child: Text(
-                            conversation.title.tr(),
+                            title,
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                             style: AppTheme.body(weight: FontWeight.w600)
@@ -74,7 +76,7 @@ class SupportConversationTile extends StatelessWidget {
                     ),
                     const SizedBox(height: 2),
                     Text(
-                      conversation.preview.tr(),
+                      preview,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style:

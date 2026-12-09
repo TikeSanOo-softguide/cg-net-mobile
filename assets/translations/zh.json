@@ -603,6 +603,7 @@
     "staff_waiting_message": "我们会尽快回复您……",
     "staff_introduction": "您好，欢迎联系支持团队。点击“开始新对话”以获取帮助。",
     "conversation_closed": "会话已关闭",
+    "close_conversation": "关闭会话",
     "starting_conversation": "正在开始...",
     "start_new_conversation": "开始新对话",
     "select_option_prompt": "请选择一个选项：",
