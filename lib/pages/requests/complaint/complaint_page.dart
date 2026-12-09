@@ -171,30 +171,50 @@ class _ComplaintPageState extends ConsumerState<ComplaintPage>
     );
   }
 
-  void _openNewComplaintPage({ComplaintModel? initialReport}) {
-    Navigator.of(context)
-        .push<Object?>(
+  Future<void> _openNewComplaintPage({ComplaintModel? initialReport}) async {
+    if (initialReport == null) {
+      final accountNumber = _activeAccountNumber().trim().toUpperCase();
+      final hasPendingReport =
+          ref.read(complaintControllerProvider).reports.any((report) {
+        if (!_isUnderReviewReport(report.status)) return false;
+
+        final reportAccount =
+            report.broadbandAccountNumber?.trim().toUpperCase();
+        return reportAccount == null ||
+            reportAccount.isEmpty ||
+            (accountNumber.isNotEmpty && reportAccount == accountNumber);
+      });
+      if (hasPendingReport) {
+        await showAppFailureModal(
+          context,
+          title: 'common.warning'.tr(),
+          body: 'complaint.already_exists'.tr(),
+          buttonLabel: 'common.close'.tr(),
+        );
+        return;
+      }
+    }
+
+    final result = await Navigator.of(context).push<Object?>(
       SlidePageRoute<Object?>(
         builder: (_) => _NewComplaintFormSheet(initialReport: initialReport),
       ),
-    )
-        .then((result) async {
-      if (!mounted || result == null || result == false) return;
+    );
+    if (!mounted || result == null || result == false) return;
 
-      if (result is ComplaintSaveResult) {
-        await showAppSuccessModal(
-          context,
-          title: 'common.success'.tr(),
-          body: MessageCodes.featureReqKey(
-            feature: 'complaint',
-            code: result.code,
-            fallbackKey: initialReport != null
-                ? 'complaint.req_updated'
-                : 'complaint.req_submitted',
-          ).tr(),
-        );
-      }
-    });
+    if (result is ComplaintSaveResult) {
+      await showAppSuccessModal(
+        context,
+        title: 'common.success'.tr(),
+        body: MessageCodes.featureReqKey(
+          feature: 'complaint',
+          code: result.code,
+          fallbackKey: initialReport != null
+              ? 'complaint.req_updated'
+              : 'complaint.req_submitted',
+        ).tr(),
+      );
+    }
   }
 
   Future<void> _confirmCancel(ComplaintModel report) async {
@@ -261,21 +281,15 @@ class _ComplaintPageState extends ConsumerState<ComplaintPage>
                   accountNumber.toUpperCase(),
             )
             .toList();
-    final hasUnderReviewReport = reports.any(
-      (report) => _isUnderReviewReport(report.status),
-    );
-
     return AppCurvedScaffold(
       title: Text(
         title,
         style: AppTheme.topBarTitle(),
       ),
       showBack: true,
-      floatingActionButton: hasUnderReviewReport
-          ? null
-          : AppAddFloatingActionButton(
-              onPressed: () => _openNewComplaintPage(),
-            ),
+      floatingActionButton: AppAddFloatingActionButton(
+        onPressed: _openNewComplaintPage,
+      ),
       body: AppRefreshIndicator(
         recoveryKey: 'complaint-list',
         onRefresh: _fetchComplaints,
