@@ -319,12 +319,12 @@ class _PlanCard extends StatelessWidget {
           Row(
             children: [
               Container(
-                width: 26,
-                height: 26,
+                width: 32,
+                height: 32,
                 alignment: Alignment.center,
                 decoration: BoxDecoration(
                   color: AppColors.primaryLight,
-                  borderRadius: BorderRadius.circular(7),
+                  borderRadius: AppStyle.borderRadiusInput,
                 ),
                 child: ColorFiltered(
                   colorFilter: const ColorFilter.mode(
@@ -333,8 +333,8 @@ class _PlanCard extends StatelessWidget {
                   ),
                   child: Image.asset(
                     'assets/images/services/subscription.png',
-                    width: 20,
-                    height: 20,
+                    width: 18,
+                    height: 18,
                     fit: BoxFit.contain,
                     filterQuality: FilterQuality.high,
                   ),

@@ -22,15 +22,15 @@ class QuickActionIconChip extends StatelessWidget {
 
   static const topUpAsset = 'assets/images/quick_actions/top_up.png';
   static const topUpHistoryAsset =
-      'assets/images/quick_actions/save_money.png';
+      'assets/images/quick_actions/price_up.png';
   static const historyAsset = 'assets/images/quick_actions/history.png';
   static const paymentAsset = 'assets/images/quick_actions/payment.png';
   static const bindAsset = 'assets/images/quick_actions/bind.png';
   static const packageAsset = 'assets/images/quick_actions/package.png';
   static const billAsset = 'assets/images/quick_actions/transfer.png';
-  static const refundAsset = 'assets/images/quick_actions/refund.png';
-  static const reviewAsset = 'assets/images/quick_actions/review.png';
-  static const processingAsset = 'assets/images/quick_actions/processing.png';
+  static const refundAsset = 'assets/images/quick_actions/money_back.png';
+  static const reviewAsset = 'assets/images/quick_actions/coin.png';
+  static const processingAsset = 'assets/images/quick_actions/business.png';
   static const failAsset = 'assets/images/dialogs/failure.png';
 
   static const topUpSoft = AppColors.primaryLight;
@@ -59,13 +59,13 @@ class QuickActionIconChip extends StatelessWidget {
   static const reviewAccent = AppColors.warning;
   static const reviewSoft = Color(0xFFFFF1E0);
 
-  /// Processing — primary on a light primary chip.
-  static const processingAccent = AppColors.primary;
-  static const processingSoft = AppColors.primaryLight;
+  /// Processing — `#7C3AED` on a light violet chip.
+  static const processingAccent = Color(0xFF7C3AED);
+  static const processingSoft = Color(0xFFF3EDFF);
 
-  /// Fail / cancel `#D90000` on a soft red chip.
-  static const failAccent = Color(0xFFD90000);
-  static const failSoft = Color(0xFFFCE6E6);
+  /// Fail / cancel `#DC2626` on a soft red chip.
+  static const failAccent = Color(0xFFDC2626);
+  static const failSoft = Color(0xFFFEE2E2);
 
   @override
   Widget build(BuildContext context) {

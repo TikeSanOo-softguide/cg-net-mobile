@@ -30,7 +30,7 @@ class RouteNames {
   static const packageBuyProcessing = 'packageBuyProcessing';
   static const packageBuyReview = 'packageBuyReview';
   static const payBillSuccess = 'payBillSuccess';
-  static const payBillPending = 'payBillPending';
+  static const payBillProcessing = 'payBillProcessing';
   static const payBillReview = 'payBillReview';
   static const walletLedgerDetail = 'walletLedgerDetail';
   static const inboxList = 'inboxList';
@@ -81,7 +81,7 @@ class RoutePaths {
   static const packageBuyProcessing = '/package/buy/processing';
   static const packageBuyReview = '/package/buy/review';
   static const payBillSuccess = '/pay-bill/success';
-  static const payBillPending = '/pay-bill/pending';
+  static const payBillProcessing = '/pay-bill/processing';
   static const payBillReview = '/pay-bill/review';
   static const walletLedgerDetail = '/history/wallet-ledger';
   static const inboxList = '/inbox';

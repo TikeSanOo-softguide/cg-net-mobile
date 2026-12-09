@@ -4,7 +4,7 @@ import 'package:flutter/material.dart';
 import '../../../components/app_button/app_button.dart';
 import '../../../components/app_card/app_card.dart';
 import '../../../components/app_curved_scaffold/app_curved_scaffold.dart';
-import '../../../components/quick_action_icon_chip/quick_action_icon_chip.dart';
+import '../../../components/result_title_icon/result_title_icon.dart';
 import '../../../core/network/message_codes.dart';
 import '../../../core/theme/app_colors/app_colors.dart';
 import '../../../core/theme/app_style/app_style.dart';
@@ -62,10 +62,10 @@ class WalletLedgerResultShell extends StatelessWidget {
         transactionId.isEmpty ? '—' : transactionId,
       ),
       (
-        'history.amount'.tr(),
-        result.amountPoints > 0
-            ? '${NumberFormat('#,##0').format(result.amountPoints)} ${'topup.pts'.tr()}'
-            : '—',
+        result.isRefund
+            ? 'history.detail_amount_refund'.tr()
+            : 'history.amount'.tr(),
+        '${NumberFormat('#,##0.0', 'en').format(result.amountPoints)} ${'topup.pts'.tr()}',
       ),
       (statusTitle, statusLabel),
       (
@@ -91,27 +91,7 @@ class WalletLedgerResultShell extends StatelessWidget {
                 padding: const EdgeInsets.fromLTRB(20, 22, 20, 0),
                 child: Column(
                   children: [
-                    Container(
-                      width: 43,
-                      height: 43,
-                      alignment: Alignment.center,
-                      decoration: BoxDecoration(
-                        color: AppColors.primaryLight,
-                        borderRadius: BorderRadius.circular(8),
-                      ),
-                      child: ColorFiltered(
-                        colorFilter: const ColorFilter.mode(
-                          AppColors.primary,
-                          BlendMode.srcIn,
-                        ),
-                        child: Image.asset(
-                          QuickActionIconChip.refundAsset,
-                          width: 28,
-                          height: 28,
-                          fit: BoxFit.contain,
-                        ),
-                      ),
-                    ),
+                    ResultTitleIcon(color: titleColor),
                     const SizedBox(height: 16),
                     Text(
                       titleKey.tr(),
@@ -124,15 +104,14 @@ class WalletLedgerResultShell extends StatelessWidget {
                         letterSpacing: 0.5,
                       ),
                     ),
-                    if (result.amountPoints > 0) ...[
-                      const SizedBox(height: 8),
-                      Row(
+                    const SizedBox(height: 8),
+                    Row(
                         mainAxisSize: MainAxisSize.min,
                         crossAxisAlignment: CrossAxisAlignment.baseline,
                         textBaseline: TextBaseline.alphabetic,
                         children: [
                           Text(
-                            '+${NumberFormat('#,##0').format(result.amountPoints)}',
+                            '+${NumberFormat('#,##0.0', 'en').format(result.amountPoints)}',
                             style: AppTheme.english(
                               fontSize: 22,
                               fontWeight: FontWeight.w500,
@@ -153,7 +132,6 @@ class WalletLedgerResultShell extends StatelessWidget {
                           ),
                         ],
                       ),
-                    ],
                     const SizedBox(height: 6),
                     Text(
                       bodyKey.tr(),

@@ -1,6 +1,3 @@
-import 'dart:async';
-
-import 'package:cg_net_mobile/core/network/api_message_modal.dart';
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_lucide/flutter_lucide.dart';
@@ -12,14 +9,15 @@ import '../../../components/app_refresh_indicator/app_refresh_indicator.dart';
 import '../../../components/app_curved_scaffold/app_curved_scaffold.dart';
 import '../../../components/offline_notice_bar/offline_notice_bar.dart';
 import '../../../components/page_skeletons/show_room_skeleton.dart';
+import '../../../core/network/api_error_text.dart';
 import '../../../core/network/network_recovery_controller.dart';
 import '../../../core/network/offline_navigation.dart';
-import '../../../core/network/server_availability.dart';
 import '../../../data/show_room/show_room_repository.dart';
 import '../../../core/theme/app_colors/app_colors.dart';
 import '../../../core/theme/app_style/app_style.dart';
 import '../../../core/theme/app_theme/app_theme.dart';
 import '../../../models/show_room_model/show_room_model.dart';
+import 'show_room_controller.dart';
 
 class ShowRoomPage extends ConsumerStatefulWidget {
   const ShowRoomPage({super.key});
@@ -29,46 +27,25 @@ class ShowRoomPage extends ConsumerStatefulWidget {
 }
 
 class _ShowRoomPageState extends ConsumerState<ShowRoomPage> {
-  @override
-  void initState() {
-    super.initState();
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted) unawaited(_loadShowRooms());
-    });
-  }
-
-  Future<void> _loadShowRooms({
-    bool retry = false,
-  }) async {
-    final hadItems = ref.read(showRoomsProvider).valueOrNull != null;
-    if (retry) {
-      ref.read(showRoomsOfflineProvider.notifier).state = false;
-      ref.invalidate(showRoomsProvider);
-    }
-    try {
-      await ref.read(showRoomsProvider.future);
-    } catch (error) {
-      if (!mounted) return;
-      if (hadItems && isUnreachableError(error)) return;
-      if (ref.read(showRoomsProvider).valueOrNull != null) {
-        if (isServerUnavailableError(error)) {
-          GlobalServerNotice.showDown();
-        }
-        return;
-      }
-      if (isUnreachableError(error) || isServerUnavailableError(error)) {
-        return;
-      }
-      await showApiMessageModal(context, error);
-    }
+  Future<void> _refreshShowRooms() {
+    return ref.read(showRoomsControllerProvider.notifier).load(silent: true);
   }
 
   @override
   Widget build(BuildContext context) {
-    final roomsAsync = ref.watch(showRoomsProvider);
+    final state = ref.watch(showRoomsControllerProvider);
     final locale = context.locale.languageCode;
-    final rooms = roomsAsync.valueOrNull;
-    final showSkeleton = !roomsAsync.hasValue && roomsAsync.isLoading;
+    ref.listen(showRoomsOfflineProvider, (previous, next) {
+      _syncShowRoomRecovery(ref, next);
+    });
+    ref.listen(showRoomsControllerProvider, (previous, next) {
+      if (next.hasError && isOfflineError(next.error) && !next.hasValue) {
+        _syncShowRoomRecovery(ref, true);
+      }
+    });
+
+    final rooms = state.valueOrNull;
+    final showSkeleton = !state.hasValue && state.isLoading;
 
     return AppCurvedScaffold(
       title: Text('home.service_show_room'.tr()),
@@ -78,9 +55,9 @@ class _ShowRoomPageState extends ConsumerState<ShowRoomPage> {
           : AppRefreshIndicator(
               color: AppColors.primary,
               recoveryKey: 'show-room',
-              onRefresh: () => _loadShowRooms(retry: true),
+              onRefresh: _refreshShowRooms,
               child: rooms == null
-                  ? isUnreachableError(roomsAsync.error)
+                  ? isUnreachableError(state.error)
                       ? OfflineEmptyState(
                           onRetry: () {
                             armOfflineRetry(
@@ -88,44 +65,62 @@ class _ShowRoomPageState extends ConsumerState<ShowRoomPage> {
                                 networkRecoveryControllerProvider,
                               ),
                               key: 'show-room-list-reload',
-                              reload: () => _loadShowRooms(retry: true),
+                              reload: () => ref
+                                  .read(showRoomsControllerProvider.notifier)
+                                  .load(rethrowOffline: true),
                               stillOffline: () {
-                                final rooms = ref.read(showRoomsProvider);
+                                final rooms =
+                                    ref.read(showRoomsControllerProvider);
                                 return !rooms.hasValue &&
                                     isUnreachableError(rooms.error);
                               },
                             );
                           },
                         )
-                      : isServerUnavailableError(roomsAsync.error)
+                      : isServerUnavailableError(state.error)
                           ? ServerUnavailableEmptyState(
                               recoveryKey: 'show-room',
-                              onRetry: () =>
-                                  unawaited(_loadShowRooms(retry: true)),
+                              onRetry: () {
+                                ref
+                                    .read(showRoomsControllerProvider.notifier)
+                                    .load();
+                              },
                             )
-                      : LayoutBuilder(
-                          builder: (context, constraints) {
-                            return SingleChildScrollView(
-                              physics: const AlwaysScrollableScrollPhysics(),
-                              child: SizedBox(
-                                height: constraints.maxHeight,
-                                child: Center(
-                                  child: Column(
-                                    mainAxisSize: MainAxisSize.min,
-                                    children: [
-                                      Text('common.error'.tr()),
-                                      TextButton(
-                                        onPressed: () => unawaited(
-                                            _loadShowRooms(retry: true)),
-                                        child: Text('common.retry'.tr()),
+                          : LayoutBuilder(
+                              builder: (context, constraints) {
+                                return SingleChildScrollView(
+                                  physics:
+                                      const AlwaysScrollableScrollPhysics(),
+                                  child: SizedBox(
+                                    height: constraints.maxHeight,
+                                    child: Center(
+                                      child: Column(
+                                        mainAxisSize: MainAxisSize.min,
+                                        children: [
+                                          Text('common.error'.tr()),
+                                          Text(
+                                            apiErrorText(
+                                              state.error ?? 'common.error',
+                                            ),
+                                          ),
+                                          TextButton(
+                                            onPressed: () {
+                                              ref
+                                                  .read(
+                                                    showRoomsControllerProvider
+                                                        .notifier,
+                                                  )
+                                                  .load();
+                                            },
+                                            child: Text('common.retry'.tr()),
+                                          ),
+                                        ],
                                       ),
-                                    ],
+                                    ),
                                   ),
-                                ),
-                              ),
-                            );
-                          },
-                        )
+                                );
+                              },
+                            )
                   : ListView.separated(
                       physics: const AlwaysScrollableScrollPhysics(),
                       padding: const EdgeInsets.fromLTRB(
@@ -135,7 +130,7 @@ class _ShowRoomPageState extends ConsumerState<ShowRoomPage> {
                         AppStyle.listPaddingBottom,
                       ),
                       itemCount: rooms.length + 1,
-                      separatorBuilder: (_, __) => const SizedBox(height: 12),
+                      separatorBuilder: (_, __) => const SizedBox(height: 6),
                       itemBuilder: (context, index) {
                         if (index == rooms.length) {
                           return const _SocialMediaCard();
@@ -147,6 +142,22 @@ class _ShowRoomPageState extends ConsumerState<ShowRoomPage> {
             ),
     );
   }
+}
+
+void _syncShowRoomRecovery(WidgetRef ref, bool waitingForNetwork) {
+  const key = 'show-room-list-reload';
+  final recovery = ref.read(networkRecoveryControllerProvider);
+  if (!waitingForNetwork) {
+    recovery.clear(key);
+    return;
+  }
+  recovery.enqueue(
+    key,
+    () => ref.read(showRoomsControllerProvider.notifier).load(
+          silent: true,
+          rethrowOffline: true,
+        ),
+  );
 }
 
 class _ShowRoomCard extends StatelessWidget {
@@ -178,7 +189,7 @@ class _ShowRoomCard extends StatelessWidget {
       elevated: false,
       bordered: false,
       color: AppColors.surface,
-      borderRadius: BorderRadius.circular(12),
+      borderRadius: AppStyle.borderRadiusListCard,
       padding: const EdgeInsets.fromLTRB(20, 14, 20, 12),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -213,7 +224,7 @@ class _ShowRoomCard extends StatelessWidget {
           const SizedBox(height: 12),
           InkWell(
             onTap: _openMap,
-            borderRadius: BorderRadius.circular(12),
+            borderRadius: AppStyle.borderRadiusListCard,
             child: Row(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
@@ -308,11 +319,11 @@ class _TitlePngChip extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Container(
-      width: 40,
-      height: 40,
+      width: 32,
+      height: 32,
       decoration: BoxDecoration(
-        color: AppColors.primarySoft,
-        borderRadius: BorderRadius.circular(6),
+        color: AppColors.primaryLight,
+        borderRadius: AppStyle.borderRadiusInput,
       ),
       alignment: Alignment.center,
       child: ColorFiltered(
@@ -322,8 +333,8 @@ class _TitlePngChip extends StatelessWidget {
         ),
         child: Image.asset(
           asset,
-          width: 22,
-          height: 22,
+          width: 18,
+          height: 18,
           fit: BoxFit.contain,
           filterQuality: FilterQuality.high,
         ),
@@ -345,7 +356,7 @@ class _ChatPng extends StatelessWidget {
   Widget build(BuildContext context) {
     return InkWell(
       onTap: onTap,
-      borderRadius: BorderRadius.circular(12),
+      borderRadius: AppStyle.borderRadiusListCard,
       child: SizedBox(
         width: 28,
         height: 28,
@@ -381,7 +392,7 @@ class _SocialMediaCard extends StatelessWidget {
       elevated: false,
       bordered: false,
       color: AppColors.surface,
-      borderRadius: BorderRadius.circular(12),
+      borderRadius: AppStyle.borderRadiusListCard,
       padding: const EdgeInsets.fromLTRB(14, 10, 14, 10),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -442,10 +453,10 @@ class _SocialMediaTile extends StatelessWidget {
         color: AppColors.primarySoft,
         elevation: 0,
         shadowColor: Colors.transparent,
-        borderRadius: BorderRadius.circular(12),
+        borderRadius: AppStyle.borderRadiusListCard,
         child: InkWell(
           onTap: onTap,
-          borderRadius: BorderRadius.circular(12),
+          borderRadius: AppStyle.borderRadiusListCard,
           child: Padding(
             padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 8),
             child: Column(

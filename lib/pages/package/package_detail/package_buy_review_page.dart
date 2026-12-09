@@ -7,9 +7,14 @@ import 'package_buy_result.dart';
 import 'package_buy_result_shell.dart';
 
 class PackageBuyReviewPage extends StatelessWidget {
-  const PackageBuyReviewPage({super.key, required this.result});
+  const PackageBuyReviewPage({
+    super.key,
+    required this.result,
+    this.showPrimary = true,
+  });
 
   final PackageBuyResult result;
+  final bool showPrimary;
 
   void _leave(BuildContext context) {
     if (context.canPop()) {
@@ -26,6 +31,7 @@ class PackageBuyReviewPage extends StatelessWidget {
       onBack: () => _leave(context),
       primaryLabel: 'common.done'.tr(),
       onPrimary: () => _leave(context),
+      showPrimary: showPrimary,
     );
   }
 }

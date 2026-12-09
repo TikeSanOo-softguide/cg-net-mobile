@@ -7,9 +7,14 @@ import 'pay_bill_result.dart';
 import 'pay_bill_result_shell.dart';
 
 class PayBillFailurePage extends StatelessWidget {
-  const PayBillFailurePage({super.key, required this.result});
+  const PayBillFailurePage({
+    super.key,
+    required this.result,
+    this.showPrimary = true,
+  });
 
   final PayBillResult result;
+  final bool showPrimary;
 
   void _leave(BuildContext context) {
     if (context.canPop()) {
@@ -28,6 +33,7 @@ class PayBillFailurePage extends StatelessWidget {
         onBack: () => _leave(context),
         primaryLabel: 'common.done'.tr(),
         onPrimary: () => _leave(context),
+        showPrimary: showPrimary,
       ),
     );
   }

@@ -128,14 +128,14 @@ class ServiceHistoryPage extends ConsumerWidget {
                       : ListView.separated(
                           physics: const AlwaysScrollableScrollPhysics(),
                           padding: const EdgeInsets.fromLTRB(
+                            14,
                             16,
-                            12,
-                            16,
+                            14,
                             AppStyle.listPaddingBottom,
                           ),
                           itemCount: items.length,
                           separatorBuilder: (_, __) =>
-                              const SizedBox(height: 2),
+                              const SizedBox(height: 1),
                           itemBuilder: (context, index) {
                             final item = items[index];
                             return _ServiceHistoryRow(
@@ -190,7 +190,7 @@ class ServiceHistoryPage extends ConsumerWidget {
             remark: detail.remark,
           )
         : processing
-            ? PayBillResult.pending(
+            ? PayBillResult.processing(
                 amountPoints: amount,
                 account: detail.account,
                 serviceType: detail.serviceType,
@@ -217,12 +217,10 @@ class ServiceHistoryPage extends ConsumerWidget {
       review
           ? RouteNames.payBillReview
           : processing
-              ? RouteNames.payBillPending
+              ? RouteNames.payBillProcessing
               : RouteNames.payBillSuccess,
       extra: result,
-      queryParameters: processing || review
-          ? const {}
-          : const {'hideDone': '1'},
+      queryParameters: const {'hideDone': '1'},
     );
   }
 }
@@ -292,10 +290,9 @@ class _ServiceHistoryRow extends StatelessWidget {
   bool get _isReview => _status == 'review';
 
   bool get _isProcessing =>
-      !_isFail && !_isReview && PayBillResult.isPendingStatus(item.status);
+      !_isFail && !_isReview && PayBillResult.isProcessingStatus(item.status);
 
   String get _asset {
-    if (_isFail) return QuickActionIconChip.failAsset;
     if (_isReview) return QuickActionIconChip.reviewAsset;
     if (_isProcessing) return QuickActionIconChip.processingAsset;
     return QuickActionIconChip.billAsset;
@@ -352,85 +349,85 @@ class _ServiceHistoryRow extends StatelessWidget {
       onTap: onTap,
       elevated: false,
       bordered: false,
-      padding: const EdgeInsets.fromLTRB(16, 14, 16, 14),
+      padding: const EdgeInsets.fromLTRB(18, 18, 18, 18),
       borderRadius: AppStyle.borderRadiusListCard,
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.center,
-        children: [
-          QuickActionIconChip(
-            asset: _asset,
-            background: _iconBackground,
-            tint: _iconTint,
-            size: 42,
-            iconSize: 24,
-          ),
-          const SizedBox(width: 8),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
+      child: IntrinsicHeight(
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Center(
+              child: QuickActionIconChip(
+                asset: _asset,
+                background: _iconBackground,
+                tint: _iconTint,
+                size: 38,
+                iconSize: 22,
+              ),
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    _titleKey.tr(),
+                    maxLines: 2,
+                    overflow: TextOverflow.fade,
+                    style: AppTheme.english(
+                      fontSize: 15,
+                      fontWeight: FontWeight.w500,
+                      color: _titleColor,
+                      height: locale.languageCode == 'my'
+                          ? AppTheme.lineHeightMyanmarSafe
+                          : 1.25,
+                    ),
+                  ),
+                  const SizedBox(height: 8),
+                  Text(
+                    date,
+                    maxLines: 1,
+                    softWrap: false,
+                    overflow: TextOverflow.fade,
+                    style: AppTheme.english(
+                      fontSize: 13,
+                      fontWeight: FontWeight.w500,
+                      height: 1.2,
+                      color: AppColors.textMuted,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(width: 12),
+            Column(
+              crossAxisAlignment: CrossAxisAlignment.end,
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
-                Row(
-                  crossAxisAlignment: CrossAxisAlignment.center,
-                  children: [
-                    Expanded(
-                      child: Text(
-                        _titleKey.tr(),
-                        maxLines: 1,
-                        overflow: TextOverflow.clip,
-                        style: AppTheme.english(
-                          fontSize: 15,
-                          fontWeight: FontWeight.w500,
-                          color: _titleColor,
-                          height: locale.languageCode == 'my'
-                              ? AppTheme.lineHeightMyanmarSafe
-                              : 1.25,
-                        ),
-                      ),
-                    ),
-                    const SizedBox(width: 10),
-                    Text(
-                      amount,
-                      style: AppTheme.english(
-                        fontSize: 15,
-                        fontWeight: FontWeight.w700,
-                        color: const Color(0xFFD90000),
-                      ),
-                    ),
-                  ],
+                Text(
+                  amount,
+                  maxLines: 1,
+                  softWrap: false,
+                  style: AppTheme.english(
+                    fontSize: 15,
+                    fontWeight: FontWeight.w700,
+                    color: _titleColor,
+                  ),
                 ),
-                const SizedBox(height: 6),
-                Row(
-                  crossAxisAlignment: CrossAxisAlignment.center,
-                  children: [
-                    Expanded(
-                      child: Text(
-                        date,
-                        maxLines: 1,
-                        overflow: TextOverflow.clip,
-                        style: AppTheme.english(
-                          fontSize: 11,
-                          fontWeight: FontWeight.w500,
-                          height: 1.2,
-                          color: AppColors.textMuted,
-                        ),
-                      ),
+                Text(
+                  _statusKey.tr(),
+                  maxLines: 1,
+                  softWrap: false,
+                    style: AppTheme.english(
+                      fontSize: 13,
+                      fontWeight: FontWeight.w500,
+                      height: 1.2,
+                      color: _statusColor,
                     ),
-                    const SizedBox(width: 10),
-                    Text(
-                      _statusKey.tr(),
-                      style: AppTheme.english(
-                        fontSize: 10,
-                        fontWeight: FontWeight.w500,
-                        height: 1.2,
-                        color: _statusColor,
-                      ),
-                    ),
-                  ],
                 ),
               ],
             ),
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }

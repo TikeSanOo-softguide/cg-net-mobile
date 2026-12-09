@@ -13,11 +13,13 @@ class HistoryModel {
     this.titleCode = '',
     this.descriptionCode = '',
     this.account = '',
+    this.accountName = '',
     this.serviceType = '',
     this.orderNo = '',
     this.remark = '',
     this.productName = '',
     this.productSpeed = '',
+    this.totalData = '',
     this.monthCycle = '',
     this.monthCycleUnit = '',
     this.productId = '',
@@ -35,11 +37,13 @@ class HistoryModel {
   final String titleCode;
   final String descriptionCode;
   final String account;
+  final String accountName;
   final String serviceType;
   final String orderNo;
   final String remark;
   final String productName;
   final String productSpeed;
+  final String totalData;
   final String monthCycle;
   final String monthCycleUnit;
   final String productId;
@@ -53,6 +57,9 @@ class HistoryModel {
     final packageMap = package is Map ? package : const {};
     final packageName = packageMap['product_name']?.toString().trim() ?? '';
     final productSpeed = packageMap['product_speed']?.toString().trim() ?? '';
+    final totalData = packageMap['total_data']?.toString().trim() ??
+        packageMap['totalData']?.toString().trim() ??
+        '';
     final remark = json['remark']?.toString().trim() ?? '';
     final note = (remark.isNotEmpty
                 ? remark
@@ -88,11 +95,13 @@ class HistoryModel {
       descriptionCode:
           descriptionCode.isNotEmpty ? descriptionCode : (statusCode ?? ''),
       account: json['account']?.toString() ?? '',
+      accountName: json['account_name']?.toString().trim() ?? '',
       serviceType: json['service_type']?.toString() ?? '',
       orderNo: json['order_no']?.toString() ?? '',
       remark: remark,
       productName: packageName,
       productSpeed: productSpeed,
+      totalData: totalData,
       monthCycle: packageMap['month_cycle']?.toString().trim() ?? '',
       monthCycleUnit: packageMap['month_cycle_unit']?.toString().trim() ?? '',
       productId: packageMap['product_id']?.toString().trim() ?? '',
@@ -103,7 +112,7 @@ class HistoryModel {
   static String? _messageCodeForStatus(String status) {
     return switch (status.toLowerCase()) {
       'completed' => MessageCodes.ftthPaid,
-      'pending' || 'processing' || 'review' => MessageCodes.ftthProcessing,
+      'processing' || 'review' => MessageCodes.ftthProcessing,
       _ => null,
     };
   }

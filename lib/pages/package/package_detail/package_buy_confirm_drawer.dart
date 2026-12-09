@@ -13,7 +13,7 @@ Future<bool> showPackageBuyConfirmDrawer(
   BuildContext context, {
   required String packageTitle,
   required int pricePoints,
-  required String speedMbps,
+  required String totalData,
   required String periodLabel,
 }) async {
   final container = ProviderScope.containerOf(context);
@@ -36,7 +36,7 @@ Future<bool> showPackageBuyConfirmDrawer(
       builder: (sheetContext) => _PackageBuyConfirmSheet(
         packageTitle: packageTitle,
         pricePoints: pricePoints,
-        speedMbps: speedMbps,
+        totalData: totalData,
         periodLabel: periodLabel,
       ),
     );
@@ -50,21 +50,19 @@ class _PackageBuyConfirmSheet extends StatelessWidget {
   const _PackageBuyConfirmSheet({
     required this.packageTitle,
     required this.pricePoints,
-    required this.speedMbps,
+    required this.totalData,
     required this.periodLabel,
   });
 
   final String packageTitle;
   final int pricePoints;
-  final String speedMbps;
+  final String totalData;
   final String periodLabel;
 
   @override
   Widget build(BuildContext context) {
     final priceLabel =
         '${NumberFormat('#,##0').format(pricePoints)} ${'topup.pts'.tr()}';
-    final speedLabel = '$speedMbps Mbps';
-
     return SafeArea(
       top: false,
       child: Padding(
@@ -110,8 +108,8 @@ class _PackageBuyConfirmSheet extends StatelessWidget {
                     value: packageTitle,
                   ),
                   _InfoRow(
-                    label: 'package.internet_speed'.tr(),
-                    value: speedLabel,
+                    label: 'package.data_allowance'.tr(),
+                    value: totalData.trim().isEmpty ? '—' : totalData.trim(),
                   ),
                   _InfoRow(
                     label: 'package.detail_duration'.tr(),

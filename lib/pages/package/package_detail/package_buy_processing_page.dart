@@ -7,25 +7,38 @@ import 'package_buy_result.dart';
 import 'package_buy_result_shell.dart';
 
 class PackageBuyProcessingPage extends StatelessWidget {
-  const PackageBuyProcessingPage({super.key, required this.result});
+  const PackageBuyProcessingPage({
+    super.key,
+    required this.result,
+    this.showPrimary = true,
+  });
 
   final PackageBuyResult result;
+  final bool showPrimary;
 
   void _leave(BuildContext context) {
     if (context.canPop()) {
       context.pop();
     } else {
-      context.goNamed(RouteNames.packageList);
+      context.goNamed(RouteNames.home);
     }
   }
 
   @override
   Widget build(BuildContext context) {
-    return PackageBuyResultShell(
-      result: result,
-      onBack: () => _leave(context),
-      primaryLabel: 'common.done'.tr(),
-      onPrimary: () => _leave(context),
+    return PopScope(
+      canPop: true,
+      onPopInvokedWithResult: (didPop, _) {
+        if (didPop) return;
+        context.goNamed(RouteNames.home);
+      },
+      child: PackageBuyResultShell(
+        result: result,
+        onBack: () => _leave(context),
+        primaryLabel: 'common.done'.tr(),
+        onPrimary: () => _leave(context),
+        showPrimary: showPrimary,
+      ),
     );
   }
 }

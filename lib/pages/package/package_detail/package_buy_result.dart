@@ -15,6 +15,7 @@ class PackageBuyResult {
     this.orderNo = '',
     this.speedMbps,
     this.duration,
+    this.totalData,
     this.errorTitleKey,
     this.errorBodyKey,
     this.errorTitle,
@@ -31,6 +32,7 @@ class PackageBuyResult {
   final DateTime occurredAt;
   final String? speedMbps;
   final String? duration;
+  final String? totalData;
   final String? errorTitleKey;
   final String? errorBodyKey;
   final String? errorTitle;
@@ -45,6 +47,7 @@ class PackageBuyResult {
     String orderNo = '',
     String? speedMbps,
     String? duration,
+    String? totalData,
     DateTime? occurredAt,
   }) {
     return PackageBuyResult(
@@ -57,6 +60,7 @@ class PackageBuyResult {
       orderNo: orderNo,
       speedMbps: speedMbps,
       duration: duration,
+      totalData: totalData,
       occurredAt: occurredAt ?? DateTime.now(),
     );
   }
@@ -70,6 +74,7 @@ class PackageBuyResult {
     String orderNo = '',
     String? speedMbps,
     String? duration,
+    String? totalData,
     DateTime? occurredAt,
     String? errorTitleKey,
     String? errorBodyKey,
@@ -86,6 +91,7 @@ class PackageBuyResult {
       orderNo: orderNo,
       speedMbps: speedMbps,
       duration: duration,
+      totalData: totalData,
       occurredAt: occurredAt ?? DateTime.now(),
       errorTitleKey: errorTitleKey,
       errorBodyKey: errorBodyKey,
@@ -103,6 +109,7 @@ class PackageBuyResult {
     required DateTime occurredAt,
     required bool success,
     String speedMbps = '20',
+    String? totalData,
     bool autoRenew = true,
   }) {
     if (success) {
@@ -113,6 +120,7 @@ class PackageBuyResult {
         autoRenew: autoRenew,
         transactionId: transactionId,
         speedMbps: speedMbps,
+        totalData: totalData,
         occurredAt: occurredAt,
       );
     }
@@ -123,6 +131,7 @@ class PackageBuyResult {
       autoRenew: autoRenew,
       transactionId: transactionId,
       speedMbps: speedMbps,
+      totalData: totalData,
       occurredAt: occurredAt,
       errorTitleKey: MessageCodes.locKey(MessageCodes.pkgActivationRefunded),
       errorBodyKey: MessageCodes.locKeyBody(MessageCodes.pkgActivationRefunded),
@@ -138,6 +147,7 @@ class PackageBuyResult {
     String orderNo = '',
     String? speedMbps,
     String? duration,
+    String? totalData,
     DateTime? occurredAt,
   }) {
     return PackageBuyResult(
@@ -150,6 +160,7 @@ class PackageBuyResult {
       orderNo: orderNo,
       speedMbps: speedMbps,
       duration: duration,
+      totalData: totalData,
       occurredAt: occurredAt ?? DateTime.now(),
     );
   }
@@ -163,6 +174,7 @@ class PackageBuyResult {
     String orderNo = '',
     String? speedMbps,
     String? duration,
+    String? totalData,
     DateTime? occurredAt,
   }) {
     return PackageBuyResult(
@@ -175,6 +187,7 @@ class PackageBuyResult {
       orderNo: orderNo,
       speedMbps: speedMbps,
       duration: duration,
+      totalData: totalData,
       occurredAt: occurredAt ?? DateTime.now(),
     );
   }
@@ -184,6 +197,6 @@ class PackageBuyResult {
 
   static bool isProcessingStatus(String status) {
     final value = status.trim().toLowerCase();
-    return value.contains('process') || value == 'pending';
+    return value.contains('process');
   }
 }

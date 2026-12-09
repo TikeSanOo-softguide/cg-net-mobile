@@ -7,9 +7,14 @@ import 'package_buy_result.dart';
 import 'package_buy_result_shell.dart';
 
 class PackageBuyFailurePage extends StatelessWidget {
-  const PackageBuyFailurePage({super.key, required this.result});
+  const PackageBuyFailurePage({
+    super.key,
+    required this.result,
+    this.showPrimary = true,
+  });
 
   final PackageBuyResult result;
+  final bool showPrimary;
 
   @override
   Widget build(BuildContext context) {
@@ -32,6 +37,7 @@ class PackageBuyFailurePage extends StatelessWidget {
             context.goNamed(RouteNames.packageList);
           }
         },
+        showPrimary: showPrimary,
       ),
     );
   }

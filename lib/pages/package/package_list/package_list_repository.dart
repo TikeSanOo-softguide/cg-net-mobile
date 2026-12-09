@@ -44,7 +44,7 @@ PackageModel _fromCgProduct(Map<String, dynamic> json) {
     price: price,
     currency: json['productLine']?.toString() ?? '',
     billingCycle: unit,
-    dataLimit: '',
+    dataLimit: json['totalData']?.toString() ?? '',
     isCurrent: false,
     features: const [],
     termMonths: cycle,

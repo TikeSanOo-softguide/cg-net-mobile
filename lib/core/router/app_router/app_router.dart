@@ -26,7 +26,7 @@ import '../../../pages/home/top_up/top_up_pending_page.dart';
 import '../../../pages/home/top_up/top_up_result.dart';
 import '../../../pages/home/history/wallet_ledger_result.dart';
 import '../../../pages/home/history/wallet_ledger_result_page.dart';
-import '../../../pages/home/pay_bill/pay_bill_pending_page.dart';
+import '../../../pages/home/pay_bill/pay_bill_processing_page.dart';
 import '../../../pages/home/pay_bill/pay_bill_result.dart';
 import '../../../pages/home/pay_bill/pay_bill_review_page.dart';
 import '../../../pages/home/pay_bill/pay_bill_success_page.dart';
@@ -243,7 +243,10 @@ final appRouterProvider = Provider<GoRouter>((ref) {
               result.status != TopUpTxnStatus.failure) {
             child = const NotFoundPage();
           } else {
-            child = TopUpFailurePage(result: result);
+            child = TopUpFailurePage(
+              result: result,
+              showPrimary: state.uri.queryParameters['hideDone'] != '1',
+            );
           }
           return slidePage(key: state.pageKey, child: child);
         },
@@ -259,7 +262,10 @@ final appRouterProvider = Provider<GoRouter>((ref) {
               result.status != TopUpTxnStatus.pending) {
             child = const NotFoundPage();
           } else {
-            child = TopUpPendingPage(result: result);
+            child = TopUpPendingPage(
+              result: result,
+              showPrimary: state.uri.queryParameters['hideDone'] != '1',
+            );
           }
           return slidePage(key: state.pageKey, child: child);
         },
@@ -354,7 +360,10 @@ final appRouterProvider = Provider<GoRouter>((ref) {
               result.status != PackageBuyTxnStatus.failure) {
             child = const NotFoundPage();
           } else {
-            child = PackageBuyFailurePage(result: result);
+            child = PackageBuyFailurePage(
+              result: result,
+              showPrimary: state.uri.queryParameters['hideDone'] != '1',
+            );
           }
           return slidePage(key: state.pageKey, child: child);
         },
@@ -370,7 +379,10 @@ final appRouterProvider = Provider<GoRouter>((ref) {
               result.status != PackageBuyTxnStatus.processing) {
             child = const NotFoundPage();
           } else {
-            child = PackageBuyProcessingPage(result: result);
+            child = PackageBuyProcessingPage(
+              result: result,
+              showPrimary: state.uri.queryParameters['hideDone'] != '1',
+            );
           }
           return slidePage(key: state.pageKey, child: child);
         },
@@ -386,7 +398,10 @@ final appRouterProvider = Provider<GoRouter>((ref) {
               result.status != PackageBuyTxnStatus.review) {
             child = const NotFoundPage();
           } else {
-            child = PackageBuyReviewPage(result: result);
+            child = PackageBuyReviewPage(
+              result: result,
+              showPrimary: state.uri.queryParameters['hideDone'] != '1',
+            );
           }
           return slidePage(key: state.pageKey, child: child);
         },
@@ -414,17 +429,20 @@ final appRouterProvider = Provider<GoRouter>((ref) {
         },
       ),
       GoRoute(
-        path: RoutePaths.payBillPending,
-        name: RouteNames.payBillPending,
+        path: RoutePaths.payBillProcessing,
+        name: RouteNames.payBillProcessing,
         parentNavigatorKey: _rootNavigatorKey,
         pageBuilder: (context, state) {
           final result = state.extra;
           final Widget child;
           if (result is! PayBillResult ||
-              result.status != PayBillTxnStatus.pending) {
+              result.status != PayBillTxnStatus.processing) {
             child = const NotFoundPage();
           } else {
-            child = PayBillPendingPage(result: result);
+            child = PayBillProcessingPage(
+              result: result,
+              showPrimary: state.uri.queryParameters['hideDone'] != '1',
+            );
           }
           return slidePage(key: state.pageKey, child: child);
         },
@@ -440,7 +458,10 @@ final appRouterProvider = Provider<GoRouter>((ref) {
               result.status != PayBillTxnStatus.review) {
             child = const NotFoundPage();
           } else {
-            child = PayBillReviewPage(result: result);
+            child = PayBillReviewPage(
+              result: result,
+              showPrimary: state.uri.queryParameters['hideDone'] != '1',
+            );
           }
           return slidePage(key: state.pageKey, child: child);
         },

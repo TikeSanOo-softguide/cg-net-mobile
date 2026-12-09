@@ -10,21 +10,13 @@ import '../../../core/theme/app_colors/app_colors.dart';
 import '../../../core/theme/app_style/app_style.dart';
 import '../../../core/theme/app_theme/app_theme.dart';
 import '../../../components/quick_action_icon_chip/quick_action_icon_chip.dart';
+import '../../../components/result_title_icon/result_title_icon.dart';
 import 'package_buy_result.dart';
 
 const _successGreen = Color(0xFF3D7A12);
 const _successSoft = Color(0xFFE8F5DC);
 const _failureRed = Color(0xFFD90000);
 const _failureSoft = Color(0xFFFCE6E6);
-const _successIconAsset = 'assets/images/dialogs/check.png';
-const _failureIconAsset = 'assets/images/dialogs/failure.png';
-
-String _speedLabel(String? raw) {
-  final text = raw?.trim() ?? '';
-  if (text.isEmpty) return '—';
-  if (text.toLowerCase().contains('mbps')) return text;
-  return '$text Mbps';
-}
 
 class PackageBuyResultShell extends StatelessWidget {
   const PackageBuyResultShell({
@@ -98,6 +90,7 @@ class PackageBuyResultShell extends StatelessWidget {
     final orderNo = result.orderNo.trim();
     final packageName = result.packageTitle.trim();
     final duration = result.duration?.trim() ?? '';
+    final totalData = result.totalData?.trim() ?? '';
 
     final detailRows = <(String, String)>[
       ('package.detail_type'.tr(), 'package.type_purchase'.tr()),
@@ -114,7 +107,10 @@ class PackageBuyResultShell extends StatelessWidget {
         'package.package_name'.tr(),
         packageName.isEmpty ? '—' : packageName,
       ),
-      ('package.internet_speed'.tr(), _speedLabel(result.speedMbps)),
+      (
+        'package.data_allowance'.tr(),
+        totalData.isEmpty ? '—' : totalData,
+      ),
       (
         'package.detail_duration'.tr(),
         duration.isEmpty ? '—' : duration,
@@ -123,49 +119,9 @@ class PackageBuyResultShell extends StatelessWidget {
       (statusTitle, statusLabel),
     ];
 
-    final statusIcon = _isSuccess
-        ? Image.asset(
-            _successIconAsset,
-            width: 43,
-            height: 43,
-            fit: BoxFit.contain,
-          )
-        : _isProcessing || _isReview
-            ? Container(
-                width: 43,
-                height: 43,
-                alignment: Alignment.center,
-                decoration: BoxDecoration(
-                  color: statusBackground,
-                  borderRadius: BorderRadius.circular(8),
-                ),
-                child: ColorFiltered(
-                  colorFilter: ColorFilter.mode(titleColor, BlendMode.srcIn),
-                  child: Image.asset(
-                    _isReview
-                        ? QuickActionIconChip.reviewAsset
-                        : QuickActionIconChip.processingAsset,
-                    width: 28,
-                    height: 28,
-                    fit: BoxFit.contain,
-                  ),
-                ),
-              )
-            : Container(
-                width: 43,
-                height: 43,
-                alignment: Alignment.center,
-                decoration: BoxDecoration(
-                  color: _failureSoft,
-                  borderRadius: BorderRadius.circular(8),
-                ),
-                child: Image.asset(
-                  _failureIconAsset,
-                  width: 28,
-                  height: 28,
-                  fit: BoxFit.contain,
-                ),
-              );
+    final statusIcon = ResultTitleIcon(
+      color: _isSuccess ? null : titleColor,
+    );
 
     return AppCurvedScaffold(
       title: Text('package.detail_page_title'.tr()),
@@ -197,9 +153,8 @@ class PackageBuyResultShell extends StatelessWidget {
                         letterSpacing: 0.5,
                       ),
                     ),
-                    if (!_isFailure && result.pricePoints > 0) ...[
-                      const SizedBox(height: 8),
-                      Row(
+                    const SizedBox(height: 8),
+                    Row(
                         mainAxisSize: MainAxisSize.min,
                         crossAxisAlignment: CrossAxisAlignment.baseline,
                         textBaseline: TextBaseline.alphabetic,
@@ -226,7 +181,6 @@ class PackageBuyResultShell extends StatelessWidget {
                           ),
                         ],
                       ),
-                    ],
                     if (!_isSuccess) ...[
                       const SizedBox(height: 6),
                       Text(

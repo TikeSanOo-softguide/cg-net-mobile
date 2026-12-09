@@ -8,9 +8,14 @@ import 'top_up_result_shell.dart';
 
 /// Shown when transaction status is unknown / still processing.
 class TopUpPendingPage extends StatelessWidget {
-  const TopUpPendingPage({super.key, required this.result});
+  const TopUpPendingPage({
+    super.key,
+    required this.result,
+    this.showPrimary = true,
+  });
 
   final TopUpResult result;
+  final bool showPrimary;
 
   @override
   Widget build(BuildContext context) {
@@ -19,6 +24,7 @@ class TopUpPendingPage extends StatelessWidget {
       onBack: () => context.goNamed(RouteNames.home),
       primaryLabel: 'common.done'.tr(),
       onPrimary: () => context.goNamed(RouteNames.home),
+      showPrimary: showPrimary,
     );
   }
 }

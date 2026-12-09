@@ -304,20 +304,15 @@ class _HistoryDotField extends StatelessWidget {
 
   /// x, y in -1..1 (Align), size, fade toward primaryLight.
   static const _dots = <(double x, double y, double size, double fade)>[
-    (-0.9, -0.78, 6, 0.15),
-    (-0.72, -0.86, 4, 0.45),
-    (-0.86, -0.48, 4, 0.5),
-    (0.9, -0.78, 6, 0.15),
-    (0.72, -0.86, 4, 0.45),
-    (0.86, -0.48, 4, 0.5),
-    (-0.9, 0.78, 6, 0.15),
-    (-0.72, 0.86, 4, 0.45),
-    (-0.86, 0.48, 4, 0.5),
-    (0.9, 0.78, 6, 0.15),
-    (0.72, 0.86, 4, 0.45),
-    (0.86, 0.48, 4, 0.5),
-    (-0.22, 0.62, 4, 0.58),
-    (0.26, -0.58, 3, 0.65),
+    (0.96, -0.9, 9, 0.08),
+    (0.82, -0.96, 5, 0.42),
+    (0.96, -0.68, 3.5, 0.7),
+    (-0.96, 0.9, 9, 0.08),
+    (-0.82, 0.96, 5, 0.42),
+    (-0.96, 0.68, 3.5, 0.7),
+    (0.96, 0.9, 9, 0.08),
+    (0.82, 0.96, 5, 0.42),
+    (0.96, 0.68, 3.5, 0.7),
   ];
 
   @override
@@ -332,7 +327,7 @@ class _HistoryDotField extends StatelessWidget {
                 size: dot.$3,
                 opacity: 0.9,
                 color: Color.lerp(
-                  AppColors.primaryMuted,
+                  AppColors.primary,
                   AppColors.primaryLight,
                   dot.$4,
                 )!,
@@ -428,7 +423,7 @@ class _HistoryFlowSide extends StatelessWidget {
           maxLines: 1,
           overflow: TextOverflow.ellipsis,
           style: AppTheme.english(
-            fontSize: 18,
+            fontSize: 15,
             fontWeight: FontWeight.w600,
             color: color,
           ),
@@ -627,9 +622,9 @@ class _HistoryList extends ConsumerWidget {
 
     return ListView.separated(
       physics: const AlwaysScrollableScrollPhysics(),
-      padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
+      padding: const EdgeInsets.fromLTRB(14, 8, 14, 16),
       itemCount: filteredItems.length,
-      separatorBuilder: (_, __) => const SizedBox(height: 2),
+      separatorBuilder: (_, __) => const SizedBox(height: 1),
       itemBuilder: (context, index) {
         final item = filteredItems[index];
         return _HistoryRow(
@@ -687,12 +682,12 @@ class _HistoryList extends ConsumerWidget {
 bool _canOpen(HistoryModel item) {
   final type = item.type.toLowerCase();
   final status = item.status.toLowerCase();
-  final pending = PayBillResult.isPendingStatus(status);
+  final open = PayBillResult.isOpenStatus(status);
   return switch (type) {
-    'topup' => status == 'completed' || status == 'failed' || pending,
+    'topup' => status == 'completed' || status == 'failed' || open,
     'wifi_package' =>
-      status == 'completed' || status == 'failed' || pending,
-    'ftth_bill' || 'cg_bill' => status == 'completed' || pending,
+      status == 'completed' || status == 'failed' || open,
+    'ftth_bill' || 'cg_bill' => status == 'completed' || open,
     'refund' || 'adjustment' || 'adjust' => true,
     _ => false,
   };
@@ -717,7 +712,7 @@ Future<void> _openDetail(
 
   final type = detail.type.toLowerCase();
   final status = detail.status.toLowerCase();
-  final pending = PayBillResult.isPendingStatus(status);
+  final open = PayBillResult.isOpenStatus(status);
   final amount = detail.amount?.round() ?? 0;
   final transactionId = detail.transactionNo ?? '';
 
@@ -731,7 +726,7 @@ Future<void> _openDetail(
             orderNo: detail.orderNo,
             occurredAt: detail.createdAt,
           )
-        : pending
+        : open
             ? TopUpResult.pending(
                 amountPoints: amount,
                 serialRaw: serial,
@@ -748,14 +743,13 @@ Future<void> _openDetail(
               );
     final route = status == 'failed'
         ? RouteNames.topUpFailure
-        : pending
+        : open
             ? RouteNames.topUpPending
             : RouteNames.topUpSuccess;
     await context.pushNamed(
       route,
       extra: result,
-      queryParameters:
-          status == 'completed' ? const {'hideDone': '1'} : const {},
+      queryParameters: const {'hideDone': '1'},
     );
     return;
   }
@@ -776,8 +770,8 @@ Future<void> _openDetail(
             autoRenew: false,
             transactionId: transactionId,
             orderNo: detail.orderNo,
-            speedMbps: detail.productSpeed,
             duration: duration,
+            totalData: detail.totalData,
             occurredAt: detail.createdAt,
             errorTitleKey:
                 MessageCodes.locKey(MessageCodes.pkgActivationRefunded),
@@ -792,8 +786,8 @@ Future<void> _openDetail(
                 autoRenew: false,
                 transactionId: transactionId,
                 orderNo: detail.orderNo,
-                speedMbps: detail.productSpeed,
                 duration: duration,
+                totalData: detail.totalData,
                 occurredAt: detail.createdAt,
               )
             : processing
@@ -804,8 +798,8 @@ Future<void> _openDetail(
                     autoRenew: false,
                     transactionId: transactionId,
                     orderNo: detail.orderNo,
-                    speedMbps: detail.productSpeed,
                     duration: duration,
+                    totalData: detail.totalData,
                     occurredAt: detail.createdAt,
                   )
                 : PackageBuyResult.success(
@@ -815,8 +809,8 @@ Future<void> _openDetail(
                     autoRenew: false,
                     transactionId: transactionId,
                     orderNo: detail.orderNo,
-                    speedMbps: detail.productSpeed,
                     duration: duration,
+                    totalData: detail.totalData,
                     occurredAt: detail.createdAt,
                   );
     final route = status == 'failed'
@@ -829,8 +823,7 @@ Future<void> _openDetail(
     await context.pushNamed(
       route,
       extra: result,
-      queryParameters:
-          status == 'completed' ? const {'hideDone': '1'} : const {},
+      queryParameters: const {'hideDone': '1'},
     );
     return;
   }
@@ -851,7 +844,7 @@ Future<void> _openDetail(
             remark: detail.remark,
           )
         : processing
-            ? PayBillResult.pending(
+            ? PayBillResult.processing(
                 amountPoints: amount,
                 account: detail.account,
                 serviceType: detail.serviceType,
@@ -876,14 +869,12 @@ Future<void> _openDetail(
     final route = review
         ? RouteNames.payBillReview
         : processing
-            ? RouteNames.payBillPending
+            ? RouteNames.payBillProcessing
             : RouteNames.payBillSuccess;
     await context.pushNamed(
       route,
       extra: result,
-      queryParameters: processing || review
-          ? const {}
-          : const {'hideDone': '1'},
+      queryParameters: const {'hideDone': '1'},
     );
     return;
   }
@@ -939,7 +930,7 @@ class _HistoryRow extends StatelessWidget {
       (_isPackage || _isBill || _isTopUp) &&
       !_isFail &&
       !_isReview &&
-      PayBillResult.isPendingStatus(item.status);
+      PayBillResult.isOpenStatus(item.status);
 
   bool get _isSuccess =>
       (_isPackage || _isBill || _isTopUp) && _status == 'completed';
@@ -948,7 +939,6 @@ class _HistoryRow extends StatelessWidget {
       _isPackage || _isBill || _isRefundOrAdjust || _isTopUp;
 
   String get _asset {
-    if (_isFail) return QuickActionIconChip.failAsset;
     if (_isReview) return QuickActionIconChip.reviewAsset;
     if (_isProcessing) return QuickActionIconChip.processingAsset;
     return switch (_type) {
@@ -1047,87 +1037,85 @@ class _HistoryRow extends StatelessWidget {
           ? AppTheme.lineHeightMyanmarSafe
           : 1.25,
     );
-    final amountColor =
-        _isCredit ? AppColors.success : const Color(0xFFD90000);
-
     return AppCard(
       onTap: onTap,
       elevated: false,
       bordered: false,
-      padding: const EdgeInsets.fromLTRB(16, 14, 16, 14),
+      padding: const EdgeInsets.fromLTRB(18, 18, 18, 18),
       borderRadius: AppStyle.borderRadiusListCard,
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.center,
-        children: [
-          QuickActionIconChip(
-            asset: _asset,
-            background: _iconBackground,
-            tint: _iconTint,
-            size: 42,
-            iconSize: 24,
-          ),
-          const SizedBox(width: 8),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
+      child: IntrinsicHeight(
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Center(
+              child: QuickActionIconChip(
+                asset: _asset,
+                background: _iconBackground,
+                tint: _iconTint,
+                size: 38,
+                iconSize: 22,
+              ),
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    title,
+                    maxLines: 2,
+                    overflow: TextOverflow.fade,
+                    style: titleStyle,
+                  ),
+                  const SizedBox(height: 8),
+                  Text(
+                    date,
+                    maxLines: 1,
+                    softWrap: false,
+                    overflow: TextOverflow.fade,
+                    style: AppTheme.english(
+                      fontSize: 13,
+                      fontWeight: FontWeight.w500,
+                      height: 1.2,
+                      color: AppColors.textMuted,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(width: 12),
+            Column(
+              crossAxisAlignment: CrossAxisAlignment.end,
+              mainAxisAlignment: statusKey != null
+                  ? MainAxisAlignment.spaceBetween
+                  : MainAxisAlignment.start,
               children: [
-                Row(
-                  crossAxisAlignment: CrossAxisAlignment.center,
-                  children: [
-                    Expanded(
-                      child: Text(
-                        title,
-                        maxLines: 1,
-                        overflow: TextOverflow.clip,
-                        style: titleStyle,
-                      ),
-                    ),
-                    const SizedBox(width: 10),
-                    Text(
-                      amount,
-                      style: AppTheme.english(
-                        fontSize: 15,
-                        fontWeight: FontWeight.w700,
-                        color: amountColor,
-                      ),
-                    ),
-                  ],
+                Text(
+                  amount,
+                  maxLines: 1,
+                  softWrap: false,
+                  style: AppTheme.english(
+                    fontSize: 15,
+                    fontWeight: FontWeight.w700,
+                    color: _titleColor,
+                  ),
                 ),
-                const SizedBox(height: 6),
-                Row(
-                  crossAxisAlignment: CrossAxisAlignment.center,
-                  children: [
-                    Expanded(
-                      child: Text(
-                        date,
-                        maxLines: 1,
-                        overflow: TextOverflow.clip,
-                        style: AppTheme.english(
-                          fontSize: 11,
-                          fontWeight: FontWeight.w500,
-                          height: 1.2,
-                          color: AppColors.textMuted,
-                        ),
-                      ),
+                if (statusKey != null)
+                  Text(
+                    statusKey.tr(),
+                    maxLines: 1,
+                    softWrap: false,
+                    style: AppTheme.english(
+                      fontSize: 13,
+                      fontWeight: FontWeight.w500,
+                      height: 1.2,
+                      color: _statusColor,
                     ),
-                    if (statusKey != null) ...[
-                      const SizedBox(width: 10),
-                      Text(
-                        statusKey.tr(),
-                        style: AppTheme.english(
-                          fontSize: 10,
-                          fontWeight: FontWeight.w500,
-                          height: 1.2,
-                          color: _statusColor,
-                        ),
-                      ),
-                    ],
-                  ],
-                ),
+                  ),
               ],
             ),
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }

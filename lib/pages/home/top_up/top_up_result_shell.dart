@@ -1,6 +1,5 @@
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter_lucide/flutter_lucide.dart';
 
 import '../../../components/app_button/app_button.dart';
 import '../../../components/app_card/app_card.dart';
@@ -11,14 +10,14 @@ import '../../../core/utils/date_time_format.dart';
 import '../../../core/theme/app_colors/app_colors.dart';
 import '../../../core/theme/app_style/app_style.dart';
 import '../../../core/theme/app_theme/app_theme.dart';
+import '../../../components/quick_action_icon_chip/quick_action_icon_chip.dart';
+import '../../../components/result_title_icon/result_title_icon.dart';
 import 'top_up_result.dart';
 
 const _successGreen = Color(0xFF3D7A12);
 const _successSoft = Color(0xFFE8F5DC);
 const _failureRed = Color(0xFFD90000);
 const _failureSoft = Color(0xFFFCE6E6);
-const _successIconAsset = 'assets/images/dialogs/check.png';
-const _failureIconAsset = 'assets/images/dialogs/failure.png';
 
 class TopUpResultShell extends StatelessWidget {
   const TopUpResultShell({
@@ -41,16 +40,6 @@ class TopUpResultShell extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final iconBg = _isPending
-        ? AppColors.primaryLight
-        : _isSuccess
-            ? _successSoft
-            : _failureSoft;
-    final iconColor = _isPending
-        ? AppColors.primary
-        : _isSuccess
-            ? _successGreen
-            : _failureRed;
     final titleKey = _isPending
         ? 'topup.result_pending_title'
         : _isSuccess
@@ -62,7 +51,7 @@ class TopUpResultShell extends StatelessWidget {
             ? MessageCodes.locKeyBody(MessageCodes.topupSuccess)
             : 'topup.result_failure_body';
     final titleColor = _isPending
-        ? AppColors.primary
+        ? QuickActionIconChip.processingAccent
         : _isSuccess
             ? _successGreen
             : _failureRed;
@@ -72,7 +61,7 @@ class TopUpResultShell extends StatelessWidget {
             ? 'topup.status_completed'.tr()
             : 'topup.status_failed'.tr();
     final statusBackground = _isPending
-        ? AppColors.primaryLight
+        ? QuickActionIconChip.processingSoft
         : _isSuccess
             ? _successSoft
             : _failureSoft;
@@ -87,9 +76,8 @@ class TopUpResultShell extends StatelessWidget {
     final statusTitle = 'topup.detail_status'.tr();
     final transactionId = result.transactionId.trim();
     final serial = result.serialMasked.trim();
-    final amountLabel = result.amountPoints > 0
-        ? '${NumberFormat('#,##0.0', 'en').format(result.amountPoints)} ${'topup.pts'.tr()}'
-        : '—';
+    final amountLabel =
+        '${NumberFormat('#,##0.0', 'en').format(result.amountPoints)} ${'topup.pts'.tr()}';
 
     final detailRows = <(String, String)>[
       ('topup.detail_type'.tr(), 'topup.type_topup'.tr()),
@@ -106,34 +94,9 @@ class TopUpResultShell extends StatelessWidget {
       (statusTitle, statusLabel),
     ];
 
-    final statusIcon = _isSuccess
-        ? Image.asset(
-            _successIconAsset,
-            width: 43,
-            height: 43,
-            fit: BoxFit.contain,
-          )
-        : Container(
-            width: 43,
-            height: 43,
-            alignment: Alignment.center,
-            decoration: BoxDecoration(
-              color: iconBg,
-              borderRadius: BorderRadius.circular(8),
-            ),
-            child: _isPending
-                ? Icon(
-                    LucideIcons.loader_circle,
-                    size: 28,
-                    color: iconColor,
-                  )
-                : Image.asset(
-                    _failureIconAsset,
-                    width: 28,
-                    height: 28,
-                    fit: BoxFit.contain,
-                  ),
-          );
+    final statusIcon = ResultTitleIcon(
+      color: _isSuccess ? null : titleColor,
+    );
 
     return AppCurvedScaffold(
       title: Text('topup.detail_page_title'.tr()),
@@ -165,9 +128,8 @@ class TopUpResultShell extends StatelessWidget {
                         letterSpacing: 0.5,
                       ),
                     ),
-                    if (_isSuccess && result.amountPoints > 0) ...[
-                      const SizedBox(height: 8),
-                      Row(
+                    const SizedBox(height: 8),
+                    Row(
                         mainAxisSize: MainAxisSize.min,
                         crossAxisAlignment: CrossAxisAlignment.baseline,
                         textBaseline: TextBaseline.alphabetic,
@@ -194,7 +156,6 @@ class TopUpResultShell extends StatelessWidget {
                           ),
                         ],
                       ),
-                    ],
                     if (bodyText.isNotEmpty) ...[
                       const SizedBox(height: 6),
                       Text(
@@ -372,10 +333,7 @@ class _DetailRows extends StatelessWidget {
                         ? Align(
                             alignment: Alignment.centerRight,
                             child: Container(
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 12,
-                                vertical: 3,
-                              ),
+                              padding: const EdgeInsets.fromLTRB(8, 2, 6, 2),
                               decoration: BoxDecoration(
                                 color: statusBackground,
                                 borderRadius: AppStyle.borderRadiusStatusChip,
@@ -383,7 +341,7 @@ class _DetailRows extends StatelessWidget {
                               child: Text(
                                 rows[i].$2,
                                 style: AppTheme.english(
-                                  fontSize: 14,
+                                  fontSize: 11,
                                   fontWeight: FontWeight.w500,
                                   color: statusColor,
                                 ),

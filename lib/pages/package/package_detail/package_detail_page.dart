@@ -15,6 +15,7 @@ import '../../../components/offline_notice_bar/offline_notice_bar.dart';
 import '../../../components/page_skeletons/package_skeletons.dart';
 import '../../../core/network/api_error_text.dart';
 import '../../../core/network/api_exception.dart';
+import '../../../core/network/message_codes.dart';
 import '../../../core/network/idempotency_key.dart';
 import '../../../core/network/offline_navigation.dart';
 import '../../../core/router/route_names/route_names.dart';
@@ -112,6 +113,7 @@ class _PackageDetailPageState extends ConsumerState<PackageDetailPage> {
       pricePoints: model.price.toInt(),
       priceLabel: '${model.price}',
       speedMbps: speed,
+      totalData: model.dataLimit.trim(),
       periodLabel: cycle,
       popular: model.recommended,
       features: model.features,
@@ -149,7 +151,7 @@ class _PackageDetailPageState extends ConsumerState<PackageDetailPage> {
       context,
       packageTitle: info.title,
       pricePoints: info.pricePoints,
-      speedMbps: info.speedMbps,
+      totalData: info.totalData,
       periodLabel: info.periodLabel,
     );
     if (!mounted || !confirmed) return;
@@ -213,33 +215,64 @@ class _PackageDetailPageState extends ConsumerState<PackageDetailPage> {
       }
 
       final bought = response;
-      if (bought != null && bought.isSuccess) {
-        unawaited(ref.read(profileControllerProvider.notifier).fetchProfile());
-        ref.invalidate(userProfileProvider);
-        ref.invalidate(cachedUserProfileProvider);
-        context.pushReplacementNamed(
-          RouteNames.packageBuySuccess,
-          extra: PackageBuyResult.success(
-            packageId: info.id,
-            packageTitle: info.title,
-            pricePoints: info.pricePoints,
-            speedMbps: info.speedMbps,
-            duration: info.periodLabel,
-            autoRenew: false,
-            transactionId: bought.transactionNo ?? 'PKG-UNKNOWN',
-            orderNo: bought.orderNo ?? '',
-          ),
-        );
-        return;
-      }
       if (bought != null) {
+        final review = PackageBuyResult.isReviewStatus(bought.status) ||
+            bought.message == MessageCodes.pkgManualReview;
+        final processing = PackageBuyResult.isProcessingStatus(bought.status) ||
+            bought.message == MessageCodes.pkgProcessing;
+        if (bought.isSuccess || processing || review) {
+          unawaited(ref.read(profileControllerProvider.notifier).fetchProfile());
+          ref.invalidate(userProfileProvider);
+          ref.invalidate(cachedUserProfileProvider);
+          final totalData = (bought.totalData ?? '').trim().isNotEmpty
+              ? bought.totalData
+              : info.totalData;
+          final extra = review
+              ? PackageBuyResult.review(
+                  packageId: info.id,
+                  packageTitle: info.title,
+                  pricePoints: info.pricePoints,
+                  duration: info.periodLabel,
+                  totalData: totalData,
+                  autoRenew: false,
+                  transactionId: bought.transactionNo ?? 'PKG-UNKNOWN',
+                  orderNo: bought.orderNo ?? '',
+                )
+              : processing
+                  ? PackageBuyResult.processing(
+                      packageId: info.id,
+                      packageTitle: info.title,
+                      pricePoints: info.pricePoints,
+                      duration: info.periodLabel,
+                      totalData: totalData,
+                      autoRenew: false,
+                      transactionId: bought.transactionNo ?? 'PKG-UNKNOWN',
+                      orderNo: bought.orderNo ?? '',
+                    )
+                  : PackageBuyResult.success(
+                      packageId: info.id,
+                      packageTitle: info.title,
+                      pricePoints: info.pricePoints,
+                      duration: info.periodLabel,
+                      totalData: totalData,
+                      autoRenew: false,
+                      transactionId: bought.transactionNo ?? 'PKG-UNKNOWN',
+                      orderNo: bought.orderNo ?? '',
+                    );
+          context.pushReplacementNamed(
+            review
+                ? RouteNames.packageBuyReview
+                : processing
+                    ? RouteNames.packageBuyProcessing
+                    : RouteNames.packageBuySuccess,
+            extra: extra,
+          );
+          return;
+        }
         await showAppFailureModal(
           context,
           title: 'package.result_failure_title'.tr(),
-          body: apiMessageText(
-            bought.message,
-            fallbackKey: 'package.result_failure_body',
-          ),
+          body: _packageBuyFailureBody(bought.message),
         );
         return;
       }
@@ -262,9 +295,7 @@ class _PackageDetailPageState extends ConsumerState<PackageDetailPage> {
             : 'package.result_failure_title'.tr(),
         body: isInsufficientWalletError(error)
             ? 'msg.ftth_003_body'.tr()
-            : error is ApiException
-                ? apiErrorText(error)
-                : 'package.result_failure_body'.tr(),
+            : _packageBuyFailureBody(error),
       );
       return;
     }
@@ -338,6 +369,22 @@ class _PackageDetailPageState extends ConsumerState<PackageDetailPage> {
   }
 }
 
+String _packageBuyFailureBody(Object? error) {
+  final code = error is ApiException
+      ? error.code
+      : error is String
+          ? error
+          : null;
+  if (code == MessageCodes.pkgActivationRefunded) {
+    return MessageCodes.locKeyBody(MessageCodes.pkgActivationRefunded).tr();
+  }
+  if (error is ApiException) return apiErrorText(error);
+  return apiMessageText(
+    error?.toString(),
+    fallbackKey: 'package.result_failure_body',
+  );
+}
+
 class _PackageDetailViewData {
   const _PackageDetailViewData({
     required this.id,
@@ -345,6 +392,7 @@ class _PackageDetailViewData {
     required this.pricePoints,
     required this.priceLabel,
     required this.speedMbps,
+    this.totalData = '',
     required this.periodLabel,
     required this.popular,
     this.features = const [],
@@ -357,6 +405,7 @@ class _PackageDetailViewData {
   final int pricePoints;
   final String priceLabel;
   final String speedMbps;
+  final String totalData;
   final String periodLabel;
   final bool popular;
   final List<String> features;
