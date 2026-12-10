@@ -1,7 +1,10 @@
+import 'dart:async';
+
 import 'package:dio/dio.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../storage/list_snapshot_store.dart';
+import '../../session/session_user_id.dart';
 import '../api_exception.dart';
 import '../../storage/local_prefs/local_prefs.dart';
 import '../../storage/secure_storage/secure_storage.dart';
@@ -35,7 +38,7 @@ class AuthInterceptor extends Interceptor {
 
   final SecureStorage _secureStorage;
   final SessionClock _sessionClock;
-  final void Function() _onUnauthorized;
+  final FutureOr<void> Function() _onUnauthorized;
 
   bool _requiresAuth(RequestOptions options) {
     if (options.extra[publicKey] == true) return false;
@@ -104,7 +107,7 @@ class AuthInterceptor extends Interceptor {
     final requestToken = _requestToken(err.requestOptions);
     if (err.response?.statusCode == 401 && requestToken != null) {
       if (await _secureStorage.clearTokenIfMatches(requestToken)) {
-        _onUnauthorized();
+        await _onUnauthorized();
       }
     }
     handler.next(err);
@@ -133,13 +136,14 @@ final authInterceptorProvider = Provider<AuthInterceptor>((ref) {
   return AuthInterceptor(
     ref.watch(secureStorageProvider),
     ref.read(sessionClockProvider),
-    () {
+    () async {
       final preferences = ref.read(sharedPreferencesProvider);
       preferences
         ..remove(LocalPrefs.inboxCacheKey)
-        ..remove(LocalPrefs.chatCacheKey)
-        ..remove(LocalPrefs.sessionUserIdKey);
-      ListSnapshotStore(preferences).clear();
+        ..remove(LocalPrefs.chatCacheKey);
+      await preferences.remove(LocalPrefs.sessionUserIdKey);
+      ref.read(currentUserIdProvider.notifier).state = null;
+      await ListSnapshotStore(preferences).clear();
       ref.read(sessionClockProvider).expire();
     },
   );

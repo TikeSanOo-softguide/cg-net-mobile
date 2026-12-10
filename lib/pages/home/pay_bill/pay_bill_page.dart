@@ -357,7 +357,7 @@ class _PayBillPageState extends ConsumerState<PayBillPage> {
         ref.invalidate(userProfileProvider);
         ref.invalidate(cachedUserProfileProvider);
         final review = PayBillResult.isReviewStatus(paid.status);
-        final pending = PayBillResult.isProcessingStatus(paid.status);
+        final processing = PayBillResult.isProcessingStatus(paid.status);
         final note = paid.remark.trim().isNotEmpty
             ? paid.remark.trim()
             : _remark.text.trim();
@@ -371,11 +371,10 @@ class _PayBillPageState extends ConsumerState<PayBillPage> {
                 transactionId: paid.transactionNo,
                 orderNo: paid.orderNo,
                 occurredAt: paid.createdAt,
-                accountName: _quote?.customerName ?? '',
                 remark: note,
               )
-            : pending
-                ? PayBillResult.pending(
+            : processing
+                ? PayBillResult.processing(
                     amountPoints: paid.amountPoints,
                     account: paid.account,
                     serviceType: paid.serviceType,
@@ -384,7 +383,6 @@ class _PayBillPageState extends ConsumerState<PayBillPage> {
                     transactionId: paid.transactionNo,
                     orderNo: paid.orderNo,
                     occurredAt: paid.createdAt,
-                    accountName: _quote?.customerName ?? '',
                     remark: note,
                   )
                 : PayBillResult.success(
@@ -396,14 +394,13 @@ class _PayBillPageState extends ConsumerState<PayBillPage> {
                     transactionId: paid.transactionNo,
                     orderNo: paid.orderNo,
                     occurredAt: paid.createdAt,
-                    accountName: _quote?.customerName ?? '',
                     remark: note,
                   );
         context.pushReplacementNamed(
           review
               ? RouteNames.payBillReview
-              : pending
-                  ? RouteNames.payBillPending
+              : processing
+                  ? RouteNames.payBillProcessing
                   : RouteNames.payBillSuccess,
           extra: result,
         );
@@ -428,7 +425,7 @@ class _PayBillPageState extends ConsumerState<PayBillPage> {
             : 'home.pay_bill_result_failure_title'.tr(),
         body: isInsufficientWalletError(error)
             ? 'msg.ftth_003_body'.tr()
-            : apiErrorText(error),
+            : _payBillFailureBody(error),
       );
       return;
     }
@@ -1308,5 +1305,12 @@ class _PaymentCard extends StatelessWidget {
   }
 }
 
+
+String _payBillFailureBody(Object error) {
+  if (error is ApiException && error.code == MessageCodes.ftthRefunded) {
+    return MessageCodes.locKeyBody(MessageCodes.ftthRefunded).tr();
+  }
+  return apiErrorText(error);
+}
 
 String _serviceLabel(String value) => value == 'CG' ? 'CG Router' : value;

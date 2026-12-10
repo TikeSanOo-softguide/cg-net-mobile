@@ -30,11 +30,13 @@ class RouteNames {
   static const packageBuyProcessing = 'packageBuyProcessing';
   static const packageBuyReview = 'packageBuyReview';
   static const payBillSuccess = 'payBillSuccess';
-  static const payBillPending = 'payBillPending';
+  static const payBillProcessing = 'payBillProcessing';
   static const payBillReview = 'payBillReview';
   static const walletLedgerDetail = 'walletLedgerDetail';
   static const inboxList = 'inboxList';
   static const inboxDetail = 'inboxDetail';
+  static const supportConversations = 'supportConversations';
+  static const supportNewChat = 'supportNewChat';
   static const supportChat = 'supportChat';
 
   static const profile = 'profile';
@@ -81,12 +83,14 @@ class RoutePaths {
   static const packageBuyProcessing = '/package/buy/processing';
   static const packageBuyReview = '/package/buy/review';
   static const payBillSuccess = '/pay-bill/success';
-  static const payBillPending = '/pay-bill/pending';
+  static const payBillProcessing = '/pay-bill/processing';
   static const payBillReview = '/pay-bill/review';
   static const walletLedgerDetail = '/history/wallet-ledger';
   static const inboxList = '/inbox';
   static const inboxDetail = '/inbox/:id';
-  static const supportChat = '/support';
+  static const supportConversations = '/support';
+  static const supportNewChat = '/support/chat';
+  static const supportChat = '/support/chat/:conversationId';
 
   static const profile = '/profile';
   static const editProfile = '/profile/edit';

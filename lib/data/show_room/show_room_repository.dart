@@ -4,7 +4,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../core/network/api_endpoints/api_endpoints.dart';
 import '../../core/network/api_exception.dart';
 import '../../core/network/dio_client/dio_client.dart';
-import '../../core/network/offline_navigation.dart';
 import '../../core/storage/list_snapshot_store.dart';
 import '../../models/show_room_model/show_room_model.dart';
 
@@ -15,9 +14,12 @@ class ShowRoomRepository {
   final Dio _dio;
   final ListSnapshotStore? _snapshots;
 
-  Future<List<ShowRoom>> fetchShowRooms() async {
+  Future<List<ShowRoom>> fetchShowRooms({CancelToken? cancelToken}) async {
     try {
-      final response = await _dio.get<dynamic>(ApiEndpoints.showrooms);
+      final response = await _dio.get<dynamic>(
+        ApiEndpoints.showrooms,
+        cancelToken: cancelToken,
+      );
       final rawItems = _itemsFromResponse(response.data);
       final maps = rawItems
           .whereType<Map>()
@@ -64,25 +66,4 @@ final showRoomRepositoryProvider = Provider<ShowRoomRepository>((ref) {
   );
 });
 
-final showRoomsOfflineProvider = StateProvider<bool>((ref) => false);
-
-final showRoomsProvider = FutureProvider.autoDispose<List<ShowRoom>>((ref) async {
-  final repository = ref.watch(showRoomRepositoryProvider);
-  var active = true;
-  ref.onDispose(() => active = false);
-  try {
-    final rooms = await repository.fetchShowRooms();
-    if (active) {
-      ref.read(showRoomsOfflineProvider.notifier).state = false;
-    }
-    return rooms;
-  } on ApiException catch (error) {
-    if (!isOfflineError(error)) rethrow;
-    final cached = repository.readCachedShowRooms();
-    if (cached == null) rethrow;
-    if (active) {
-      ref.read(showRoomsOfflineProvider.notifier).state = true;
-    }
-    return cached;
-  }
-});
+final showRoomsOfflineProvider = StateProvider.autoDispose<bool>((ref) => false);

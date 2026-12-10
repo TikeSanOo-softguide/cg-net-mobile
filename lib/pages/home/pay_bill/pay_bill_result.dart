@@ -1,4 +1,4 @@
-enum PayBillTxnStatus { success, pending, review }
+enum PayBillTxnStatus { success, processing, review }
 
 class PayBillResult {
   PayBillResult({
@@ -11,7 +11,6 @@ class PayBillResult {
     required this.transactionId,
     this.orderNo = '',
     this.occurredAt,
-    this.accountName = '',
     String? remark,
   }) : remark = remark ?? '';
 
@@ -24,7 +23,6 @@ class PayBillResult {
   final String transactionId;
   final String orderNo;
   final DateTime? occurredAt;
-  final String accountName;
   final String remark;
 
   factory PayBillResult.success({
@@ -36,7 +34,6 @@ class PayBillResult {
     required String transactionId,
     String orderNo = '',
     DateTime? occurredAt,
-    String accountName = '',
     String remark = '',
   }) {
     return PayBillResult(
@@ -49,12 +46,11 @@ class PayBillResult {
       transactionId: transactionId,
       orderNo: orderNo,
       occurredAt: occurredAt,
-      accountName: accountName,
       remark: remark,
     );
   }
 
-  factory PayBillResult.pending({
+  factory PayBillResult.processing({
     required int amountPoints,
     required String account,
     required String serviceType,
@@ -63,11 +59,10 @@ class PayBillResult {
     required String transactionId,
     String orderNo = '',
     DateTime? occurredAt,
-    String accountName = '',
     String remark = '',
   }) {
     return PayBillResult(
-      status: PayBillTxnStatus.pending,
+      status: PayBillTxnStatus.processing,
       amountPoints: amountPoints,
       account: account,
       serviceType: serviceType,
@@ -76,7 +71,6 @@ class PayBillResult {
       transactionId: transactionId,
       orderNo: orderNo,
       occurredAt: occurredAt,
-      accountName: accountName,
       remark: remark,
     );
   }
@@ -90,7 +84,6 @@ class PayBillResult {
     required String transactionId,
     String orderNo = '',
     DateTime? occurredAt,
-    String accountName = '',
     String remark = '',
   }) {
     return PayBillResult(
@@ -103,7 +96,6 @@ class PayBillResult {
       transactionId: transactionId,
       orderNo: orderNo,
       occurredAt: occurredAt,
-      accountName: accountName,
       remark: remark,
     );
   }
@@ -113,10 +105,10 @@ class PayBillResult {
 
   static bool isProcessingStatus(String status) {
     final value = status.trim().toLowerCase();
-    return value.contains('process') || value == 'pending';
+    return value.contains('process');
   }
 
-  static bool isPendingStatus(String status) {
+  static bool isOpenStatus(String status) {
     return isProcessingStatus(status) || isReviewStatus(status);
   }
 }

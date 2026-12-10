@@ -4,11 +4,102 @@ import 'dart:typed_data';
 import 'package:cg_net_mobile/core/network/api_exception.dart';
 import 'package:cg_net_mobile/data/chat/chat_repository.dart';
 import 'package:cg_net_mobile/data/chat/chat_realtime_service.dart';
+import 'package:cg_net_mobile/data/chat/chat_transcript_cache.dart';
 import 'package:cg_net_mobile/pages/support/support_chat/support_chat_controller.dart';
+import 'package:cg_net_mobile/pages/support/support_chat/support_chat_page.dart';
+import 'package:cg_net_mobile/core/storage/local_prefs/local_prefs.dart';
+import 'package:cg_net_mobile/core/session/session_user_id.dart';
+import 'package:cg_net_mobile/pages/support/support_chat/support_conversations_controller.dart';
 import 'package:dio/dio.dart';
+import 'package:easy_localization/easy_localization.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
+  setUpAll(() async {
+    SharedPreferences.setMockInitialValues({});
+    await EasyLocalization.ensureInitialized();
+  });
+
+  group('ChatTranscriptCache', () {
+    test('stores bot and staff transcripts separately', () async {
+      SharedPreferences.setMockInitialValues({
+        LocalPrefs.sessionUserIdKey: 'user-1',
+      });
+      final preferences = await SharedPreferences.getInstance();
+      final botCache = ChatTranscriptCache(preferences, ownerId: 'user-1');
+      final staffCache = ChatTranscriptCache(
+        preferences,
+        channel: ChatChannel.staff,
+        ownerId: 'user-1',
+      );
+
+      await botCache.save({'conversationId': 'bot-1'});
+      await staffCache.save({'conversationId': 'staff-1'});
+
+      expect(botCache.read(), {'conversationId': 'bot-1'});
+      expect(staffCache.read(), {'conversationId': 'staff-1'});
+    });
+
+    test('does not read unscoped legacy chat cache data', () async {
+      SharedPreferences.setMockInitialValues({
+        LocalPrefs.chatCacheKey: '{"conversationId":"legacy-bot"}',
+      });
+      final preferences = await SharedPreferences.getInstance();
+
+      expect(
+        ChatTranscriptCache(preferences, ownerId: null).read(),
+        isNull,
+      );
+      expect(
+        ChatTranscriptCache(
+          preferences,
+          channel: ChatChannel.staff,
+          ownerId: null,
+        ).read(),
+        isNull,
+      );
+    });
+
+    test('does not read or write when there is no owner ID', () async {
+      SharedPreferences.setMockInitialValues({});
+      final preferences = await SharedPreferences.getInstance();
+      final cache = ChatTranscriptCache(preferences, ownerId: null);
+
+      expect(cache.read(), isNull);
+      await cache.save({'conversationId': 'unowned-chat'});
+
+      expect(
+        preferences.getKeys().where(
+              (key) => key.startsWith(LocalPrefs.botChatCacheKey),
+            ),
+        isEmpty,
+      );
+    });
+
+    test('keeps transcripts isolated by signed-in user', () async {
+      SharedPreferences.setMockInitialValues({
+        LocalPrefs.sessionUserIdKey: 'user-1',
+      });
+      final preferences = await SharedPreferences.getInstance();
+      final cache = ChatTranscriptCache(preferences, ownerId: 'user-1');
+      final otherCache = ChatTranscriptCache(preferences, ownerId: 'user-2');
+
+      await cache.save({'conversationId': 'user-1-chat'});
+      await preferences.setString(LocalPrefs.sessionUserIdKey, 'user-2');
+      await cache.save({'conversationId': 'late-user-1-chat'});
+      expect(cache.read(), {'conversationId': 'late-user-1-chat'});
+      expect(otherCache.read(), isNull);
+
+      await otherCache.save({'conversationId': 'user-2-chat'});
+      expect(otherCache.read(), {'conversationId': 'user-2-chat'});
+      expect(cache.read(), {'conversationId': 'late-user-1-chat'});
+    });
+  });
+
   group('ChatRepository', () {
     test('sends the Laravel message request and parses its persisted reply',
         () async {
@@ -88,7 +179,7 @@ void main() {
         return _jsonResponse(
           200,
           '''
-          {"success":true,"data":{"conversation_id":12,"status":"with_agent","messages":[
+          {"success":true,"data":{"conversation_id":12,"channel":"staff","status":"with_agent","can_send_message":true,"can_select_option":false,"is_closed":false,"can_start_new_conversation":false,"agent":{"id":4,"name":"Support"},"messages":[
             {"id":2,"sender_type":"agent","message":"Reply","created_at":"2026-10-07T01:00:00.000Z"},
               {"id":1,"sender_type":"customer","message":"Question","flow_options":[{"id":4,"label":"Personal"},{"id":5,"label":"Business"}],"created_at":"2026-10-07T01:00:00.000Z"},
             {"id":1,"sender_type":"customer","message":"Question","created_at":"2026-10-07T01:00:00.000Z"}
@@ -97,11 +188,24 @@ void main() {
         );
       });
 
-      final conversation = await ChatRepository(dio).fetchCurrentConversation();
+      final conversation = await ChatRepository(dio).fetchCurrentConversation(
+        channel: ChatChannel.staff,
+      );
       final state = SupportChatState.fromConversation(conversation);
 
       expect(request.method, 'GET');
       expect(request.path, '/chat/current');
+      expect(request.queryParameters['channel'], 'staff');
+      expect(conversation.channel, ChatChannel.staff);
+      expect(conversation.canSendMessage, isTrue);
+      expect(conversation.canSelectOption, isFalse);
+      expect(conversation.isClosedFlag, isFalse);
+      expect(conversation.canStartNewConversation, isFalse);
+      expect(conversation.agent?['name'], 'Support');
+      expect(state.canSendMessage, isTrue);
+      expect(state.canSelectOption, isFalse);
+      expect(state.isClosed, isFalse);
+      expect(state.canStartNewConversation, isFalse);
       expect(conversation.status, ChatConversationStatus.open);
       expect(state.messages.map((message) => message.id), ['1', '2']);
       expect(
@@ -225,8 +329,25 @@ void main() {
       expect(request.queryParameters, {
         'conversation_id': 12,
         'language': 'en',
+        'channel': 'bot',
       });
       expect(conversation.status, ChatConversationStatus.closed);
+    });
+
+    test('defaults current requests to the bot channel', () async {
+      late RequestOptions request;
+      final dio = _dio((options) {
+        request = options;
+        return _jsonResponse(
+          200,
+          '{"success":true,"data":{"conversation_id":12,"status":"bot","messages":[]}}',
+        );
+      });
+
+      final conversation = await ChatRepository(dio).fetchCurrentConversation();
+
+      expect(request.queryParameters['channel'], 'bot');
+      expect(conversation.channel, ChatChannel.bot);
     });
 
     test('navigates an existing conversation to the main menu', () async {
@@ -350,9 +471,45 @@ void main() {
 
       expect(request.method, 'POST');
       expect(request.path, '/chat/start');
-      expect(request.data, {'language': 'my'});
+      expect(request.data, {'language': 'my', 'channel': 'bot'});
       expect(conversation.message, 'မင်္ဂလာပါ');
       expect(conversation.options.single.label, 'ဝန်ထမ်းနှင့် စကားပြောမည်');
+    });
+
+    test('starts a staff conversation with the staff channel', () async {
+      late RequestOptions request;
+      final dio = _dio((options) {
+        request = options;
+        return _jsonResponse(
+          201,
+          '{"success":true,"data":{"conversation_id":120,"channel":"staff","status":"with_agent","can_send_message":true,"can_select_option":false,"is_closed":false,"can_start_new_conversation":false,"messages":[]}}',
+        );
+      });
+
+      final conversation = await ChatRepository(dio).startConversation(
+        channel: ChatChannel.staff,
+      );
+
+      expect(request.method, 'POST');
+      expect(request.path, '/chat/start');
+      expect(request.data, {'language': 'en', 'channel': 'staff'});
+      expect(conversation.channel, ChatChannel.staff);
+      expect(conversation.canSendMessage, isTrue);
+      expect(conversation.canSelectOption, isFalse);
+    });
+
+    test('rejects a response returned from the wrong chat channel', () async {
+      final dio = _dio((_) => _jsonResponse(
+            200,
+            '{"success":true,"data":{"conversation_id":120,"channel":"bot","status":"with_agent","messages":[]}}',
+          ));
+
+      expect(
+        () => ChatRepository(dio).fetchCurrentConversation(
+          channel: ChatChannel.staff,
+        ),
+        throwsA(isA<ApiException>()),
+      );
     });
 
     test('closes the specified conversation', () async {
@@ -398,6 +555,9 @@ void main() {
       final statusEvent = event! as ChatRealtimeConversationEvent;
       expect(statusEvent.conversationId, '12');
       expect(statusEvent.status, ChatConversationStatus.open);
+      expect(statusEvent.channel, ChatChannel.bot);
+      expect(statusEvent.canSendMessage, isTrue);
+      expect(statusEvent.canSelectOption, isFalse);
     });
 
     test('parses the Laravel ChatMessageResource broadcast payload', () {
@@ -416,9 +576,28 @@ void main() {
       expect(messageEvent.message.id, '101');
       expect(messageEvent.message.conversationId, '12');
       expect(messageEvent.message.role, 'agent');
+      expect(messageEvent.message.channel, ChatChannel.bot);
       expect(messageEvent.message.text, 'How can I help?');
       expect(messageEvent.message.createdAt,
           DateTime.parse('2026-10-07T01:00:00.000Z'));
+    });
+
+    test('parses conversation.started with its channel', () {
+      final event = ChatRealtimeEventParser.parse(
+        eventName: 'conversation.started',
+        data: '{"conversation_id":12,"channel":"staff"}',
+      );
+
+      expect(event, isA<ChatRealtimeConversationStartedEvent>());
+      final startedEvent = event! as ChatRealtimeConversationStartedEvent;
+      expect(startedEvent.conversationId, '12');
+      expect(startedEvent.channel, ChatChannel.staff);
+
+      final missingChannelEvent = ChatRealtimeEventParser.parse(
+        eventName: 'conversation.started',
+        data: '{"conversation_id":13}',
+      )! as ChatRealtimeConversationStartedEvent;
+      expect(missingChannelEvent.channel, ChatChannel.bot);
     });
 
     test('returns no event for malformed payload without a UI stream error',
@@ -433,7 +612,271 @@ void main() {
     });
   });
 
+  group('SupportChatPage staff mode', () {
+    testWidgets('shows the correct empty, historical, and closed staff states',
+        (tester) async {
+      final repository = _FakeChatRepository(
+        const ChatConversationModel(
+          id: null,
+          status: ChatConversationStatus.unknown,
+          message: null,
+          channel: ChatChannel.staff,
+          canStartNewConversation: true,
+        ),
+      )..onStartConversation = () async => const ChatConversationModel(
+            id: 'staff-13',
+            status: ChatConversationStatus.waiting,
+            message: null,
+            channel: ChatChannel.staff,
+            messages: [
+              ChatMessageModel(
+                id: 'wait-1',
+                conversationId: 'staff-13',
+                text: 'We will get back to you as soon as possible...',
+                role: 'system',
+                channel: ChatChannel.staff,
+              ),
+            ],
+          );
+      SharedPreferences.setMockInitialValues({
+        LocalPrefs.sessionUserIdKey: 'user-7',
+      });
+      final preferences = await SharedPreferences.getInstance();
+      final realtime = _FakeRealtimeClient();
+      final controller = SupportChatController(
+        repository,
+        realtime,
+        userId: 'user-7',
+        preferences: preferences,
+        channel: ChatChannel.staff,
+      );
+
+      await _pumpChatPage(tester, controller);
+
+      expect(find.text('Start new conversation'), findsOneWidget);
+      expect(
+        find.text(
+          'Hello! Welcome to our support team. Tap Start new conversation to get help.',
+        ),
+        findsOneWidget,
+      );
+      expect(find.byType(TextField), findsNothing);
+      expect(find.text('Retry'), findsNothing);
+      expect(repository.startCount, 0);
+      expect(realtime.subscribedUserIds, ['user-7']);
+      final introductionBeforeStart = controller.state.messages.singleWhere(
+        (message) => message.id == 'staff-introduction',
+      );
+
+      await tester.tap(find.text('Start new conversation'));
+      await tester.pump();
+      await tester.pump();
+      expect(repository.startCount, 1);
+      expect(repository.lastStartChannel, 'staff');
+      expect(
+        find.text('We will get back to you as soon as possible...'),
+        findsOneWidget,
+      );
+      expect(
+        find.text(
+          'Hello! Welcome to our support team. Tap Start new conversation to get help.',
+        ),
+        findsOneWidget,
+      );
+      final introductionAfterStart = controller.state.messages.singleWhere(
+        (message) => message.id == 'staff-introduction',
+      );
+      expect(
+        introductionAfterStart.sentAt,
+        introductionBeforeStart.sentAt,
+      );
+      final cachedStaffMessages = ChatTranscriptCache(
+        preferences,
+        channel: ChatChannel.staff,
+        ownerId: 'user-7',
+      ).read()!['messages'] as List;
+      expect(
+        cachedStaffMessages
+            .whereType<Map>()
+            .any((message) => message['id'] == 'staff-introduction'),
+        isTrue,
+      );
+
+      repository.current = const ChatConversationModel(
+        id: '12',
+        status: ChatConversationStatus.open,
+        message: null,
+        channel: ChatChannel.staff,
+        canSendMessage: true,
+        messages: [
+          ChatMessageModel(
+            id: '1',
+            conversationId: '12',
+            text: 'Choose a bot option',
+            role: 'system',
+            channel: ChatChannel.staff,
+            flowOptions: [
+              ChatFlowOption(id: '4', label: 'Bot option'),
+            ],
+          ),
+        ],
+      );
+      await controller.loadCurrentConversation(startIfMissing: false);
+      await tester.pump();
+      expect(find.text('Choose a bot option'), findsOneWidget);
+      expect(find.text('Bot option'), findsNothing);
+      expect(await controller.selectOption('4'), isNull);
+      expect(repository.selectCount, 0);
+
+      repository.current = const ChatConversationModel(
+        id: '12',
+        status: ChatConversationStatus.closed,
+        message: null,
+        channel: ChatChannel.staff,
+        isClosedFlag: true,
+        canStartNewConversation: true,
+      );
+      await controller.loadCurrentConversation(startIfMissing: false);
+      await tester.pump();
+      expect(find.text('Conversation closed'), findsOneWidget);
+      expect(find.text('Start new conversation'), findsOneWidget);
+
+      final requestsBeforeOtherChannelEvent = repository.fetchCount;
+      realtime.addEvent(const ChatRealtimeConversationStartedEvent(
+        channel: ChatChannel.bot,
+        conversationId: 'bot-12',
+      ));
+      expect(repository.fetchCount, requestsBeforeOtherChannelEvent);
+
+      repository.current = const ChatConversationModel(
+        id: 'staff-admin-started',
+        status: ChatConversationStatus.open,
+        message: null,
+        channel: ChatChannel.staff,
+        canSendMessage: true,
+        canSelectOption: false,
+        isClosedFlag: false,
+        canStartNewConversation: false,
+        messages: [
+          ChatMessageModel(
+            id: 'staff-admin-message',
+            conversationId: 'staff-admin-started',
+            text: 'An agent is here.',
+            role: 'agent',
+            channel: ChatChannel.staff,
+          ),
+        ],
+      );
+      realtime.addEvent(const ChatRealtimeConversationStartedEvent(
+        channel: ChatChannel.staff,
+        conversationId: 'staff-admin-started',
+      ));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 500));
+
+      expect(controller.state.conversationId, 'staff-admin-started');
+      expect(controller.state.canSendMessage, isTrue);
+      expect(repository.lastRefreshConversationId, isNull);
+      expect(find.byType(TextField), findsOneWidget);
+      expect(find.text('Start new conversation'), findsNothing);
+      expect(find.text('Conversation closed'), findsNothing);
+
+      final providerContainer = ProviderScope.containerOf(
+        tester.element(find.byType(SupportChatPage)),
+      );
+      final requestsBeforeHelpSelection = repository.fetchCount;
+      providerContainer
+          .read(supportHelpTabSelectionRevisionProvider.notifier)
+          .state++;
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 500));
+      expect(repository.fetchCount, requestsBeforeHelpSelection + 1);
+
+      final requestsBeforeResume = repository.fetchCount;
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+      await tester.pump();
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 500));
+      expect(repository.fetchCount, requestsBeforeResume + 1);
+      expect(repository.lastRefreshChannel, 'staff');
+      expect(repository.lastRefreshConversationId, isNull);
+
+      await tester.pump(const Duration(milliseconds: 500));
+      await tester.pumpWidget(const SizedBox());
+      await tester.pump(const Duration(milliseconds: 500));
+    });
+  });
+
   group('SupportChatController', () {
+    test('recreates account-scoped providers and restores only that account',
+        () async {
+      SharedPreferences.setMockInitialValues({
+        '${LocalPrefs.botChatCacheKey}:user-a':
+            '{"conversationId":"chat-a","status":"open"}',
+      });
+      final preferences = await SharedPreferences.getInstance();
+      final container = ProviderContainer(
+        overrides: [
+          currentUserIdProvider.overrideWith((ref) => 'user-a'),
+          sharedPreferencesProvider.overrideWithValue(preferences),
+          chatRepositoryProvider.overrideWithValue(
+            _FakeChatRepository(_conversation(ChatConversationStatus.unknown)),
+          ),
+          chatRealtimeClientProvider.overrideWithValue(_FakeRealtimeClient()),
+        ],
+      );
+      addTearDown(container.dispose);
+      final subscription = container.listen(
+        supportChatControllerProvider(ChatChannel.bot),
+        (_, __) {},
+      );
+      addTearDown(subscription.close);
+
+      final userAController = container
+          .read(supportChatControllerProvider(ChatChannel.bot).notifier);
+      expect(userAController.state.conversationId, 'chat-a');
+
+      container.read(currentUserIdProvider.notifier).state = 'user-b';
+      final userBController = container
+          .read(supportChatControllerProvider(ChatChannel.bot).notifier);
+      expect(identical(userBController, userAController), isFalse);
+      expect(userBController.state.conversationId, isNull);
+
+      container.read(currentUserIdProvider.notifier).state = 'user-a';
+      final restoredController = container
+          .read(supportChatControllerProvider(ChatChannel.bot).notifier);
+      expect(restoredController.state.conversationId, 'chat-a');
+    });
+
+    test('does not load or persist a transcript without a user ID', () async {
+      SharedPreferences.setMockInitialValues({});
+      final preferences = await SharedPreferences.getInstance();
+      final repository = _FakeChatRepository(
+        _conversation(ChatConversationStatus.unknown),
+      );
+      final controller = SupportChatController(
+        repository,
+        _FakeRealtimeClient(),
+        userId: null,
+        preferences: preferences,
+      );
+      addTearDown(controller.dispose);
+
+      await controller.loadCurrentConversation();
+      await controller.startConversation();
+
+      expect(repository.fetchCount, 0);
+      expect(repository.startCount, 0);
+      expect(controller.state.messages, isEmpty);
+      expect(
+        preferences.getKeys().where(
+              (key) => key.startsWith(LocalPrefs.botChatCacheKey),
+            ),
+        isEmpty,
+      );
+    });
+
     test('closes the active conversation and unsubscribes realtime', () async {
       final repository = _FakeChatRepository(
         _conversation(
@@ -482,6 +925,7 @@ void main() {
         id: null,
         status: ChatConversationStatus.unknown,
         message: null,
+        canStartNewConversation: true,
       );
       final repository = _FakeChatRepository(noConversation);
       final controller = await _controller(repository);
@@ -494,6 +938,237 @@ void main() {
         controller.state.options.map((o) => o.label),
         ['Personal', 'Business'],
       );
+    });
+
+    test('uses the staff channel and server capabilities', () async {
+      final repository = _FakeChatRepository(
+        const ChatConversationModel(
+          id: null,
+          status: ChatConversationStatus.unknown,
+          message: null,
+          canStartNewConversation: true,
+        ),
+      )..onStartConversation = () async => const ChatConversationModel(
+            id: 'staff-100',
+            status: ChatConversationStatus.chatFlow,
+            message: null,
+            channel: ChatChannel.staff,
+            canSendMessage: true,
+            canSelectOption: false,
+            isClosedFlag: false,
+            canStartNewConversation: false,
+          );
+      final controller = SupportChatController(
+        repository,
+        _FakeRealtimeClient(),
+        userId: 'test-user',
+        channel: ChatChannel.staff,
+      );
+      addTearDown(controller.dispose);
+
+      await controller.loadCurrentConversation(startIfMissing: false);
+      expect(repository.lastRefreshChannel, 'staff');
+      expect(repository.startCount, 0);
+
+      await controller.startConversation();
+
+      expect(repository.lastStartChannel, 'staff');
+      expect(controller.state.canSendMessage, isTrue);
+      expect(controller.state.canSelectOption, isFalse);
+      expect(controller.state.canStartNewConversation, isFalse);
+      expect(controller.state.composerEnabled, isTrue);
+      expect(await controller.sendText('Staff message'), isTrue);
+      expect(repository.sendCount, 1);
+    });
+
+    test('ignores realtime events from another channel', () async {
+      final repository = _FakeChatRepository(
+        const ChatConversationModel(
+          id: 'staff-12',
+          status: ChatConversationStatus.waiting,
+          message: null,
+          channel: ChatChannel.staff,
+          canStartNewConversation: false,
+        ),
+      );
+      final realtime = _FakeRealtimeClient();
+      final controller = SupportChatController(
+        repository,
+        realtime,
+        userId: 'test-user',
+        channel: ChatChannel.staff,
+      );
+      addTearDown(controller.dispose);
+      await controller.loadCurrentConversation(startIfMissing: false);
+
+      realtime.addEvent(const ChatRealtimeConversationEvent(
+        conversationId: 'staff-12',
+        status: ChatConversationStatus.closed,
+        channel: ChatChannel.bot,
+      ));
+      realtime.addMessage(const ChatMessageModel(
+        id: 'bot-message',
+        conversationId: 'staff-12',
+        text: 'Bot message',
+        role: 'agent',
+        channel: ChatChannel.bot,
+      ));
+
+      expect(controller.state.status, ChatConversationStatus.waiting);
+      expect(controller.state.isClosed, isFalse);
+      expect(controller.state.messages, isEmpty);
+    });
+
+    test('ignores other-channel conversation.started events', () async {
+      final repository = _FakeChatRepository(
+        const ChatConversationModel(
+          id: 'staff-closed',
+          status: ChatConversationStatus.closed,
+          message: null,
+          channel: ChatChannel.staff,
+          isClosedFlag: true,
+          canStartNewConversation: true,
+        ),
+      );
+      final realtime = _FakeRealtimeClient();
+      final controller = SupportChatController(
+        repository,
+        realtime,
+        userId: 'test-user',
+        channel: ChatChannel.staff,
+      );
+      addTearDown(controller.dispose);
+      await controller.loadCurrentConversation(startIfMissing: false);
+      final requestCount = repository.fetchCount;
+
+      realtime.addEvent(const ChatRealtimeConversationStartedEvent(
+        channel: ChatChannel.bot,
+        conversationId: 'bot-12',
+      ));
+      await Future<void>.delayed(Duration.zero);
+
+      expect(repository.fetchCount, requestCount);
+      expect(controller.state.conversationId, 'staff-closed');
+    });
+
+    test('refreshes staff current when a staff message event arrives',
+        () async {
+      final repository = _FakeChatRepository(
+        const ChatConversationModel(
+          id: 'staff-closed',
+          status: ChatConversationStatus.closed,
+          message: null,
+          channel: ChatChannel.staff,
+          isClosedFlag: true,
+          canStartNewConversation: true,
+        ),
+      );
+      final realtime = _FakeRealtimeClient();
+      final controller = SupportChatController(
+        repository,
+        realtime,
+        userId: 'test-user',
+        channel: ChatChannel.staff,
+      );
+      addTearDown(controller.dispose);
+      await controller.loadCurrentConversation(startIfMissing: false);
+      final requestCount = repository.fetchCount;
+      repository.current = const ChatConversationModel(
+        id: 'staff-new',
+        status: ChatConversationStatus.open,
+        message: null,
+        channel: ChatChannel.staff,
+        canSendMessage: true,
+        canStartNewConversation: false,
+      );
+
+      realtime.addMessage(const ChatMessageModel(
+        id: 'staff-message',
+        conversationId: 'staff-new',
+        text: 'Agent reply',
+        role: 'agent',
+        channel: ChatChannel.staff,
+      ));
+      await Future<void>.delayed(Duration.zero);
+
+      expect(repository.fetchCount, requestCount + 1);
+      expect(repository.lastRefreshConversationId, isNull);
+      expect(controller.state.conversationId, 'staff-new');
+      expect(controller.state.canSendMessage, isTrue);
+    });
+
+    test('a staff current 404 clears only the staff cache and stays idle',
+        () async {
+      SharedPreferences.setMockInitialValues({
+        LocalPrefs.sessionUserIdKey: 'user-1',
+        '${LocalPrefs.botChatCacheKey}:user-1':
+            '{"conversationId":"bot-12","status":"open"}',
+        '${LocalPrefs.staffChatCacheKey}:user-1':
+            '{"conversationId":"missing-staff","status":"waiting"}',
+      });
+      final preferences = await SharedPreferences.getInstance();
+      final repository = _FakeChatRepository(
+        const ChatConversationModel(
+          id: null,
+          status: ChatConversationStatus.unknown,
+          message: null,
+          channel: ChatChannel.staff,
+        ),
+      )..onFetchCurrent = () async {
+          throw const ApiException(
+            ApiFailure.unknown,
+            statusCode: 404,
+          );
+        };
+      final controller = SupportChatController(
+        repository,
+        _FakeRealtimeClient(),
+        userId: 'user-1',
+        preferences: preferences,
+        channel: ChatChannel.staff,
+      );
+      addTearDown(controller.dispose);
+
+      await controller.loadCurrentConversation();
+
+      expect(repository.lastRefreshConversationId, 'missing-staff');
+      expect(repository.lastRefreshChannel, 'staff');
+      expect(repository.startCount, 0);
+      expect(controller.state.conversationId, isNull);
+      expect(controller.state.canStartNewConversation, isTrue);
+      expect(controller.state.errorMessage, isNull);
+      expect(
+        preferences.getString('${LocalPrefs.staffChatCacheKey}:user-1'),
+        isNull,
+      );
+      expect(
+        preferences.getString('${LocalPrefs.botChatCacheKey}:user-1'),
+        '{"conversationId":"bot-12","status":"open"}',
+      );
+    });
+
+    test('can leave an empty conversation idle instead of auto-starting',
+        () async {
+      final repository = _FakeChatRepository(
+        const ChatConversationModel(
+          id: null,
+          status: ChatConversationStatus.unknown,
+          message: null,
+        ),
+      );
+      final controller = SupportChatController(
+        repository,
+        _FakeRealtimeClient(),
+        userId: 'test-user',
+      );
+      addTearDown(controller.dispose);
+
+      await controller.loadCurrentConversation(startIfMissing: false);
+
+      expect(repository.startCount, 0);
+      expect(controller.state.status, ChatConversationStatus.unknown);
+      expect(controller.state.conversationId, isNull);
+      expect(controller.state.isLoading, isFalse);
     });
 
     test('does not start a conversation when the current request fails',
@@ -530,6 +1205,7 @@ void main() {
           ),
         ),
         realtime,
+        userId: 'test-user',
       );
       addTearDown(controller.dispose);
 
@@ -542,12 +1218,57 @@ void main() {
       subscription.complete();
     });
 
+    test(
+        'unsubscribes a conversation whose subscription finishes after dispose',
+        () async {
+      final subscription = Completer<void>();
+      final realtime = _FakeRealtimeClient()
+        ..onSubscribeConversation = (_) => subscription.future;
+      final controller = SupportChatController(
+        _FakeChatRepository(_conversation(ChatConversationStatus.open)),
+        realtime,
+        userId: 'user-1',
+      );
+
+      await controller.loadCurrentConversation();
+      controller.dispose();
+      subscription.complete();
+      await Future<void>.delayed(Duration.zero);
+
+      expect(
+        realtime.unsubscribedConversationIds.where((id) => id == '12'),
+        hasLength(2),
+      );
+    });
+
+    test('unsubscribes a staff user channel whose subscribe finishes late',
+        () async {
+      final subscription = Completer<void>();
+      final realtime = _FakeRealtimeClient()
+        ..onSubscribeUser = (_) => subscription.future;
+      final controller = SupportChatController(
+        _FakeChatRepository(_conversation(ChatConversationStatus.unknown)),
+        realtime,
+        userId: 'user-1',
+        channel: ChatChannel.staff,
+      );
+
+      final subscribing = controller.subscribeStaffUserChannel();
+      await Future<void>.delayed(Duration.zero);
+      controller.dispose();
+      subscription.complete();
+      await subscribing;
+
+      expect(realtime.unsubscribedUserIds, ['user-1', 'user-1']);
+    });
+
     test('finishes loading while stale Reverb unsubscribe is still pending',
         () async {
       final noConversation = const ChatConversationModel(
         id: null,
         status: ChatConversationStatus.unknown,
         message: null,
+        canStartNewConversation: true,
       );
       final repository = _FakeChatRepository(
         _conversation(ChatConversationStatus.open),
@@ -1179,10 +1900,34 @@ void main() {
       realtime.addEvent(const ChatRealtimeConversationEvent(
         conversationId: '12',
         status: ChatConversationStatus.closed,
+        canSendMessage: false,
+        canSelectOption: false,
+        isClosed: true,
+        canStartNewConversation: true,
       ));
 
       expect(controller.state.status, ChatConversationStatus.closed);
-      expect(controller.state.options, isEmpty);
+      expect(controller.state.canSelectOption, isFalse);
+      expect(controller.state.canStartNewConversation, isTrue);
+    });
+
+    test('refreshes capabilities when a realtime status event omits them',
+        () async {
+      final repository = _FakeChatRepository(
+        _conversation(ChatConversationStatus.waiting),
+      );
+      final realtime = _FakeRealtimeClient();
+      final controller = await _controller(repository, realtime: realtime);
+
+      realtime.addEvent(const ChatRealtimeConversationEvent(
+        conversationId: '12',
+        status: ChatConversationStatus.closed,
+      ));
+      await Future<void>.delayed(Duration.zero);
+
+      expect(repository.lastRefreshConversationId, '12');
+      expect(controller.state.status, ChatConversationStatus.waiting);
+      expect(controller.state.isClosed, isFalse);
     });
 
     test('increments reconnect revision after a dropped connection recovers',
@@ -1260,6 +2005,38 @@ Future<ApiException> _sendFailure(Dio dio) async {
   throw StateError('Expected the Laravel request to fail.');
 }
 
+Future<void> _pumpChatPage(
+  WidgetTester tester,
+  SupportChatController controller,
+) async {
+  await tester.pumpWidget(
+    EasyLocalization(
+      supportedLocales: const [Locale('en')],
+      path: 'assets/translations',
+      fallbackLocale: const Locale('en'),
+      child: Builder(
+        builder: (context) => ProviderScope(
+          overrides: [
+            supportChatControllerProvider(ChatChannel.staff)
+                .overrideWith((ref) => controller),
+          ],
+          child: MaterialApp(
+            locale: context.locale,
+            supportedLocales: context.supportedLocales,
+            localizationsDelegates: context.localizationDelegates,
+            home: const SupportChatPage(chatType: SupportChatType.staff),
+          ),
+        ),
+      ),
+    ),
+  );
+  await tester.pump();
+  await tester.pump(const Duration(seconds: 1));
+  await tester.pump();
+  await tester.pumpAndSettle(const Duration(milliseconds: 100));
+  await tester.pump(const Duration(milliseconds: 500));
+}
+
 ChatConversationModel _conversation(
   ChatConversationStatus status, {
   String? message,
@@ -1272,6 +2049,10 @@ ChatConversationModel _conversation(
     message: message,
     messages: messages,
     options: options,
+    canSendMessage: status == ChatConversationStatus.open,
+    canSelectOption: status == ChatConversationStatus.chatFlow,
+    isClosedFlag: status == ChatConversationStatus.closed,
+    canStartNewConversation: status == ChatConversationStatus.closed,
   );
 }
 
@@ -1300,6 +2081,7 @@ Future<SupportChatController> _controller(
   final controller = SupportChatController(
     repository,
     realtime ?? _FakeRealtimeClient(),
+    userId: 'test-user',
   );
   addTearDown(controller.dispose);
   await controller.loadCurrentConversation();
@@ -1326,10 +2108,13 @@ class _FakeChatRepository extends ChatRepository {
   ChatFlowOptionAction? selectAction = ChatFlowOptionAction.goToStep;
 
   int sendCount = 0;
+  int fetchCount = 0;
   int closeCount = 0;
   int startCount = 0;
   int selectCount = 0;
   int navigateCount = 0;
+  String? lastStartChannel;
+  String? lastRefreshChannel;
   String? lastText;
   Uint8List? lastImageBytes;
   String? lastImageFileName;
@@ -1347,8 +2132,11 @@ class _FakeChatRepository extends ChatRepository {
   Future<ChatConversationModel> fetchCurrentConversation({
     String? conversationId,
     String language = 'en',
+    ChatChannel channel = ChatChannel.bot,
   }) async {
+    fetchCount++;
     lastRefreshConversationId = conversationId;
+    lastRefreshChannel = channel.name;
     if (onFetchCurrent != null) {
       return onFetchCurrent!();
     }
@@ -1358,8 +2146,10 @@ class _FakeChatRepository extends ChatRepository {
   @override
   Future<ChatConversationModel> startConversation({
     String language = 'en',
+    ChatChannel channel = ChatChannel.bot,
   }) async {
     startCount++;
+    lastStartChannel = channel.name;
     if (onStartConversation != null) {
       return onStartConversation!();
     }
@@ -1367,12 +2157,15 @@ class _FakeChatRepository extends ChatRepository {
       id: '100',
       status: ChatConversationStatus.chatFlow,
       message: 'Welcome to Support!',
+      channel: channel,
+      canSelectOption: true,
       messages: [
         ChatMessageModel(
           id: '101',
           conversationId: '100',
           text: 'Welcome to Support!',
           role: 'system',
+          channel: channel,
           createdAt: DateTime.parse('2026-10-07T01:00:00.000Z'),
         ),
       ],
@@ -1466,6 +2259,21 @@ class _FakeRealtimeClient implements ChatRealtimeClient {
 
   Future<void> Function(String conversationId)? onSubscribeConversation;
   Future<void> Function(String conversationId)? onUnsubscribeConversation;
+  Future<void> Function(String userId)? onSubscribeUser;
+  final List<String> subscribedUserIds = [];
+  final List<String> unsubscribedUserIds = [];
+  final List<String> unsubscribedConversationIds = [];
+
+  @override
+  Future<void> subscribeUser(String userId) async {
+    subscribedUserIds.add(userId);
+    await onSubscribeUser?.call(userId);
+  }
+
+  @override
+  Future<void> unsubscribeUser(String userId) async {
+    unsubscribedUserIds.add(userId);
+  }
 
   @override
   Future<void> subscribeConversation(String conversationId) async {
@@ -1474,6 +2282,7 @@ class _FakeRealtimeClient implements ChatRealtimeClient {
 
   @override
   Future<void> unsubscribeConversation(String conversationId) async {
+    unsubscribedConversationIds.add(conversationId);
     await onUnsubscribeConversation?.call(conversationId);
   }
 

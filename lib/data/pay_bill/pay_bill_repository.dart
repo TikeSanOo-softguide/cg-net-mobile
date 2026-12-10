@@ -96,6 +96,7 @@ class PayBillReceipt {
     this.productName = '',
     this.productId = '',
     this.productSpeed = '',
+    this.customerName = '',
     String? remark,
     this.createdAt,
   }) : remark = remark ?? '';
@@ -109,6 +110,7 @@ class PayBillReceipt {
   final String productName;
   final String productId;
   final String productSpeed;
+  final String customerName;
   final String remark;
   final DateTime? createdAt;
 
@@ -129,6 +131,7 @@ class PayBillReceipt {
       productName: package['product_name']?.toString() ?? '',
       productId: package['product_id']?.toString() ?? '',
       productSpeed: package['product_speed']?.toString() ?? '',
+      customerName: _text(data['customer_name']),
       remark: _text(data['remark']),
       createdAt: _parseTime(data['confirmed_at'] ?? data['created_at']),
     );
@@ -200,6 +203,12 @@ class PayBillRepository {
       );
       return PayBillReceipt.fromJson(response.data ?? {});
     } on DioException catch (error) {
+      if (error.response?.statusCode == 202) {
+        final payload = error.response?.data;
+        if (payload is Map) {
+          return PayBillReceipt.fromJson(Map<String, dynamic>.from(payload));
+        }
+      }
       throw ApiException.fromDio(error);
     }
   }

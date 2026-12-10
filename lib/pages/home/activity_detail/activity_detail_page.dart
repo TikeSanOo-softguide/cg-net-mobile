@@ -269,21 +269,21 @@ String _fallbackBodyKey(ActivityKind kind, String status) {
   return switch (kind) {
     ActivityKind.topUp => status == 'failed'
         ? 'topup.result_failure_body'
-        : PayBillResult.isPendingStatus(status)
+        : PayBillResult.isOpenStatus(status)
             ? 'topup.result_pending_body'
             : MessageCodes.locKeyBody(MessageCodes.topupSuccess),
     ActivityKind.package => status == 'failed'
         ? MessageCodes.locKeyBody(MessageCodes.pkgActivationRefunded)
         : status == 'review'
             ? MessageCodes.locKeyBody(MessageCodes.pkgManualReview)
-            : PayBillResult.isPendingStatus(status)
+            : PayBillResult.isProcessingStatus(status)
                 ? MessageCodes.locKeyBody(MessageCodes.pkgProcessing)
                 : MessageCodes.locKeyBody(MessageCodes.pkgPurchased),
     ActivityKind.bill => status == 'failed'
         ? MessageCodes.locKeyBody(MessageCodes.ftthRefunded)
         : status == 'review'
             ? MessageCodes.locKeyBody(MessageCodes.ftthManualReview)
-            : PayBillResult.isPendingStatus(status)
+            : PayBillResult.isProcessingStatus(status)
                 ? MessageCodes.locKeyBody(MessageCodes.ftthProcessing)
                 : MessageCodes.locKeyBody(MessageCodes.ftthPaid),
   };

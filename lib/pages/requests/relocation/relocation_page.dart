@@ -95,6 +95,7 @@ class _RelocationPageState extends ConsumerState<RelocationPage> {
           context,
           title: 'common.warning'.tr(),
           body: 'relocation.already_exists'.tr(),
+          buttonLabel: 'common.close'.tr(),
         );
         return;
       }

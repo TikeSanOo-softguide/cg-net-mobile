@@ -26,7 +26,7 @@ import '../../../pages/home/top_up/top_up_pending_page.dart';
 import '../../../pages/home/top_up/top_up_result.dart';
 import '../../../pages/home/history/wallet_ledger_result.dart';
 import '../../../pages/home/history/wallet_ledger_result_page.dart';
-import '../../../pages/home/pay_bill/pay_bill_pending_page.dart';
+import '../../../pages/home/pay_bill/pay_bill_processing_page.dart';
 import '../../../pages/home/pay_bill/pay_bill_result.dart';
 import '../../../pages/home/pay_bill/pay_bill_review_page.dart';
 import '../../../pages/home/pay_bill/pay_bill_success_page.dart';
@@ -52,6 +52,8 @@ import '../../../pages/profile/profile/profile_page.dart';
 import '../../../pages/shared_pages/force_update/force_update_page.dart';
 import '../../../pages/shared_pages/not_found/not_found_page.dart';
 import '../../../pages/support/support_chat/support_chat_page.dart';
+import '../../../pages/support/support_chat/support_conversations_controller.dart';
+import '../../../pages/support/support_chat/support_conversations_page.dart';
 import '../../../models/change_password_model/change_password_otp_session.dart';
 import '../../network/session_clock.dart';
 import '../../storage/secure_storage/secure_storage.dart';
@@ -243,7 +245,10 @@ final appRouterProvider = Provider<GoRouter>((ref) {
               result.status != TopUpTxnStatus.failure) {
             child = const NotFoundPage();
           } else {
-            child = TopUpFailurePage(result: result);
+            child = TopUpFailurePage(
+              result: result,
+              showPrimary: state.uri.queryParameters['hideDone'] != '1',
+            );
           }
           return slidePage(key: state.pageKey, child: child);
         },
@@ -259,7 +264,10 @@ final appRouterProvider = Provider<GoRouter>((ref) {
               result.status != TopUpTxnStatus.pending) {
             child = const NotFoundPage();
           } else {
-            child = TopUpPendingPage(result: result);
+            child = TopUpPendingPage(
+              result: result,
+              showPrimary: state.uri.queryParameters['hideDone'] != '1',
+            );
           }
           return slidePage(key: state.pageKey, child: child);
         },
@@ -354,7 +362,10 @@ final appRouterProvider = Provider<GoRouter>((ref) {
               result.status != PackageBuyTxnStatus.failure) {
             child = const NotFoundPage();
           } else {
-            child = PackageBuyFailurePage(result: result);
+            child = PackageBuyFailurePage(
+              result: result,
+              showPrimary: state.uri.queryParameters['hideDone'] != '1',
+            );
           }
           return slidePage(key: state.pageKey, child: child);
         },
@@ -370,7 +381,10 @@ final appRouterProvider = Provider<GoRouter>((ref) {
               result.status != PackageBuyTxnStatus.processing) {
             child = const NotFoundPage();
           } else {
-            child = PackageBuyProcessingPage(result: result);
+            child = PackageBuyProcessingPage(
+              result: result,
+              showPrimary: state.uri.queryParameters['hideDone'] != '1',
+            );
           }
           return slidePage(key: state.pageKey, child: child);
         },
@@ -386,7 +400,10 @@ final appRouterProvider = Provider<GoRouter>((ref) {
               result.status != PackageBuyTxnStatus.review) {
             child = const NotFoundPage();
           } else {
-            child = PackageBuyReviewPage(result: result);
+            child = PackageBuyReviewPage(
+              result: result,
+              showPrimary: state.uri.queryParameters['hideDone'] != '1',
+            );
           }
           return slidePage(key: state.pageKey, child: child);
         },
@@ -414,17 +431,20 @@ final appRouterProvider = Provider<GoRouter>((ref) {
         },
       ),
       GoRoute(
-        path: RoutePaths.payBillPending,
-        name: RouteNames.payBillPending,
+        path: RoutePaths.payBillProcessing,
+        name: RouteNames.payBillProcessing,
         parentNavigatorKey: _rootNavigatorKey,
         pageBuilder: (context, state) {
           final result = state.extra;
           final Widget child;
           if (result is! PayBillResult ||
-              result.status != PayBillTxnStatus.pending) {
+              result.status != PayBillTxnStatus.processing) {
             child = const NotFoundPage();
           } else {
-            child = PayBillPendingPage(result: result);
+            child = PayBillProcessingPage(
+              result: result,
+              showPrimary: state.uri.queryParameters['hideDone'] != '1',
+            );
           }
           return slidePage(key: state.pageKey, child: child);
         },
@@ -440,7 +460,10 @@ final appRouterProvider = Provider<GoRouter>((ref) {
               result.status != PayBillTxnStatus.review) {
             child = const NotFoundPage();
           } else {
-            child = PayBillReviewPage(result: result);
+            child = PayBillReviewPage(
+              result: result,
+              showPrimary: state.uri.queryParameters['hideDone'] != '1',
+            );
           }
           return slidePage(key: state.pageKey, child: child);
         },
@@ -511,9 +534,32 @@ final appRouterProvider = Provider<GoRouter>((ref) {
           StatefulShellBranch(
             routes: [
               GoRoute(
-                path: RoutePaths.supportChat,
-                name: RouteNames.supportChat,
-                builder: (context, state) => const SupportChatPage(),
+                path: RoutePaths.supportConversations,
+                name: RouteNames.supportConversations,
+                builder: (context, state) => const SupportConversationsPage(),
+                routes: [
+                  GoRoute(
+                    path: 'chat',
+                    name: RouteNames.supportNewChat,
+                    builder: (context, state) => SupportChatPage(
+                      chatType: (state.uri.queryParameters['channel'] ??
+                                  state.uri.queryParameters['type']) ==
+                              'staff'
+                          ? SupportChatType.staff
+                          : SupportChatType.bot,
+                    ),
+                  ),
+                  GoRoute(
+                    path: 'chat/:conversationId',
+                    name: RouteNames.supportChat,
+                    builder: (context, state) => SupportChatPage(
+                      conversationId: state.pathParameters['conversationId'],
+                      chatType: state.uri.queryParameters['channel'] == 'staff'
+                          ? SupportChatType.staff
+                          : SupportChatType.bot,
+                    ),
+                  ),
+                ],
               ),
             ],
           ),

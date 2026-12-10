@@ -7,9 +7,14 @@ import 'top_up_result.dart';
 import 'top_up_result_shell.dart';
 
 class TopUpFailurePage extends StatelessWidget {
-  const TopUpFailurePage({super.key, required this.result});
+  const TopUpFailurePage({
+    super.key,
+    required this.result,
+    this.showPrimary = true,
+  });
 
   final TopUpResult result;
+  final bool showPrimary;
 
   @override
   Widget build(BuildContext context) {
@@ -32,6 +37,7 @@ class TopUpFailurePage extends StatelessWidget {
             context.goNamed(RouteNames.topUp);
           }
         },
+        showPrimary: showPrimary,
       ),
     );
   }

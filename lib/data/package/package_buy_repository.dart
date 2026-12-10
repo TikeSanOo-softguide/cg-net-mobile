@@ -12,12 +12,16 @@ class PackageBuyApiResult {
     this.message,
     this.transactionNo,
     this.orderNo,
+    this.status = '',
+    this.totalData,
   });
 
   final bool isSuccess;
   final String? message;
   final String? transactionNo;
   final String? orderNo;
+  final String status;
+  final String? totalData;
 }
 
 class PackageBuyRepository {
@@ -41,21 +45,31 @@ class PackageBuyRepository {
           headers: {'Idempotency-Key': idempotencyKey},
         ),
       );
-      final root = _asMap(response.data);
-      final data = _asMap(root['data']);
-      final success = _resolveSuccess(response.statusCode, root);
-
-      return PackageBuyApiResult(
-        isSuccess: success,
-        message: _message(root),
-        transactionNo: root['transaction_no']?.toString() ??
-            data['transaction_no']?.toString() ??
-            data['id']?.toString(),
-        orderNo: root['order_no']?.toString() ?? data['order_no']?.toString(),
-      );
+      return _resultFrom(response.data, response.statusCode);
     } on DioException catch (error) {
+      if (error.response?.statusCode == 202) {
+        return _resultFrom(error.response?.data, 202);
+      }
       throw ApiException.fromDio(error);
     }
+  }
+
+  static PackageBuyApiResult _resultFrom(Object? payload, int? statusCode) {
+    final root = _asMap(payload);
+    final data = _asMap(root['data']);
+    final package = _asMap(data['package']);
+    final totalData = package['total_data']?.toString().trim() ??
+        package['totalData']?.toString().trim();
+    return PackageBuyApiResult(
+      isSuccess: _resolveSuccess(statusCode, root),
+      message: _message(root),
+      transactionNo: root['transaction_no']?.toString() ??
+          data['transaction_no']?.toString() ??
+          data['id']?.toString(),
+      orderNo: root['order_no']?.toString() ?? data['order_no']?.toString(),
+      status: data['status']?.toString() ?? root['status']?.toString() ?? '',
+      totalData: (totalData == null || totalData.isEmpty) ? null : totalData,
+    );
   }
 
   static String? _message(Map<String, dynamic> root) {
@@ -77,6 +91,7 @@ class PackageBuyRepository {
         return false;
       }
     }
+    if (statusCode == 202) return false;
     return (statusCode ?? 500) >= 200 && (statusCode ?? 500) < 300;
   }
 

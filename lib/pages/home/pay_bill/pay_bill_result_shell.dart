@@ -1,6 +1,5 @@
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter_lucide/flutter_lucide.dart';
 
 import '../../../components/app_button/app_button.dart';
 import '../../../components/app_card/app_card.dart';
@@ -11,11 +10,11 @@ import '../../../core/theme/app_colors/app_colors.dart';
 import '../../../core/theme/app_style/app_style.dart';
 import '../../../core/theme/app_theme/app_theme.dart';
 import '../../../components/quick_action_icon_chip/quick_action_icon_chip.dart';
+import '../../../components/result_title_icon/result_title_icon.dart';
 import 'pay_bill_result.dart';
 
 const _successGreen = Color(0xFF3D7A12);
 const _successSoft = Color(0xFFE8F5DC);
-const _successIconAsset = 'assets/images/dialogs/check.png';
 
 class PayBillResultShell extends StatelessWidget {
   const PayBillResultShell({
@@ -33,44 +32,34 @@ class PayBillResultShell extends StatelessWidget {
   final VoidCallback? onBack;
   final bool showPrimary;
 
-  bool get _isPending => result.status == PayBillTxnStatus.pending;
+  bool get _isProcessing => result.status == PayBillTxnStatus.processing;
   bool get _isReview => result.status == PayBillTxnStatus.review;
 
   @override
   Widget build(BuildContext context) {
-    final iconBg = _isReview
-        ? QuickActionIconChip.reviewSoft
-        : _isPending
-            ? AppColors.primaryLight
-            : _successSoft;
-    final iconColor = _isReview
-        ? QuickActionIconChip.reviewAccent
-        : _isPending
-            ? AppColors.primary
-            : _successGreen;
     final titleKey = _isReview
         ? MessageCodes.locKey(MessageCodes.ftthManualReview)
-        : _isPending
+        : _isProcessing
             ? MessageCodes.locKey(MessageCodes.ftthProcessing)
             : MessageCodes.locKey(MessageCodes.ftthPaid);
     final titleColor = _isReview
         ? QuickActionIconChip.reviewAccent
-        : _isPending
-            ? AppColors.primary
+        : _isProcessing
+            ? QuickActionIconChip.processingAccent
             : _successGreen;
     final statusLabel = _isReview
         ? 'home.pay_bill_status_review'.tr()
-        : _isPending
+        : _isProcessing
             ? 'home.pay_bill_status_processing'.tr()
             : 'home.pay_bill_status_completed'.tr();
     final statusBackground = _isReview
         ? QuickActionIconChip.reviewSoft
-        : _isPending
-            ? AppColors.primaryLight
+        : _isProcessing
+            ? QuickActionIconChip.processingSoft
             : _successSoft;
     final bodyKey = _isReview
         ? MessageCodes.locKeyBody(MessageCodes.ftthManualReview)
-        : _isPending
+        : _isProcessing
             ? MessageCodes.locKeyBody(MessageCodes.ftthProcessing)
             : 'home.pay_bill_result_success_body';
     final titleText = titleKey.tr();
@@ -110,9 +99,7 @@ class PayBillResultShell extends StatelessWidget {
       ),
       (
         'home.pay_bill_amount'.tr(),
-        result.amountPoints > 0
-            ? '${NumberFormat('#,##0.0', 'en').format(result.amountPoints)} ${'topup.pts'.tr()}'
-            : '—',
+        '${NumberFormat('#,##0.0', 'en').format(result.amountPoints)} ${'topup.pts'.tr()}',
       ),
       (statusTitle, statusLabel),
       (
@@ -121,46 +108,9 @@ class PayBillResultShell extends StatelessWidget {
       ),
     ];
 
-    final statusIcon = _isReview
-        ? Container(
-            width: 43,
-            height: 43,
-            alignment: Alignment.center,
-            decoration: BoxDecoration(
-              color: iconBg,
-              borderRadius: BorderRadius.circular(8),
-            ),
-            child: ColorFiltered(
-              colorFilter: ColorFilter.mode(iconColor, BlendMode.srcIn),
-              child: Image.asset(
-                QuickActionIconChip.reviewAsset,
-                width: 28,
-                height: 28,
-                fit: BoxFit.contain,
-              ),
-            ),
-          )
-        : _isPending
-            ? Container(
-                width: 43,
-                height: 43,
-                alignment: Alignment.center,
-                decoration: BoxDecoration(
-                  color: iconBg,
-                  borderRadius: BorderRadius.circular(8),
-                ),
-                child: Icon(
-                  LucideIcons.loader_circle,
-                  size: 28,
-                  color: iconColor,
-                ),
-              )
-            : Image.asset(
-                _successIconAsset,
-                width: 43,
-                height: 43,
-                fit: BoxFit.contain,
-              );
+    final statusIcon = ResultTitleIcon(
+      color: (_isProcessing || _isReview) ? titleColor : null,
+    );
 
     return AppCurvedScaffold(
       title: Text('home.pay_bill_result_title'.tr()),
@@ -192,9 +142,8 @@ class PayBillResultShell extends StatelessWidget {
                         letterSpacing: 0.5,
                       ),
                     ),
-                    if (result.amountPoints > 0) ...[
-                      const SizedBox(height: 8),
-                      Row(
+                    const SizedBox(height: 8),
+                    Row(
                         mainAxisSize: MainAxisSize.min,
                         crossAxisAlignment: CrossAxisAlignment.baseline,
                         textBaseline: TextBaseline.alphabetic,
@@ -221,8 +170,7 @@ class PayBillResultShell extends StatelessWidget {
                           ),
                         ],
                       ),
-                    ],
-                    if (_isPending || _isReview) ...[
+                    if (_isProcessing || _isReview) ...[
                       const SizedBox(height: 6),
                       Text(
                         bodyText,
