@@ -302,6 +302,9 @@ class _AppInputState extends State<AppInput> {
               cursorColor: AppColors.primary,
               decoration: InputDecoration(
                 isDense: true,
+                constraints: widget.compact
+                    ? BoxConstraints.tightFor(height: iconMinHeight)
+                    : null,
                 labelText: widget.label,
                 hintText: widget.hint,
                 hintStyle: AppTheme.english(

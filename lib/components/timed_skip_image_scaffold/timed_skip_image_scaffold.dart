@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:io';
 import 'dart:ui';
 
 import 'package:easy_localization/easy_localization.dart';
@@ -18,6 +19,7 @@ class TimedSkipImageScaffold extends StatefulWidget {
     this.fit = BoxFit.cover,
     this.backgroundColor = AppColors.primary,
     this.isNetworkImage = false,
+    this.localImagePath,
   });
 
   final String imagePath;
@@ -26,6 +28,7 @@ class TimedSkipImageScaffold extends StatefulWidget {
   final BoxFit fit;
   final Color backgroundColor;
   final bool isNetworkImage;
+  final String? localImagePath;
 
   @override
   State<TimedSkipImageScaffold> createState() => _TimedSkipImageScaffoldState();
@@ -106,6 +109,20 @@ class _TimedSkipImageScaffoldState extends State<TimedSkipImageScaffold>
   void _onSkip() => _finish();
 
   Widget _buildImage() {
+    final localPath = widget.localImagePath;
+    if (localPath != null && localPath.isNotEmpty) {
+      return Image.file(
+        File(localPath),
+        fit: widget.fit,
+        width: double.infinity,
+        height: double.infinity,
+        errorBuilder: (_, __, ___) => _buildRemoteImage(),
+      );
+    }
+    return _buildRemoteImage();
+  }
+
+  Widget _buildRemoteImage() {
     if (widget.isNetworkImage || widget.imagePath.startsWith('http')) {
       return Image.network(
         widget.imagePath,

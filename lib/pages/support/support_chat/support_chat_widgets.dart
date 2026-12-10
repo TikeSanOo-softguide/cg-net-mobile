@@ -83,58 +83,25 @@ class _JumpToLatestButton extends StatelessWidget {
   }
 }
 
-class _MainMenuButton extends StatelessWidget {
-  const _MainMenuButton({
-    required this.loading,
-    required this.enabled,
-    required this.onTap,
-  });
-
-  final bool loading;
-  final bool enabled;
-  final VoidCallback onTap;
+class _NewMessagesDivider extends StatelessWidget {
+  const _NewMessagesDivider();
 
   @override
   Widget build(BuildContext context) {
-    final color = enabled ? AppColors.primary : AppColors.textMuted;
+    final lineColor = AppColors.primary.withValues(alpha: 0.35);
 
-    return Material(
-      color: AppColors.primaryLight,
-      borderRadius: BorderRadius.circular(10),
-      child: InkWell(
-        onTap: enabled ? onTap : null,
-        borderRadius: BorderRadius.circular(10),
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              if (loading)
-                SizedBox(
-                  width: 14,
-                  height: 14,
-                  child: CircularProgressIndicator(
-                    strokeWidth: 1.6,
-                    color: color,
-                  ),
-                )
-              else
-                Icon(LucideIcons.house, size: 14, color: color),
-              const SizedBox(width: 6),
-              Text(
-                'support.main_menu'.tr(),
-                style: AppTheme.english(
-                  fontSize: 12,
-                  fontWeight: FontWeight.w600,
-                  color: color,
-                  height: AppStyle.lineHeightCaption,
-                  letterSpacing: 0,
-                ),
-              ),
-            ],
+    return Row(
+      children: [
+        Expanded(child: Divider(color: lineColor, height: 1)),
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 10),
+          child: Text(
+            'support.new_messages'.tr(),
+            style: AppTheme.captionSm(color: AppColors.primary),
           ),
         ),
-      ),
+        Expanded(child: Divider(color: lineColor, height: 1)),
+      ],
     );
   }
 }
@@ -281,54 +248,63 @@ class _BotMessageCard extends StatelessWidget {
   Widget build(BuildContext context) {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
+      mainAxisSize: MainAxisSize.min,
       children: [
         Row(
+          mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             const _BotAvatar(),
             const SizedBox(width: 8),
-            Flexible(
-              child: Container(
-                padding:
-                    const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-                decoration: BoxDecoration(
-                  color: AppColors.surface,
-                  borderRadius: BorderRadius.circular(10),
-                  border: Border.all(color: AppColors.borderLight),
-                  boxShadow: AppStyle.cardShadow,
+            Align(
+              alignment: Alignment.centerLeft,
+              widthFactor: 1,
+              child: ConstrainedBox(
+                constraints: BoxConstraints(
+                  maxWidth: MediaQuery.of(context).size.width * 0.78,
                 ),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    if (imageUrl != null && imageUrl!.isNotEmpty) ...[
-                      GestureDetector(
-                        onTap: () => _showImageUrlPreview(context, imageUrl!),
-                        child: ClipRRect(
-                          borderRadius: BorderRadius.circular(8),
-                          child: _chatNetworkImage(imageUrl!),
+                child: Container(
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                  decoration: BoxDecoration(
+                    color: AppColors.surface,
+                    borderRadius: BorderRadius.circular(10),
+                    border: Border.all(color: AppColors.borderLight),
+                    boxShadow: AppStyle.cardShadow,
+                  ),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      if (imageUrl != null && imageUrl!.isNotEmpty) ...[
+                        GestureDetector(
+                          onTap: () => _showImageUrlPreview(context, imageUrl!),
+                          child: ClipRRect(
+                            borderRadius: BorderRadius.circular(8),
+                            child: _chatNetworkImage(imageUrl!),
+                          ),
                         ),
-                      ),
-                      if (text.trim().isNotEmpty) const SizedBox(height: 6),
+                        if (text.trim().isNotEmpty) const SizedBox(height: 6),
+                      ],
+                      if (text.trim().isNotEmpty)
+                        Text(
+                          text,
+                          style: AppTheme.body(
+                            color: AppColors.textPrimary,
+                            weight: FontWeight.w400,
+                          ).copyWith(fontSize: 14, height: 1.4),
+                        ),
                     ],
-                    if (text.trim().isNotEmpty)
-                      Text(
-                        text,
-                        style: AppTheme.body(
-                          color: AppColors.textPrimary,
-                          weight: FontWeight.w400,
-                        ).copyWith(fontSize: 14, height: 1.4),
-                      ),
-                  ],
+                  ),
                 ),
               ),
             ),
-            const SizedBox(width: 48),
           ],
         ),
         Padding(
           padding: const EdgeInsets.only(left: 40, bottom: 4),
           child: Row(
+            mainAxisSize: MainAxisSize.min,
             children: [
               const SizedBox(width: 8),
               Text(
@@ -392,10 +368,11 @@ class _BotFlowCard extends StatelessWidget {
                   border: Border.all(color: AppColors.borderLight),
                 ),
                 child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.end,
                   children: [
                     Text(
-                      text,
+                      text.trim(),
                       style: AppTheme.english(
                         fontSize: 14,
                         fontWeight: FontWeight.w400,
@@ -462,14 +439,22 @@ class _UserMessageCard extends StatelessWidget {
   const _UserMessageCard({
     required this.text,
     required this.time,
+    required this.status,
+    required this.showStatusIcon,
+    this.onRetry,
     this.imageBytes = const [],
     this.imageUrl,
+    this.fileName,
   });
 
   final String text;
   final String time;
+  final ChatMessageStatus status;
+  final bool showStatusIcon;
+  final VoidCallback? onRetry;
   final List<Uint8List> imageBytes;
   final String? imageUrl;
+  final String? fileName;
 
   Widget _buildNetworkImage(BuildContext context) {
     final url = imageUrl;
@@ -568,104 +553,85 @@ class _UserMessageCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final hasImages =
         imageBytes.isNotEmpty || (imageUrl != null && imageUrl!.isNotEmpty);
-
-    final hasText = text.trim().isNotEmpty;
-
+    final trimmedText = text.trim();
+    final imageFileName = fileName?.trim().isNotEmpty == true
+        ? fileName!.trim()
+        : _imageFileNameFromUrl(imageUrl);
+    final hasText =
+        trimmedText.isNotEmpty && !(hasImages && trimmedText == imageFileName);
     final isMultipleImages = imageBytes.length > 1;
-
-    // Multiple images: images and text must be separate.
+    final Widget content;
     if (isMultipleImages) {
-      return Row(
-        mainAxisAlignment: MainAxisAlignment.end,
-        crossAxisAlignment: CrossAxisAlignment.start,
+      content = Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.end,
         children: [
-          const SizedBox(width: 48),
-          Flexible(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.end,
-              children: [
-                _buildImages(context),
-                if (hasText) ...[
-                  const SizedBox(height: 6),
-                  _buildTextBubble(),
-                ],
-                const SizedBox(height: 4),
-                _buildTimestamp(),
-              ],
-            ),
-          ),
+          _buildImages(context),
+          if (hasText) ...[
+            const SizedBox(height: 6),
+            _buildTextBubble(),
+          ],
         ],
       );
-    }
-
-    // Single image without text: no background.
-    if (hasImages && !hasText) {
-      return Row(
-        mainAxisAlignment: MainAxisAlignment.end,
-        children: [
-          const SizedBox(width: 48),
-          Flexible(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.end,
-              children: [
-                _buildImages(context),
-                const SizedBox(height: 4),
-                _buildTimestamp(),
-              ],
-            ),
-          ),
-        ],
-      );
-    }
-
-    // Single image + text OR text only.
-    // Keep them inside one background bubble.
-    return Row(
-      mainAxisAlignment: MainAxisAlignment.end,
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        const SizedBox(width: 48),
-        Flexible(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.end,
-            children: [
-              Container(
-                padding: const EdgeInsets.all(6),
-                decoration: BoxDecoration(
-                  color: AppColors.primary,
-                  borderRadius: BorderRadius.circular(10),
-                  boxShadow: AppStyle.cardShadow,
+    } else if (hasImages && !hasText) {
+      content = _buildImages(context);
+    } else {
+      content = Container(
+        padding: const EdgeInsets.all(6),
+        decoration: BoxDecoration(
+          color: AppColors.primary,
+          borderRadius: BorderRadius.circular(10),
+          boxShadow: AppStyle.cardShadow,
+        ),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.end,
+          children: [
+            if (hasImages) _buildImages(context),
+            if (hasText) ...[
+              if (hasImages) const SizedBox(height: 6),
+              Padding(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 8,
+                  vertical: 4,
                 ),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    if (hasImages) _buildImages(context),
-                    if (hasText) ...[
-                      if (hasImages) const SizedBox(height: 6),
-                      Padding(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 8,
-                          vertical: 4,
-                        ),
-                        child: Text(
-                          text,
-                          style: AppTheme.body(
-                            color: AppColors.onPrimary,
-                            weight: FontWeight.w400,
-                          ).copyWith(fontSize: 13, height: 1.4),
-                        ),
-                      ),
-                    ],
-                  ],
+                child: Text(
+                  trimmedText,
+                  style: AppTheme.body(
+                    color: AppColors.onPrimary,
+                    weight: FontWeight.w400,
+                  ).copyWith(fontSize: 13, height: 1.4),
                 ),
               ),
-              const SizedBox(height: 4),
-              _buildTimestamp(),
             ],
-          ),
+          ],
         ),
-      ],
+      );
+    }
+
+    return Align(
+      alignment: Alignment.centerRight,
+      child: ConstrainedBox(
+        constraints: BoxConstraints(
+          maxWidth: MediaQuery.of(context).size.width * 0.78,
+        ),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.end,
+          children: [
+            content,
+            const SizedBox(height: 4),
+            _buildTimestamp(),
+          ],
+        ),
+      ),
     );
+  }
+
+  String? _imageFileNameFromUrl(String? url) {
+    if (url == null || url.isEmpty) return null;
+    final segments = Uri.tryParse(url)?.pathSegments;
+    return segments == null || segments.isEmpty ? null : segments.last;
   }
 
   Widget _buildTextBubble() {
@@ -680,7 +646,7 @@ class _UserMessageCard extends StatelessWidget {
         boxShadow: AppStyle.cardShadow,
       ),
       child: Text(
-        text,
+        text.trim(),
         style: AppTheme.body(
           color: AppColors.onPrimary,
           weight: FontWeight.w400,
@@ -690,11 +656,59 @@ class _UserMessageCard extends StatelessWidget {
   }
 
   Widget _buildTimestamp() {
-    return Text(
-      time,
-      style: AppTheme.captionSm(
-        color: AppColors.textMuted,
-      ).copyWith(fontSize: 10),
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Text(
+          time,
+          style: AppTheme.captionSm(color: AppColors.textMuted)
+              .copyWith(fontSize: 10),
+        ),
+        if (showStatusIcon) ...[
+          const SizedBox(width: 4),
+          _MessageStatusIcon(status: status, onRetry: onRetry),
+        ],
+      ],
+    );
+  }
+}
+
+class _MessageStatusIcon extends StatelessWidget {
+  const _MessageStatusIcon({
+    required this.status,
+    this.onRetry,
+  });
+
+  final ChatMessageStatus status;
+  final VoidCallback? onRetry;
+
+  @override
+  Widget build(BuildContext context) {
+    final Icon icon;
+    switch (status) {
+      case ChatMessageStatus.sending:
+        icon = const Icon(
+          Icons.access_time,
+          size: 13,
+          color: AppColors.textMuted,
+        );
+      case ChatMessageStatus.sent:
+        icon = const Icon(
+          Icons.done_all,
+          size: 15,
+          color: AppColors.primary,
+        );
+      case ChatMessageStatus.failed:
+        icon = const Icon(
+          Icons.error_outline,
+          size: 15,
+          color: AppColors.error,
+        );
+    }
+
+    return GestureDetector(
+      onTap: status == ChatMessageStatus.failed ? onRetry : null,
+      child: icon,
     );
   }
 }

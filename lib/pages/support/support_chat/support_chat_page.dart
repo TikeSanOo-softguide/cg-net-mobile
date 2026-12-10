@@ -9,6 +9,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:url_launcher/url_launcher.dart';
 
+import '../../../components/app_circle_icon_button/app_circle_icon_button.dart';
 import '../../../components/app_curved_scaffold/app_curved_scaffold.dart';
 import '../../../components/network_status_host/network_status_host.dart';
 import '../../../components/offline_notice_bar/offline_notice_bar.dart';
@@ -57,6 +58,7 @@ class _SupportChatPageState extends ConsumerState<SupportChatPage>
   final List<PlatformFile> _pendingImages = [];
   bool _showJumpToLatest = false;
   int _unreadCount = 0;
+  int? _newMessageDividerIndex;
 
   ChatChannel get _channel => widget.chatType == SupportChatType.staff
       ? ChatChannel.staff
@@ -153,6 +155,7 @@ class _SupportChatPageState extends ConsumerState<SupportChatPage>
         startIfMissing: true,
       );
     }
+    if (mounted) _scrollToBottom(animated: false);
     if (!mounted || staffIntroduction == null) return;
     await controller.ensureStaffIntroduction(
       text: staffIntroduction,
@@ -165,6 +168,13 @@ class _SupportChatPageState extends ConsumerState<SupportChatPage>
     await ref.read(_chatProvider.notifier).refreshStaffConversation(
           language: context.locale.languageCode,
         );
+  }
+
+  Future<void> _navigateToMainMenu() async {
+    final navigated = await ref.read(_chatProvider.notifier).navigateToMainMenu(
+          language: context.locale.languageCode,
+        );
+    if (mounted && navigated) _scrollToBottom();
   }
 
   Future<void> _startStaffConversation() async {
@@ -195,10 +205,14 @@ class _SupportChatPageState extends ConsumerState<SupportChatPage>
     final near = _isNearBottom;
     final shouldShow = !near;
 
-    if (shouldShow != _showJumpToLatest || (near && _unreadCount > 0)) {
+    if (shouldShow != _showJumpToLatest ||
+        (near && (_unreadCount > 0 || _newMessageDividerIndex != null))) {
       setState(() {
         _showJumpToLatest = shouldShow;
-        if (near) _unreadCount = 0;
+        if (near) {
+          _unreadCount = 0;
+          _newMessageDividerIndex = null;
+        }
       });
     }
   }
@@ -249,7 +263,8 @@ class _SupportChatPageState extends ConsumerState<SupportChatPage>
   }
 
   Future<void> _onSendText() async {
-    final text = _input.text.trim();
+    final submittedInput = _input.text;
+    final text = submittedInput.trim();
 
     if (text.isEmpty && _pendingImages.isEmpty) return;
 
@@ -263,14 +278,18 @@ class _SupportChatPageState extends ConsumerState<SupportChatPage>
 
     final controller = ref.read(_chatProvider.notifier);
     if (_pendingImages.isEmpty) {
-      final sent = await controller.sendText(
+      final sending = controller.sendText(
         text,
         language: context.locale.languageCode,
       );
+      if (ref.read(_chatProvider).isSendingMessage) {
+        if (_input.text == submittedInput) _input.clear();
+        _scrollToBottom();
+      }
 
+      final sent = await sending;
       if (!mounted || !sent) return;
 
-      _input.clear();
       _scrollToBottom();
       return;
     }
@@ -282,31 +301,37 @@ class _SupportChatPageState extends ConsumerState<SupportChatPage>
       if (images.length == 1) {
         final image = images.first;
 
-        final sent = await controller.sendText(
+        final sending = controller.sendText(
           text,
           language: context.locale.languageCode,
           imageBytes: image.bytes!,
           imageFileName: image.name,
         );
+        if (ref.read(_chatProvider).isSendingMessage) {
+          if (_input.text == submittedInput) _input.clear();
+          _scrollToBottom();
+        }
 
+        final sent = await sending;
         if (!mounted || !sent) return;
 
         setState(() {
           _pendingImages.remove(image);
-          _input.clear();
         });
 
         _scrollToBottom();
         return;
       }
       for (final image in images) {
-        final sent = await controller.sendText(
+        final sending = controller.sendText(
           '',
           language: context.locale.languageCode,
           imageBytes: image.bytes!,
           imageFileName: image.name,
         );
+        _scrollToBottom();
 
+        final sent = await sending;
         if (!mounted || !sent) return;
 
         setState(() {
@@ -316,14 +341,18 @@ class _SupportChatPageState extends ConsumerState<SupportChatPage>
         _scrollToBottom();
       }
       if (text.isNotEmpty) {
-        final sent = await controller.sendText(
+        final sending = controller.sendText(
           text,
           language: context.locale.languageCode,
         );
+        if (ref.read(_chatProvider).isSendingMessage) {
+          if (_input.text == submittedInput) _input.clear();
+          _scrollToBottom();
+        }
 
+        final sent = await sending;
         if (!mounted || !sent) return;
 
-        _input.clear();
         _scrollToBottom();
       }
     } finally {
@@ -331,6 +360,23 @@ class _SupportChatPageState extends ConsumerState<SupportChatPage>
         setState(() => _isSendingPendingImages = false);
       }
     }
+  }
+
+  void _retryMessage(ChatMessage message) {
+    final retryText =
+        message.imageBytes.isNotEmpty && message.text == message.fileName
+            ? ''
+            : message.text;
+    unawaited(
+      ref.read(_chatProvider.notifier).sendText(
+            retryText,
+            language: context.locale.languageCode,
+            imageBytes:
+                message.imageBytes.isEmpty ? null : message.imageBytes.first,
+            imageFileName: message.fileName,
+          ),
+    );
+    _scrollToBottom();
   }
 
   Future<void> _onSelectOption(String optionId) async {
@@ -465,37 +511,50 @@ class _SupportChatPageState extends ConsumerState<SupportChatPage>
         _submittingOptionId = null;
         _isSendingPendingImages = false;
         _unreadCount = 0;
+        _newMessageDividerIndex = null;
         WidgetsBinding.instance.addPostFrameCallback((_) {
           if (!mounted) return;
           _initializeChatForCurrentUser();
         });
       },
     );
-    if (widget.chatType == SupportChatType.staff) {
-      ref.listen<int>(
-        supportHelpTabSelectionRevisionProvider,
-        (previous, next) {
-          if (previous != null && previous != next) {
-            unawaited(_refreshStaffCurrent());
-          }
-        },
-      );
-    }
+    ref.listen<int>(
+      supportHelpTabSelectionRevisionProvider,
+      (previous, next) {
+        if (previous == null || previous == next) return;
+        if (widget.chatType == SupportChatType.staff) {
+          unawaited(_refreshStaffCurrent());
+        }
+        _scrollToBottom(animated: false);
+      },
+    );
     ref.listen(
       _chatProvider.select((state) => state.messages.length),
       (previous, next) {
         if (previous == null || next < previous) {
+          _unreadCount = 0;
+          _newMessageDividerIndex = null;
           _scrollToBottom(animated: false);
           return;
         }
         if (next == previous) return;
 
-        final newest = ref.read(_chatProvider).messages.last;
+        final messages = ref.read(_chatProvider).messages;
+        final newest = messages.last;
 
         if (newest.isMine || _isNearBottom) {
+          if (_unreadCount > 0 || _newMessageDividerIndex != null) {
+            setState(() {
+              _unreadCount = 0;
+              _newMessageDividerIndex = null;
+            });
+          }
           _scrollToBottom();
         } else {
-          setState(() => _unreadCount += next - previous);
+          setState(() {
+            _newMessageDividerIndex ??= previous;
+            _unreadCount += next - previous;
+          });
         }
       },
     );
@@ -574,6 +633,10 @@ class _SupportChatPageState extends ConsumerState<SupportChatPage>
     final hasExistingChat = state.hasConversation ||
         state.messages.isNotEmpty ||
         state.flowMessage != null;
+    final showMainMenuButton = !isStaffChat && state.canSelectOption;
+    final showCloseMenu = (!isStaffChat || hasExistingChat) &&
+        !state.isClosed &&
+        (state.canSendMessage || state.isWaiting);
 
     return AppCurvedScaffold(
       title: Row(
@@ -650,58 +713,78 @@ class _SupportChatPageState extends ConsumerState<SupportChatPage>
           ),
         ],
       ),
-      trailing: (!isStaffChat || hasExistingChat) &&
-              !state.isClosed &&
-              (state.canSendMessage || state.isWaiting)
-          ? PopupMenuButton<String>(
-              icon: const Icon(
-                LucideIcons.ellipsis,
-                color: AppColors.onPrimary,
-                size: 22,
-              ),
-              tooltip: '',
-              color: AppColors.surface,
-              elevation: 0,
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(8),
-              ),
-              offset: const Offset(0, 4),
-              position: PopupMenuPosition.under,
-              constraints: const BoxConstraints(
-                minWidth: 140,
-                maxWidth: 180,
-              ),
-              enabled: !state.isClosingConversation,
-              onSelected: (value) async {
-                if (value == 'close') {
-                  await closeConversation();
-                }
-              },
-              itemBuilder: (context) => [
-                PopupMenuItem<String>(
-                  value: 'close',
-                  height: 32,
-                  padding: const EdgeInsets.symmetric(horizontal: 10),
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      const Icon(
-                        LucideIcons.lock,
-                        color: AppColors.error,
-                        size: 16,
-                      ),
-                      const SizedBox(width: 8),
-                      Text(
-                        context.tr('support.close_conversation'),
-                        style: AppTheme.english(
-                          fontSize: 12,
-                          fontWeight: FontWeight.w600,
-                          color: AppColors.error,
+      trailing: showCloseMenu || showMainMenuButton
+          ? Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                if (showMainMenuButton)
+                  Tooltip(
+                    message: 'support.main_menu'.tr(),
+                    child: AppCircleIconButton(
+                      icon: LucideIcons.house,
+                      iconSize: 20,
+                      backgroundColor: Colors.white.withValues(alpha: 0.22),
+                      onPressed: !state.isLoading &&
+                              !state.isSubmittingOption &&
+                              !state.isNavigatingToMainMenu
+                          ? () => unawaited(_navigateToMainMenu())
+                          : null,
+                    ),
+                  ),
+                if (showCloseMenu) ...[
+                  if (showMainMenuButton) const SizedBox(width: 8),
+                  PopupMenuButton<String>(
+                    icon: const Icon(
+                      LucideIcons.ellipsis,
+                      color: AppColors.onPrimary,
+                      size: 22,
+                    ),
+                    tooltip: '',
+                    color: AppColors.surface,
+                    elevation: 0,
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(8),
+                    ),
+                    offset: const Offset(0, 4),
+                    position: PopupMenuPosition.under,
+                    constraints: const BoxConstraints(
+                      minWidth: 140,
+                      maxWidth: 180,
+                    ),
+                    enabled: !state.isClosingConversation,
+                    onSelected: (value) async {
+                      if (value == 'close') {
+                        await closeConversation();
+                      }
+                    },
+                    itemBuilder: (context) => [
+                      PopupMenuItem<String>(
+                        value: 'close',
+                        height: 32,
+                        padding: const EdgeInsets.symmetric(horizontal: 10),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            const Icon(
+                              LucideIcons.lock,
+                              color: AppColors.error,
+                              size: 16,
+                            ),
+                            const SizedBox(width: 8),
+                            Text(
+                              context.tr('support.close_conversation'),
+                              style: AppTheme.english(
+                                fontSize: 12,
+                                fontWeight: FontWeight.w600,
+                                color: AppColors.error,
+                              ),
+                            ),
+                          ],
                         ),
                       ),
                     ],
                   ),
-                ),
+                ],
               ],
             )
           : null,

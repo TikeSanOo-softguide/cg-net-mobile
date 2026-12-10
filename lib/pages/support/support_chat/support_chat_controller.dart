@@ -12,11 +12,14 @@ import '../../../data/chat/chat_repository.dart';
 import '../../../data/chat/chat_realtime_service.dart';
 import '../../../data/chat/chat_transcript_cache.dart';
 
+enum ChatMessageStatus { sending, sent, failed }
+
 class ChatMessage {
   const ChatMessage({
     required this.text,
     required this.isMine,
     required this.sentAt,
+    this.status = ChatMessageStatus.sent,
     this.flowOptions = const [],
     this.selectedOption,
     this.id,
@@ -33,11 +36,29 @@ class ChatMessage {
   final String text;
   final bool isMine;
   final DateTime sentAt;
+  final ChatMessageStatus status;
   final ChatFlowOption? selectedOption;
   final List<ChatFlowOption> flowOptions;
   final String? fileName;
   final List<Uint8List> imageBytes;
   final String? imageUrl;
+
+  ChatMessage withStatus(ChatMessageStatus status) {
+    return ChatMessage(
+      id: id,
+      conversationId: conversationId,
+      senderType: senderType,
+      text: text,
+      isMine: isMine,
+      sentAt: sentAt,
+      status: status,
+      selectedOption: selectedOption,
+      flowOptions: flowOptions,
+      fileName: fileName,
+      imageBytes: imageBytes,
+      imageUrl: imageUrl,
+    );
+  }
 }
 
 const _staffIntroductionMessageId = 'staff-introduction';
@@ -335,7 +356,10 @@ class SupportChatController extends StateNotifier<SupportChatState> {
       'conversationId': value.conversationId,
       'flowMessage': value.flowMessage,
       'options': value.options.map(_optionJson).toList(),
-      'messages': value.messages.map(_messageJson).toList(),
+      'messages': value.messages
+          .where((message) => message.status == ChatMessageStatus.sent)
+          .map(_messageJson)
+          .toList(),
       'canSendMessage': value.canSendMessageFlag,
       'canSelectOption': value.canSelectOptionFlag,
       'isClosed': value.isClosedFlag,
@@ -567,14 +591,16 @@ class SupportChatController extends StateNotifier<SupportChatState> {
                       : const <ChatFlowOption>[];
       final hasStaffIntroduction =
           _preservedStaffIntroduction(previousState).isNotEmpty;
+      final messagesToMerge =
+          sameConversation ? state.messages : previousState.messages;
       final mergedMessages = sameConversation || hasStaffIntroduction
-          ? _mergeMessages(previousState.messages, loadedState.messages)
+          ? _mergeMessages(messagesToMerge, loadedState.messages)
           : loadedState.messages;
 
       state = loadedState.copyWith(
         options: restoredOptions,
         messages: mergedMessages,
-        isSendingMessage: sameConversation && previousState.isSendingMessage,
+        isSendingMessage: sameConversation && state.isSendingMessage,
         realtimeReconnectRevision: previousState.realtimeReconnectRevision,
         isLoading: false,
       );
@@ -1179,7 +1205,28 @@ class SupportChatController extends StateNotifier<SupportChatState> {
       return false;
     }
 
+    final clientMessageId = _retryMessageText == trimmed &&
+            _retryClientMessageId != null
+        ? _retryClientMessageId!
+        : '${DateTime.now().microsecondsSinceEpoch}-${_clientMessageSequence++}';
+    final localId = 'local-$clientMessageId';
+    final now = DateTime.now();
+    final localMessage = ChatMessage(
+      id: localId,
+      conversationId: conversationId,
+      text: trimmed,
+      isMine: true,
+      senderType: 'customer',
+      sentAt: now,
+      fileName: imageFileName,
+      imageBytes: imageBytes == null ? const [] : [imageBytes],
+      status: ChatMessageStatus.sending,
+    );
     state = state.copyWith(
+      messages: _mergeMessages(
+        state.messages.where((message) => message.id != localId).toList(),
+        [localMessage],
+      ),
       isSendingMessage: true,
       clearErrorMessage: true,
     );
@@ -1191,6 +1238,7 @@ class SupportChatController extends StateNotifier<SupportChatState> {
         channel: _channel,
       );
       if (latestConversation.isClosed) {
+        _removeLocal(localId);
         state = state.copyWith(isSendingMessage: false);
         await loadCurrentConversation(
           conversationId: conversationId,
@@ -1201,6 +1249,8 @@ class SupportChatController extends StateNotifier<SupportChatState> {
       }
     } on ApiException catch (error) {
       if (error.statusCode == 404) {
+        _removeLocal(localId);
+        state = state.copyWith(isSendingMessage: false);
         await loadCurrentConversation(
           conversationId: conversationId,
           language: language,
@@ -1218,10 +1268,6 @@ class SupportChatController extends StateNotifier<SupportChatState> {
       }
     }
 
-    final clientMessageId = _retryMessageText == trimmed &&
-            _retryClientMessageId != null
-        ? _retryClientMessageId!
-        : '${DateTime.now().microsecondsSinceEpoch}-${_clientMessageSequence++}';
     try {
       final message = await _repository.sendMessage(
         conversationId: conversationId,
@@ -1232,7 +1278,7 @@ class SupportChatController extends StateNotifier<SupportChatState> {
       );
       final sentMessage = ChatMessage(
         id: message.id,
-        text: message.text.isEmpty ? imageFileName ?? '' : message.text,
+        text: message.text,
         isMine: _isCustomerMessage(message.role),
         sentAt: message.createdAt ?? DateTime.now(),
         fileName: imageFileName,
@@ -1240,7 +1286,10 @@ class SupportChatController extends StateNotifier<SupportChatState> {
         imageUrl: message.attachmentUrl,
       );
       state = state.copyWith(
-        messages: _mergeMessages(state.messages, [sentMessage]),
+        messages: _mergeMessages(
+          state.messages.where((item) => item.id != localId).toList(),
+          [sentMessage],
+        ),
         isSendingMessage: false,
       );
       _retryMessageText = null;
@@ -1248,6 +1297,8 @@ class SupportChatController extends StateNotifier<SupportChatState> {
       return true;
     } on ApiException catch (error) {
       if (_isClosedConversation(error)) {
+        _removeLocal(localId);
+        state = state.copyWith(isSendingMessage: false);
         await loadCurrentConversation(
           conversationId: conversationId,
           language: language,
@@ -1257,9 +1308,23 @@ class SupportChatController extends StateNotifier<SupportChatState> {
       }
       _retryMessageText = trimmed;
       _retryClientMessageId = clientMessageId;
+      _markFailed(localId);
       state = state.copyWith(
         isSendingMessage: false,
         errorMessage: storedApiMessage(error, messageKeyOnly: true),
+      );
+      return false;
+    } catch (error, stackTrace) {
+      _retryMessageText = trimmed;
+      _retryClientMessageId = clientMessageId;
+      _markFailed(localId);
+      if (kDebugMode) {
+        debugPrint('[Chat] Sending message failed: $error');
+        debugPrintStack(stackTrace: stackTrace);
+      }
+      state = state.copyWith(
+        isSendingMessage: false,
+        errorMessage: 'api.unknown',
       );
       return false;
     }
@@ -1295,6 +1360,25 @@ class SupportChatController extends StateNotifier<SupportChatState> {
     return normalizedRole == 'user' || normalizedRole == 'customer';
   }
 
+  void _removeLocal(String localId) {
+    state = state.copyWith(
+      messages:
+          state.messages.where((message) => message.id != localId).toList(),
+    );
+  }
+
+  void _markFailed(String localId) {
+    state = state.copyWith(
+      messages: state.messages
+          .map(
+            (message) => message.id == localId
+                ? message.withStatus(ChatMessageStatus.failed)
+                : message,
+          )
+          .toList(),
+    );
+  }
+
   List<ChatMessage> _mergeMessages(
     List<ChatMessage> existing,
     List<ChatMessage> incoming,
@@ -1317,11 +1401,14 @@ class SupportChatController extends StateNotifier<SupportChatState> {
             text: previous.text,
             isMine: previous.isMine,
             sentAt: previous.sentAt,
+            status: previous.status,
             flowOptions: message.flowOptions,
             fileName: previous.fileName,
             imageBytes: previous.imageBytes,
             imageUrl: previous.imageUrl,
           );
+        } else if (id?.startsWith('local-') == true) {
+          result[index] = message;
         }
         continue;
       }

@@ -1,13 +1,16 @@
 import 'package:cg_net_mobile/core/utils/banner_response_helper.dart';
 import 'package:dio/dio.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:path_provider/path_provider.dart';
 
 import '../../core/locale/app_locale_provider.dart';
 import '../../core/network/api_endpoints/api_endpoints.dart';
 import '../../core/network/api_exception.dart';
 import '../../core/network/dio_client/dio_client.dart';
+import '../../core/storage/local_prefs/local_prefs.dart';
 import '../../core/utils/image_url_helper.dart';
 import '../../models/advertisement_model/advertisement_model.dart';
+import 'launch_promo_cache.dart';
 
 class LaunchBannerAssets {
   const LaunchBannerAssets({
@@ -110,9 +113,44 @@ final launchPromoRepositoryProvider = Provider<LaunchPromoRepository>((ref) {
   );
 });
 
+final launchPromoCacheStoreProvider = Provider<LaunchPromoCache?>((ref) {
+  return LaunchPromoCache(
+    preferences: ref.watch(sharedPreferencesProvider),
+    cacheDirectory: getApplicationCacheDirectory,
+  );
+});
+
 final launchBannerAssetsProvider =
-    FutureProvider.family<LaunchBannerAssets, String>((ref, language) {
-  return ref.watch(launchPromoRepositoryProvider).fetchBannerAssets(language);
+    FutureProvider.family<LaunchBannerAssets, String>((ref, language) async {
+  final cache = ref.watch(launchPromoCacheStoreProvider);
+  final LaunchBannerAssets assets;
+  try {
+    assets = await ref
+        .watch(launchPromoRepositoryProvider)
+        .fetchBannerAssets(language);
+  } on ApiException catch (error, stackTrace) {
+    final cached = await cache?.read(language);
+    if (cached != null) {
+      return LaunchBannerAssets(
+        skipTimerPromo: cached.skipTimerPromo,
+        activeAdvertisements: cached.activeAdvertisements,
+        homeBanners: const [],
+      );
+    }
+    Error.throwWithStackTrace(error, stackTrace);
+  }
+
+  if (cache == null) return assets;
+  final cached = await cache.write(
+    language,
+    skipTimerPromo: assets.skipTimerPromo,
+    activeAdvertisements: assets.activeAdvertisements,
+  );
+  return LaunchBannerAssets(
+    skipTimerPromo: cached.skipTimerPromo,
+    activeAdvertisements: cached.activeAdvertisements,
+    homeBanners: assets.homeBanners,
+  );
 });
 
 final skipTimerPromoProvider = FutureProvider<SkipTimerPromo?>((ref) {

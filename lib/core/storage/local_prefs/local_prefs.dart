@@ -11,6 +11,7 @@ class LocalPrefs {
   static const inboxCacheKey = 'inbox_messages_v1';
   static const homePromotionsCacheKey = 'home_promotions_v1';
   static const homeBannersCacheKey = 'home_banners_v1';
+  static const launchPromoCacheKey = 'launch_promo_assets_v1';
   static const inboxUnreadCountKey = 'inbox_unread_count_v1';
   static const chatCacheKey = 'support_chat_v1';
   static const botChatCacheKey = 'support_chat_bot_v1';
