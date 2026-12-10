@@ -103,25 +103,6 @@ extension _SupportChatPageView on _SupportChatPageState {
     if (allowFlowSelection && state.canSelectOption) {
       return Column(
         children: [
-          Align(
-            alignment: Alignment.centerRight,
-            child: Padding(
-              padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
-              child: _MainMenuButton(
-                loading: state.isNavigatingToMainMenu,
-                enabled: !state.isLoading &&
-                    !state.isSubmittingOption &&
-                    !state.isNavigatingToMainMenu,
-                onTap: () async {
-                  final navigated =
-                      await ref.read(_chatProvider.notifier).navigateToMainMenu(
-                            language: context.locale.languageCode,
-                          );
-                  if (mounted && navigated) _scrollToBottom();
-                },
-              ),
-            ),
-          ),
           Expanded(
             child: _buildHistoryList(state, showCurrentOptions: true),
           ),
@@ -405,8 +386,7 @@ extension _SupportChatPageView on _SupportChatPageState {
                               const SizedBox(width: 4),
                               Expanded(
                                 child: TextField(
-                                  enabled: !state.isSendingMessage &&
-                                      !_isSendingPendingImages,
+                                  enabled: true,
                                   controller: _input,
                                   focusNode: _inputFocus,
                                   minLines: 1,
@@ -455,11 +435,9 @@ extension _SupportChatPageView on _SupportChatPageState {
                           height: 36,
                           decoration: BoxDecoration(
                             borderRadius: AppStyle.borderRadiusSm,
-                            color: state.isSendingMessage
+                            color: state.composerEnabled
                                 ? AppColors.primary
-                                : state.composerEnabled
-                                    ? AppColors.primary
-                                    : AppColors.textMuted,
+                                : AppColors.textMuted,
                             boxShadow: [
                               BoxShadow(
                                 color:
@@ -470,20 +448,11 @@ extension _SupportChatPageView on _SupportChatPageState {
                             ],
                           ),
                           alignment: Alignment.center,
-                          child: state.isSendingMessage
-                              ? const SizedBox(
-                                  width: 18,
-                                  height: 18,
-                                  child: CircularProgressIndicator(
-                                    strokeWidth: 2,
-                                    color: AppColors.onPrimary,
-                                  ),
-                                )
-                              : const Icon(
-                                  LucideIcons.send,
-                                  size: 14,
-                                  color: AppColors.onPrimary,
-                                ),
+                          child: const Icon(
+                            LucideIcons.send,
+                            size: 14,
+                            color: AppColors.onPrimary,
+                          ),
                         ),
                       ),
                     ],
@@ -643,8 +612,14 @@ extension _SupportChatPageView on _SupportChatPageState {
         lastIsBot &&
         (lastMatchesFlowPrompt || state.flowMessage == null);
 
+    final dividerIndex = _newMessageDividerIndex != null &&
+            _newMessageDividerIndex! < state.messages.length
+        ? _newMessageDividerIndex
+        : null;
+    final hasNewMessageDivider = dividerIndex != null;
     final itemCount = state.messages.length +
-        (hasActiveOptions && !attachOptionsToLastMsg ? 1 : 0);
+        (hasActiveOptions && !attachOptionsToLastMsg ? 1 : 0) +
+        (hasNewMessageDivider ? 1 : 0);
 
     if (itemCount == 0) {
       return Center(
@@ -665,10 +640,20 @@ extension _SupportChatPageView on _SupportChatPageState {
           padding: const EdgeInsets.fromLTRB(16, 16, 16, 12),
           itemCount: itemCount,
           itemBuilder: (context, index) {
-            if (index < state.messages.length) {
-              final message = state.messages[index];
+            if (dividerIndex != null && index == dividerIndex) {
+              return const Padding(
+                padding: EdgeInsets.only(bottom: 8),
+                child: _NewMessagesDivider(),
+              );
+            }
+
+            final messageIndex = dividerIndex != null && index > dividerIndex
+                ? index - 1
+                : index;
+            if (messageIndex < state.messages.length) {
+              final message = state.messages[messageIndex];
               final time = _formatTime(message.sentAt);
-              final isLast = index == state.messages.length - 1;
+              final isLast = messageIndex == state.messages.length - 1;
 
               if (isLast && attachOptionsToLastMsg) {
                 return Padding(
@@ -709,6 +694,13 @@ extension _SupportChatPageView on _SupportChatPageState {
                         time: time,
                         imageBytes: message.imageBytes,
                         imageUrl: message.imageUrl,
+                        status: message.status,
+                        fileName: message.fileName,
+                        showStatusIcon:
+                            message.id?.startsWith('flow-user-') != true,
+                        onRetry: message.status == ChatMessageStatus.failed
+                            ? () => _retryMessage(message)
+                            : null,
                       )
                     : _BotMessageCard(
                         text: message.text,
@@ -744,7 +736,10 @@ extension _SupportChatPageView on _SupportChatPageState {
             count: _unreadCount,
             onTap: () {
               _scrollToBottom();
-              _update(() => _unreadCount = 0);
+              _update(() {
+                _unreadCount = 0;
+                _newMessageDividerIndex = null;
+              });
             },
           ),
         ),

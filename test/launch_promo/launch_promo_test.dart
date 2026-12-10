@@ -1,12 +1,16 @@
+import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:cg_net_mobile/core/locale/app_locale_provider.dart';
 import 'package:cg_net_mobile/core/network/api_exception.dart';
 import 'package:cg_net_mobile/data/home_banner/home_banner_repository.dart';
+import 'package:cg_net_mobile/data/launch_promo/launch_promo_cache.dart';
 import 'package:cg_net_mobile/data/launch_promo/launch_promo_repository.dart';
+import 'package:cg_net_mobile/models/advertisement_model/advertisement_model.dart';
 import 'package:dio/dio.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 void main() {
   late Dio dio;
@@ -40,6 +44,7 @@ void main() {
       overrides: [
         appLocaleProvider.overrideWith((ref) => 'en'),
         launchPromoRepositoryProvider.overrideWithValue(repository),
+        launchPromoCacheStoreProvider.overrideWithValue(null),
         homeBannerCacheStoreProvider.overrideWithValue(null),
       ],
     );
@@ -52,6 +57,59 @@ void main() {
     ]);
 
     expect(adapter.requestCount, 1);
+  });
+
+  test('uses cached intro and advertisement images when offline', () async {
+    SharedPreferences.setMockInitialValues({});
+    final preferences = await SharedPreferences.getInstance();
+    final directory = await Directory.systemTemp.createTemp('launch_promos');
+    addTearDown(() async {
+      if (await directory.exists()) await directory.delete(recursive: true);
+    });
+    final imageClient = Dio(BaseOptions(responseType: ResponseType.bytes))
+      ..httpClientAdapter = _PngAdapter();
+    addTearDown(imageClient.close);
+    final cache = LaunchPromoCache(
+      preferences: preferences,
+      cacheDirectory: () async => directory,
+      imageClient: imageClient,
+    );
+    await cache.write(
+      'en',
+      skipTimerPromo: const SkipTimerPromo(
+        image: 'https://images.example.test/intro',
+        durationSeconds: 8,
+      ),
+      activeAdvertisements: const [
+        Advertisement(image: 'https://images.example.test/ad'),
+      ],
+    );
+    _setResponse(dio, '{"message":"offline"}', statusCode: 500);
+
+    final container = ProviderContainer(
+      overrides: [
+        appLocaleProvider.overrideWith((ref) => 'en'),
+        launchPromoRepositoryProvider.overrideWithValue(repository),
+        launchPromoCacheStoreProvider.overrideWithValue(cache),
+        homeBannerCacheStoreProvider.overrideWithValue(null),
+      ],
+    );
+    addTearDown(container.dispose);
+
+    final assets =
+        await container.read(launchBannerAssetsProvider('en').future);
+
+    expect(assets.skipTimerPromo?.image, 'https://images.example.test/intro');
+    expect(assets.skipTimerPromo?.durationSeconds, 8);
+    expect(
+      await File(assets.skipTimerPromo!.localPath!).exists(),
+      isTrue,
+    );
+    expect(assets.activeAdvertisements, hasLength(1));
+    expect(
+      await File(assets.activeAdvertisements.single.localPath!).exists(),
+      isTrue,
+    );
   });
 
   test('fetchSkipTimerPromo returns the first usable app entry promo',
@@ -171,6 +229,41 @@ class _JsonAdapter implements HttpClientAdapter {
   @override
   void close({bool force = false}) {}
 }
+
+class _PngAdapter implements HttpClientAdapter {
+  @override
+  Future<ResponseBody> fetch(
+    RequestOptions options,
+    Stream<Uint8List>? requestStream,
+    Future<void>? cancelFuture,
+  ) async {
+    return ResponseBody.fromBytes(
+      _png,
+      200,
+      headers: {
+        Headers.contentTypeHeader: ['image/png'],
+      },
+    );
+  }
+
+  @override
+  void close({bool force = false}) {}
+}
+
+final _png = Uint8List.fromList([
+  0x89,
+  0x50,
+  0x4E,
+  0x47,
+  0x0D,
+  0x0A,
+  0x1A,
+  0x0A,
+  0x00,
+  0x00,
+  0x00,
+  0x00,
+]);
 
 const _promoResponse = '''
 {

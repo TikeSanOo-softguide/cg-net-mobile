@@ -12,6 +12,9 @@ class InstallationApplicationModel {
     required this.note,
     this.serviceType,
     this.ticketNumber,
+    this.latitude,
+    this.longitude,
+    this.quantity = 1,
     this.status = 'under_review',
     this.createdAt,
     this.updatedAt,
@@ -21,6 +24,9 @@ class InstallationApplicationModel {
   final int userId;
   final String? serviceType;
   final String? ticketNumber;
+  final double? latitude;
+  final double? longitude;
+  final int quantity;
   final String? productId;
   final String? productName;
   final Map<String, dynamic>? packageDetail;
@@ -50,6 +56,12 @@ class InstallationApplicationModel {
       userId: _toInt(data['user_id']) ?? 0,
       serviceType: _normalizeServiceType(data['service_type']),
       ticketNumber: data['ticket_number']?.toString(),
+      latitude: _toNullableDouble(data['latitude']),
+      longitude: _toNullableDouble(data['longitude']),
+      quantity: () {
+        final parsed = _toInt(data['quantity'] ?? detail?['quantity']) ?? 1;
+        return parsed.clamp(1, 20).toInt();
+      }(),
       productId: detail?['product_id']?.toString() ??
           data['product_id']?.toString() ??
           data['productID']?.toString(),
@@ -86,6 +98,9 @@ class InstallationApplicationModel {
         'contact_phone': phone,
         'photos': photos,
         'note': note,
+        'latitude': latitude,
+        'longitude': longitude,
+        'quantity': quantity,
         'status': status,
       };
 
@@ -101,6 +116,13 @@ class InstallationApplicationModel {
     if (value is num) return value.toDouble();
     if (value is String) return double.tryParse(value) ?? 0;
     return 0;
+  }
+
+  static double? _toNullableDouble(Object? value) {
+    if (value is double) return value;
+    if (value is num) return value.toDouble();
+    if (value is String) return double.tryParse(value);
+    return null;
   }
 }
 

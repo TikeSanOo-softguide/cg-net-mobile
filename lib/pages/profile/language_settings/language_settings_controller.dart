@@ -5,7 +5,9 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/locale/app_locale_provider.dart';
+import '../../../core/network/api_exception.dart';
 import '../../../core/network/auth_api/auth_api.dart';
+import '../../../core/network/network_status.dart';
 import '../../../core/storage/local_prefs/local_prefs.dart';
 import '../../../core/storage/secure_storage/secure_storage.dart';
 
@@ -41,6 +43,10 @@ class LanguageSettingsController extends StateNotifier<String> {
     if (state == code && context.locale.languageCode == code) {
       _ref.read(appLocaleProvider.notifier).state = code;
       return;
+    }
+
+    if (NetworkStatusSnapshot.current == NetworkStatus.offline) {
+      throw const ApiException(ApiFailure.offline);
     }
 
     if (await _secureStorage.hasToken()) {
