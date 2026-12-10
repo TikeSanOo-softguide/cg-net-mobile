@@ -114,7 +114,9 @@ class _InstallationApplicationPageState
     final saved =
         await Navigator.of(context).push<InstallationApplicationSaveResult>(
       SlidePageRoute(
-        builder: (_) => const InstallationApplicationFormPage(),
+        builder: (_) => InstallationApplicationFormPage(
+          initialQuantity: request?.quantity,
+        ),
       ),
     );
     ref.read(installationRequestDraftProvider.notifier).reset();
@@ -194,7 +196,6 @@ class _InstallationApplicationPageState
   @override
   Widget build(BuildContext context) {
     final state = ref.watch(installationApplicationControllerProvider);
-    final canSubmitNewRequest = !state.requests.any(_canManageRequest);
 
     return AppCurvedScaffold(
       title: Text(
@@ -202,11 +203,9 @@ class _InstallationApplicationPageState
         style: AppTheme.topBarTitle(),
       ),
       showBack: true,
-      floatingActionButton: canSubmitNewRequest
-          ? AppAddFloatingActionButton(
-              onPressed: () => _openForm(),
-            )
-          : null,
+      floatingActionButton: AppAddFloatingActionButton(
+        onPressed: () => _openForm(),
+      ),
       body: AppRefreshIndicator(
         recoveryKey: 'installation-list',
         onRefresh: _refresh,
