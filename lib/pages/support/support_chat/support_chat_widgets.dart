@@ -163,6 +163,37 @@ class _SupportRobotIcon extends StatelessWidget {
   }
 }
 
+class _SupportStaffIcon extends StatelessWidget {
+  const _SupportStaffIcon({
+    this.size = 22,
+    this.color = AppColors.primary,
+  });
+
+  static const asset = 'assets/images/support/customer_service.png';
+
+  final double size;
+  final Color color;
+
+  @override
+  Widget build(BuildContext context) {
+    return ColorFiltered(
+      colorFilter: ColorFilter.mode(color, BlendMode.srcIn),
+      child: Image.asset(
+        asset,
+        width: size,
+        height: size,
+        fit: BoxFit.contain,
+        filterQuality: FilterQuality.high,
+        errorBuilder: (_, __, ___) => Icon(
+          LucideIcons.headset,
+          size: size * 0.85,
+          color: color,
+        ),
+      ),
+    );
+  }
+}
+
 class _BotAvatar extends StatelessWidget {
   const _BotAvatar();
 

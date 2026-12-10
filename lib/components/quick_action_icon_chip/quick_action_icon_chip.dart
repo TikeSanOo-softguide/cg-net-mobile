@@ -32,6 +32,9 @@ class QuickActionIconChip extends StatelessWidget {
   static const reviewAsset = 'assets/images/quick_actions/coin.png';
   static const processingAsset = 'assets/images/quick_actions/business.png';
   static const failAsset = 'assets/images/dialogs/failure.png';
+  static const supportBotAsset = 'assets/images/support/bot.png';
+  static const supportStaffAsset =
+      'assets/images/support/customer_service.png';
 
   static const topUpSoft = AppColors.primaryLight;
   static const historySoft = Color(0xFFF3E8FF);

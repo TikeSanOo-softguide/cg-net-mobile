@@ -592,8 +592,7 @@ class _SupportChatPageState extends ConsumerState<SupportChatPage>
               ),
             ),
             child: isStaffChat
-                ? const Icon(
-                    LucideIcons.headset,
+                ? const _SupportStaffIcon(
                     size: 20,
                     color: AppColors.onPrimary,
                   )

@@ -197,16 +197,14 @@ class _ChangeWifiPasswordPageState extends ConsumerState<ChangeWifiPasswordPage>
     if (result is ChangeWifiPasswordSaveResult) {
       await showAppSuccessModal(
         context,
-        title: request == null
-            ? 'change_wifi.submitted_title'.tr()
-            : 'common.success'.tr(),
+        title: 'common.success'.tr(),
         buttonLabel: 'common.close'.tr(),
         body: MessageCodes.featureReqKey(
           feature: 'change_wifi',
           code: result.code,
           fallbackKey: request == null
-              ? 'change_wifi.submitted_desc'
-              : 'change_wifi.update_success',
+              ? 'change_wifi.req_submitted'
+              : 'change_wifi.req_updated',
         ).tr(),
       );
     }

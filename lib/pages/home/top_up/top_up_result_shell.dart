@@ -4,20 +4,16 @@ import 'package:flutter/material.dart';
 import '../../../components/app_button/app_button.dart';
 import '../../../components/app_card/app_card.dart';
 import '../../../components/app_curved_scaffold/app_curved_scaffold.dart';
-import '../../../core/network/api_error_text.dart';
 import '../../../core/network/message_codes.dart';
 import '../../../core/utils/date_time_format.dart';
 import '../../../core/theme/app_colors/app_colors.dart';
 import '../../../core/theme/app_style/app_style.dart';
 import '../../../core/theme/app_theme/app_theme.dart';
-import '../../../components/quick_action_icon_chip/quick_action_icon_chip.dart';
 import '../../../components/result_title_icon/result_title_icon.dart';
 import 'top_up_result.dart';
 
 const _successGreen = Color(0xFF3D7A12);
 const _successSoft = Color(0xFFE8F5DC);
-const _failureRed = Color(0xFFD90000);
-const _failureSoft = Color(0xFFFCE6E6);
 
 class TopUpResultShell extends StatelessWidget {
   const TopUpResultShell({
@@ -35,44 +31,13 @@ class TopUpResultShell extends StatelessWidget {
   final VoidCallback? onBack;
   final bool showPrimary;
 
-  bool get _isSuccess => result.status == TopUpTxnStatus.success;
-  bool get _isPending => result.status == TopUpTxnStatus.pending;
-
   @override
   Widget build(BuildContext context) {
-    final titleKey = _isPending
-        ? 'topup.result_pending_title'
-        : _isSuccess
-            ? 'topup.result_success_title'
-            : 'topup.result_failure_title';
-    final bodyKey = _isPending
-        ? 'topup.result_pending_body'
-        : _isSuccess
-            ? MessageCodes.locKeyBody(MessageCodes.topupSuccess)
-            : 'topup.result_failure_body';
-    final titleColor = _isPending
-        ? QuickActionIconChip.processingAccent
-        : _isSuccess
-            ? _successGreen
-            : _failureRed;
-    final statusLabel = _isPending
-        ? 'topup.status_pending'.tr()
-        : _isSuccess
-            ? 'topup.status_completed'.tr()
-            : 'topup.status_failed'.tr();
-    final statusBackground = _isPending
-        ? QuickActionIconChip.processingSoft
-        : _isSuccess
-            ? _successSoft
-            : _failureSoft;
-    final titleText = !_isSuccess && !_isPending
-        ? result.errorTitleKey?.tr() ??
-            apiMessageText(result.errorTitle, fallbackKey: titleKey)
-        : titleKey.tr();
-    final bodyText = !_isSuccess
-        ? result.errorBodyKey?.tr() ??
-            apiMessageText(result.errorBody, fallbackKey: bodyKey)
-        : bodyKey.tr();
+    const titleColor = _successGreen;
+    const statusBackground = _successSoft;
+    final titleText = 'topup.result_success_title'.tr();
+    final bodyText = MessageCodes.locKeyBody(MessageCodes.topupSuccess).tr();
+    final statusLabel = 'topup.status_completed'.tr();
     final statusTitle = 'topup.detail_status'.tr();
     final transactionId = result.transactionId.trim();
     final serial = result.serialMasked.trim();
@@ -94,9 +59,7 @@ class TopUpResultShell extends StatelessWidget {
       (statusTitle, statusLabel),
     ];
 
-    final statusIcon = ResultTitleIcon(
-      color: _isSuccess ? null : titleColor,
-    );
+    const statusIcon = ResultTitleIcon();
 
     return AppCurvedScaffold(
       title: Text('topup.detail_page_title'.tr()),

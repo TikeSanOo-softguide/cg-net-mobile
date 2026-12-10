@@ -17,8 +17,6 @@ class RouteNames {
   static const bindBroadband = 'bindBroadband';
   static const topUp = 'topUp';
   static const topUpSuccess = 'topUpSuccess';
-  static const topUpFailure = 'topUpFailure';
-  static const topUpPending = 'topUpPending';
   static const history = 'history';
   static const activityDetail = 'activityDetail';
   static const servicePlaceholder = 'servicePlaceholder';
@@ -70,8 +68,6 @@ class RoutePaths {
   static const bindBroadband = '/bind-broadband';
   static const topUp = '/top-up';
   static const topUpSuccess = '/top-up/success';
-  static const topUpFailure = '/top-up/failure';
-  static const topUpPending = '/top-up/pending';
   static const history = '/history';
   static const activityDetail = '/activity-detail';
   static const servicePlaceholder = '/service/:id';
