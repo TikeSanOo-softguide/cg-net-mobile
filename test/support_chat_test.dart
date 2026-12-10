@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:typed_data';
 
 import 'package:cg_net_mobile/core/network/api_exception.dart';
+import 'package:cg_net_mobile/core/theme/app_colors/app_colors.dart';
 import 'package:cg_net_mobile/data/chat/chat_repository.dart';
 import 'package:cg_net_mobile/data/chat/chat_realtime_service.dart';
 import 'package:cg_net_mobile/data/chat/chat_transcript_cache.dart';
@@ -615,6 +616,7 @@ void main() {
   group('SupportChatPage staff mode', () {
     testWidgets('shows the correct empty, historical, and closed staff states',
         (tester) async {
+      final pendingMessage = Completer<ChatMessageModel>();
       final repository = _FakeChatRepository(
         const ChatConversationModel(
           id: null,
@@ -623,6 +625,7 @@ void main() {
           channel: ChatChannel.staff,
           canStartNewConversation: true,
         ),
+        onSendMessage: (_) => pendingMessage.future,
       )..onStartConversation = () async => const ChatConversationModel(
             id: 'staff-13',
             status: ChatConversationStatus.waiting,
@@ -801,6 +804,170 @@ void main() {
       expect(repository.fetchCount, requestsBeforeResume + 1);
       expect(repository.lastRefreshChannel, 'staff');
       expect(repository.lastRefreshConversationId, isNull);
+
+      final input = find.byType(TextField);
+      await tester.enterText(input, 'Widget message');
+      await tester.testTextInput.receiveAction(TextInputAction.send);
+      await tester.pump();
+      await tester.pump();
+
+      expect(find.byType(CircularProgressIndicator), findsNothing);
+      expect(find.byIcon(Icons.access_time), findsOneWidget);
+      expect(
+        tester.widget<Icon>(find.byIcon(Icons.access_time)).color,
+        AppColors.textMuted,
+      );
+      expect(
+        controller.state.messages.any(
+          (message) =>
+              message.id?.startsWith('local-') == true &&
+              message.status == ChatMessageStatus.sending,
+        ),
+        isTrue,
+      );
+      expect(tester.widget<TextField>(input).controller?.text, isEmpty);
+      await tester.enterText(input, 'Next message');
+
+      pendingMessage.complete(_message(
+        id: 'widget-confirmed',
+        text: 'Widget message',
+        role: 'customer',
+        time: '2026-10-07T01:00:00.000Z',
+      ));
+      await tester.pump();
+      await tester.pump();
+
+      expect(find.byIcon(Icons.access_time), findsNothing);
+      expect(find.byIcon(Icons.done_all), findsOneWidget);
+      expect(
+        tester.widget<Icon>(find.byIcon(Icons.done_all)).color,
+        AppColors.primary,
+      );
+      expect(
+        controller.state.messages.any(
+          (message) => message.id?.startsWith('local-') == true,
+        ),
+        isFalse,
+      );
+      expect(tester.widget<TextField>(input).controller?.text, 'Next message');
+
+      tester.view.physicalSize = const Size(800, 1400);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      await tester.pump();
+
+      final sentAt = DateTime(2026, 10, 7);
+      final longUserText =
+          List.filled(30, 'This is a long user message.').join(' ');
+      final longBotText =
+          List.filled(30, 'This is a long bot message.').join(' ');
+      controller.state = SupportChatState(
+        status: ChatConversationStatus.open,
+        conversationId: 'staff-admin-started',
+        canSendMessageFlag: true,
+        messages: [
+          ChatMessage(
+            id: 'short-user',
+            text: 'yy',
+            isMine: true,
+            sentAt: sentAt,
+          ),
+          ChatMessage(
+            id: 'long-user',
+            text: longUserText,
+            isMine: true,
+            sentAt: sentAt.add(const Duration(seconds: 1)),
+          ),
+          ChatMessage(
+            id: 'short-bot',
+            text: 'ok',
+            isMine: false,
+            sentAt: sentAt.add(const Duration(seconds: 2)),
+          ),
+          ChatMessage(
+            id: 'long-bot',
+            text: longBotText,
+            isMine: false,
+            sentAt: sentAt.add(const Duration(seconds: 3)),
+          ),
+        ],
+      );
+      await tester.pump();
+
+      final screenWidth =
+          tester.view.physicalSize.width / tester.view.devicePixelRatio;
+      final shortUserBubble = find.ancestor(
+        of: find.text('yy'),
+        matching: find.byType(ConstrainedBox),
+      );
+      final longUserBubble = find.ancestor(
+        of: find.text(longUserText),
+        matching: find.byType(ConstrainedBox),
+      );
+      final shortBotBubble = find.ancestor(
+        of: find.text('ok'),
+        matching: find.byType(ConstrainedBox),
+      );
+      final longBotBubble = find.ancestor(
+        of: find.text(longBotText),
+        matching: find.byType(ConstrainedBox),
+      );
+      expect(find.text('yy'), findsOneWidget);
+      expect(find.text(longUserText), findsOneWidget);
+      expect(find.text('ok'), findsOneWidget);
+      expect(find.text(longBotText), findsOneWidget);
+      expect(
+        tester.getSize(shortUserBubble.first).width,
+        lessThan(screenWidth * 0.78),
+      );
+      expect(
+        tester.getSize(longUserBubble.first).width,
+        lessThanOrEqualTo(screenWidth * 0.78),
+      );
+      expect(
+        tester.getSize(shortBotBubble.first).width,
+        lessThan(screenWidth * 0.78),
+      );
+      expect(
+        tester.getSize(longBotBubble.first).width,
+        lessThanOrEqualTo(screenWidth * 0.78),
+      );
+
+      controller.state = SupportChatState(
+        status: ChatConversationStatus.open,
+        conversationId: 'staff-admin-started',
+        canSendMessageFlag: true,
+        messages: [
+          ChatMessage(
+            id: 'legacy-image',
+            text: 'legacy.png',
+            isMine: true,
+            sentAt: sentAt,
+            imageUrl: 'https://example.test/legacy.png',
+          ),
+          ChatMessage(
+            id: 'image-caption',
+            text: 'Attached caption',
+            isMine: true,
+            sentAt: sentAt.add(const Duration(seconds: 1)),
+            imageUrl: 'https://example.test/photo.png',
+          ),
+          ChatMessage(
+            id: 'image-filename',
+            text: 'photo.png',
+            isMine: true,
+            sentAt: sentAt.add(const Duration(seconds: 2)),
+            fileName: 'photo.png',
+            imageUrl: 'https://example.test/photo.png',
+          ),
+        ],
+      );
+      await tester.pump();
+
+      expect(find.text('legacy.png'), findsNothing);
+      expect(find.text('photo.png'), findsNothing);
+      expect(find.text('Attached caption'), findsOneWidget);
 
       await tester.pump(const Duration(milliseconds: 500));
       await tester.pumpWidget(const SizedBox());
@@ -1697,7 +1864,7 @@ void main() {
       expect(controller.state.isSubmittingOption, isFalse);
     });
 
-    test('adds the persisted server message only after successful send',
+    test('replaces the optimistic message with the persisted server message',
         () async {
       final persisted = _message(
         id: '73',
@@ -1721,10 +1888,248 @@ void main() {
       expect(controller.state.messages.single.text, 'Persisted message');
       expect(controller.state.messages.single.isMine, isTrue);
       expect(controller.state.messages.single.sentAt, persisted.createdAt);
+      expect(controller.state.messages.single.status, ChatMessageStatus.sent);
       expect(controller.state.isSendingMessage, isFalse);
     });
 
-    test('retains no optimistic message after a failed send', () async {
+    test('keeps sending state cleared when a reload finishes after sending',
+        () async {
+      final preflight = Completer<ChatConversationModel>();
+      final reload = Completer<ChatConversationModel>();
+      final pendingMessage = Completer<ChatMessageModel>();
+      final repository = _FakeChatRepository(
+        _conversation(ChatConversationStatus.open),
+        onSendMessage: (_) => pendingMessage.future,
+      );
+      final controller = await _controller(repository);
+      var fetchCount = 0;
+      repository.onFetchCurrent = () {
+        fetchCount++;
+        if (fetchCount == 1) return preflight.future;
+        return reload.future;
+      };
+
+      final sending = controller.sendText('Hello');
+      expect(controller.state.isSendingMessage, isTrue);
+      preflight.complete(_conversation(ChatConversationStatus.open));
+      await Future<void>.delayed(Duration.zero);
+      expect(repository.sendCount, 1);
+
+      final reloading = controller.loadCurrentConversation();
+      expect(controller.state.isSendingMessage, isTrue);
+
+      pendingMessage.complete(_message(
+        id: '75',
+        text: 'Hello',
+        role: 'customer',
+        time: '2026-10-07T01:00:00.000Z',
+      ));
+      expect(await sending, isTrue);
+      expect(controller.state.isSendingMessage, isFalse);
+      expect(controller.state.messages, hasLength(1));
+      expect(controller.state.messages.single.id, '75');
+      expect(controller.state.messages.single.status, ChatMessageStatus.sent);
+
+      reload.complete(_conversation(ChatConversationStatus.open));
+      await reloading;
+      expect(controller.state.isSendingMessage, isFalse);
+    });
+
+    test('keeps a local sending bubble when reloaded mid-send', () async {
+      final preflight = Completer<ChatConversationModel>();
+      final pendingMessage = Completer<ChatMessageModel>();
+      final repository = _FakeChatRepository(
+        _conversation(ChatConversationStatus.open),
+        onSendMessage: (_) => pendingMessage.future,
+      );
+      final controller = await _controller(repository);
+      var fetchCount = 0;
+      repository.onFetchCurrent = () {
+        if (fetchCount++ == 0) return preflight.future;
+        return Future.value(_conversation(ChatConversationStatus.open));
+      };
+
+      final sending = controller.sendText('Hello');
+      preflight.complete(_conversation(ChatConversationStatus.open));
+      await Future<void>.delayed(Duration.zero);
+      expect(repository.sendCount, 1);
+      expect(
+          controller.state.messages.single.status, ChatMessageStatus.sending);
+
+      await controller.loadCurrentConversation();
+
+      expect(controller.state.messages, hasLength(1));
+      expect(controller.state.messages.single.id, startsWith('local-'));
+      expect(
+          controller.state.messages.single.status, ChatMessageStatus.sending);
+
+      pendingMessage.complete(_message(
+        id: '77',
+        text: 'Hello',
+        role: 'customer',
+        time: '2026-10-07T01:00:00.000Z',
+      ));
+      expect(await sending, isTrue);
+      expect(controller.state.messages, hasLength(1));
+      expect(controller.state.messages.single.id, '77');
+      expect(controller.state.messages.single.status, ChatMessageStatus.sent);
+    });
+
+    test('clears sending state when preflight returns 404', () async {
+      final repository = _FakeChatRepository(
+        _conversation(ChatConversationStatus.open),
+      );
+      final controller = await _controller(repository);
+      var fetchCount = 0;
+      repository.onFetchCurrent = () async {
+        if (fetchCount++ == 0) {
+          throw const ApiException(
+            ApiFailure.unknown,
+            statusCode: 404,
+          );
+        }
+        return _conversation(ChatConversationStatus.open);
+      };
+
+      expect(await controller.sendText('Hello'), isFalse);
+      expect(fetchCount, 2);
+      expect(repository.sendCount, 0);
+      expect(controller.state.isSendingMessage, isFalse);
+      expect(controller.state.messages, isEmpty);
+    });
+
+    test('clears sending state when send reports a closed conversation',
+        () async {
+      final repository = _FakeChatRepository(
+        _conversation(ChatConversationStatus.open),
+        onSendMessage: (_) async {
+          throw const ApiException(
+            ApiFailure.unknown,
+            responseData: {'status': 'closed'},
+          );
+        },
+      );
+      final controller = await _controller(repository);
+      var fetchCount = 0;
+      repository.onFetchCurrent = () async {
+        return fetchCount++ == 0
+            ? _conversation(ChatConversationStatus.open)
+            : _conversation(ChatConversationStatus.closed);
+      };
+
+      expect(await controller.sendText('Hello'), isFalse);
+      expect(controller.state.isClosed, isTrue);
+      expect(controller.state.isSendingMessage, isFalse);
+      expect(controller.state.messages, isEmpty);
+    });
+
+    test('resets sending after unexpected failure and retries with same ID',
+        () async {
+      var sendAttempt = 0;
+      final repository = _FakeChatRepository(
+        _conversation(ChatConversationStatus.open),
+        onSendMessage: (text) async {
+          if (sendAttempt++ == 0) {
+            throw StateError('unexpected transport failure');
+          }
+          return _message(
+            id: '76',
+            text: text,
+            role: 'customer',
+            time: '2026-10-07T01:00:00.000Z',
+          );
+        },
+      );
+      final controller = await _controller(repository);
+
+      expect(await controller.sendText('Hello'), isFalse);
+      final failedClientMessageId = repository.lastClientMessageId;
+      expect(controller.state.isSendingMessage, isFalse);
+      expect(controller.state.errorMessage, 'api.unknown');
+      expect(controller.state.messages, hasLength(1));
+      expect(
+        controller.state.messages.single.status,
+        ChatMessageStatus.failed,
+      );
+
+      expect(await controller.sendText('Hello'), isTrue);
+      expect(repository.lastClientMessageId, failedClientMessageId);
+      expect(controller.state.isSendingMessage, isFalse);
+      expect(controller.state.messages, hasLength(1));
+      expect(controller.state.messages.single.status, ChatMessageStatus.sent);
+    });
+
+    test('allows consecutive sends and clears state after each', () async {
+      var messageId = 0;
+      final repository = _FakeChatRepository(
+        _conversation(ChatConversationStatus.open),
+        onSendMessage: (text) async => _message(
+          id: '${++messageId}',
+          text: text,
+          role: 'customer',
+          time: '2026-10-07T01:00:00.000Z',
+        ),
+      );
+      final controller = await _controller(repository);
+
+      expect(await controller.sendText('First'), isTrue);
+      expect(controller.state.isSendingMessage, isFalse);
+      expect(await controller.sendText('Second'), isTrue);
+      expect(controller.state.isSendingMessage, isFalse);
+      expect(repository.sendCount, 2);
+      expect(controller.state.messages.map((message) => message.text), [
+        'First',
+        'Second',
+      ]);
+    });
+
+    test('does not cache sending or failed local messages', () async {
+      SharedPreferences.setMockInitialValues({
+        LocalPrefs.sessionUserIdKey: 'cache-user',
+      });
+      final preferences = await SharedPreferences.getInstance();
+      final pendingMessage = Completer<ChatMessageModel>();
+      final repository = _FakeChatRepository(
+        _conversation(ChatConversationStatus.open),
+        onSendMessage: (_) => pendingMessage.future,
+      );
+      final controller = SupportChatController(
+        repository,
+        _FakeRealtimeClient(),
+        userId: 'cache-user',
+        preferences: preferences,
+      );
+      addTearDown(controller.dispose);
+      await controller.loadCurrentConversation();
+      final cache = ChatTranscriptCache(
+        preferences,
+        ownerId: 'cache-user',
+      );
+
+      final sending = controller.sendText('Hello');
+      await Future<void>.delayed(Duration.zero);
+      var cachedMessages = cache.read()!['messages'] as List;
+      expect(
+        cachedMessages.whereType<Map>().any(
+              (message) => '${message['id']}'.startsWith('local-'),
+            ),
+        isFalse,
+      );
+
+      pendingMessage.completeError(const ApiException(ApiFailure.offline));
+      expect(await sending, isFalse);
+      await Future<void>.delayed(Duration.zero);
+      cachedMessages = cache.read()!['messages'] as List;
+      expect(
+        cachedMessages.whereType<Map>().any(
+              (message) => '${message['id']}'.startsWith('local-'),
+            ),
+        isFalse,
+      );
+    });
+
+    test('marks the optimistic message failed after an API send failure',
+        () async {
       final repository = _FakeChatRepository(
         _conversation(ChatConversationStatus.open),
         onSendMessage: (_) async {
@@ -1734,7 +2139,12 @@ void main() {
       final controller = await _controller(repository);
 
       expect(await controller.sendText('Hello'), isFalse);
-      expect(controller.state.messages, isEmpty);
+      expect(controller.state.messages, hasLength(1));
+      expect(controller.state.messages.single.id, startsWith('local-'));
+      expect(
+        controller.state.messages.single.status,
+        ChatMessageStatus.failed,
+      );
       expect(controller.state.errorMessage, 'api.offline');
       expect(controller.state.isSendingMessage, isFalse);
     });
@@ -1764,7 +2174,7 @@ void main() {
       expect(repository.lastText, '');
       expect(repository.lastImageBytes, same(imageBytes));
       expect(repository.lastImageFileName, 'photo.png');
-      expect(controller.state.messages.single.text, 'photo.png');
+      expect(controller.state.messages.single.text, isEmpty);
       expect(controller.state.messages.single.imageBytes, [imageBytes]);
       expect(
         controller.state.messages.single.imageUrl,
@@ -1809,6 +2219,12 @@ void main() {
       final sending = controller.sendText('Hello');
       expect(controller.state.isSendingMessage, isTrue);
       expect(controller.state.composerEnabled, isFalse);
+      expect(controller.state.messages, hasLength(1));
+      expect(controller.state.messages.single.id, startsWith('local-'));
+      expect(
+        controller.state.messages.single.status,
+        ChatMessageStatus.sending,
+      );
       expect(await controller.sendText('Hello'), isFalse);
       expect(repository.sendCount, 1);
 

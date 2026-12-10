@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:io';
 import 'dart:math' as math;
 
 import 'package:cg_net_mobile/core/utils/loading_helper.dart';
@@ -115,17 +116,42 @@ class _SplashPageState extends ConsumerState<SplashPage>
     }
 
     if (!mounted || assets == null) return;
-    final imageUrls = <String>{
-      if (assets.skipTimerPromo case final promo?) promo.image,
-      ...assets.activeAdvertisements.map((ad) => ad.image),
-      ...assets.homeBanners.map((banner) => banner.image),
-    };
-    await Future.wait(imageUrls.map(_precacheStartupImage));
+    final imagePreloads = <Future<void>>[];
+    final skipTimerPromo = assets.skipTimerPromo;
+    if (skipTimerPromo != null) {
+      imagePreloads.add(
+        _precacheStartupImage(
+          skipTimerPromo.image,
+          localPath: skipTimerPromo.localPath,
+        ),
+      );
+    }
+    for (final advertisement in assets.activeAdvertisements) {
+      imagePreloads.add(
+        _precacheStartupImage(
+          advertisement.image,
+          localPath: advertisement.localPath,
+        ),
+      );
+    }
+    for (final banner in assets.homeBanners) {
+      imagePreloads.add(
+        _precacheStartupImage(banner.image, localPath: banner.localPath),
+      );
+    }
+    await Future.wait(imagePreloads);
   }
 
-  Future<void> _precacheStartupImage(String imageUrl) async {
+  Future<void> _precacheStartupImage(
+    String imageUrl, {
+    String? localPath,
+  }) async {
     try {
-      await precacheImage(NetworkImage(imageUrl), context);
+      if (localPath != null && localPath.isNotEmpty) {
+        await precacheImage(FileImage(File(localPath)), context);
+      } else {
+        await precacheImage(NetworkImage(imageUrl), context);
+      }
     } catch (error, stackTrace) {
       if (kDebugMode) {
         debugPrint('[Splash] Launch image preload failed: $imageUrl ($error)');

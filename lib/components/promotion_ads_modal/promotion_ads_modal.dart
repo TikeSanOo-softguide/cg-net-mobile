@@ -1,4 +1,5 @@
 import 'dart:math' as math;
+import 'dart:io';
 import 'dart:ui';
 import 'package:cg_net_mobile/models/advertisement_model/advertisement_model.dart';
 import 'package:flutter/material.dart';
@@ -65,8 +66,6 @@ class PromotionAdsModal extends StatefulWidget {
 class _PromotionAdsModalState extends State<PromotionAdsModal> {
   int _currentIndex = 0;
 
-  String get imagePath => widget.images[_currentIndex].image;
-
   void _showNextOrClose() {
     if (_currentIndex < widget.images.length - 1) {
       setState(() => _currentIndex++);
@@ -76,10 +75,26 @@ class _PromotionAdsModalState extends State<PromotionAdsModal> {
   }
 
   Widget _buildImage() {
-    if (imagePath.startsWith('http')) {
+    final advertisement = widget.images[_currentIndex];
+    final localPath = advertisement.localPath;
+    if (localPath != null && localPath.isNotEmpty) {
+      return Image.file(
+        File(localPath),
+        key: ValueKey(localPath),
+        fit: BoxFit.cover,
+        alignment: Alignment.center,
+        filterQuality: FilterQuality.high,
+        errorBuilder: (_, __, ___) => _buildRemoteImage(advertisement.image),
+      );
+    }
+    return _buildRemoteImage(advertisement.image);
+  }
+
+  Widget _buildRemoteImage(String path) {
+    if (path.startsWith('http')) {
       return Image.network(
-        imagePath,
-        key: ValueKey(imagePath),
+        path,
+        key: ValueKey(path),
         fit: BoxFit.cover,
         alignment: Alignment.center,
         filterQuality: FilterQuality.high,
@@ -88,8 +103,8 @@ class _PromotionAdsModalState extends State<PromotionAdsModal> {
     }
 
     return Image.asset(
-      imagePath,
-      key: ValueKey(imagePath),
+      path,
+      key: ValueKey(path),
       fit: BoxFit.cover,
       alignment: Alignment.center,
       filterQuality: FilterQuality.high,

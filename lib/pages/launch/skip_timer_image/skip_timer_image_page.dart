@@ -53,6 +53,7 @@ class _SkipTimerImagePageState extends ConsumerState<SkipTimerImagePage> {
 
         return TimedSkipImageScaffold(
           imagePath: promo.image,
+          localImagePath: promo.localPath,
           durationSeconds: promo.durationSeconds,
           backgroundColor: AppColors.primary,
           fit: BoxFit.cover,
