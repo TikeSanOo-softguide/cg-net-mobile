@@ -49,6 +49,8 @@
 	</dict>
 	<key>NSCameraUsageDescription</key>
 	<string>Scan a top-up PIN or serial code with the camera.</string>
+	<key>NSLocationWhenInUseUsageDescription</key>
+	<string>Use your current location for the broadband installation address.</string>
 	<key>UIApplicationSupportsIndirectInputEvents</key>
 	<true/>
 	<key>UILaunchStoryboardName</key>

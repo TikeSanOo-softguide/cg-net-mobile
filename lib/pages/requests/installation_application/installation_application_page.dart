@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:cg_net_mobile/core/utils/date_time_format.dart';
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
@@ -37,15 +39,53 @@ class InstallationApplicationPage extends ConsumerStatefulWidget {
 }
 
 class _InstallationApplicationPageState
-    extends ConsumerState<InstallationApplicationPage> {
+    extends ConsumerState<InstallationApplicationPage>
+    with WidgetsBindingObserver {
+  Timer? _statusRefreshTimer;
+  Future<void>? _statusRefresh;
+
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     Future.microtask(() {
       ref.read(profileControllerProvider.notifier).fetchProfile();
       ref
           .read(installationApplicationControllerProvider.notifier)
           .fetchRequests();
+    });
+    _statusRefreshTimer = Timer.periodic(
+      const Duration(seconds: 30),
+      (_) => _refreshStatusSilently(),
+    );
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    _statusRefreshTimer?.cancel();
+    super.dispose();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) {
+      _refreshStatusSilently();
+    }
+  }
+
+  Future<void> _refreshStatusSilently() {
+    if (!mounted) return Future<void>.value();
+    if (_statusRefresh != null) return _statusRefresh!;
+
+    final refresh = ref
+        .read(installationApplicationControllerProvider.notifier)
+        .fetchRequests();
+    _statusRefresh = refresh;
+    return refresh.whenComplete(() {
+      if (identical(_statusRefresh, refresh)) {
+        _statusRefresh = null;
+      }
     });
   }
 
@@ -74,7 +114,9 @@ class _InstallationApplicationPageState
     final saved =
         await Navigator.of(context).push<InstallationApplicationSaveResult>(
       SlidePageRoute(
-        builder: (_) => const InstallationApplicationFormPage(),
+        builder: (_) => InstallationApplicationFormPage(
+          initialQuantity: request?.quantity,
+        ),
       ),
     );
     ref.read(installationRequestDraftProvider.notifier).reset();
@@ -154,7 +196,6 @@ class _InstallationApplicationPageState
   @override
   Widget build(BuildContext context) {
     final state = ref.watch(installationApplicationControllerProvider);
-    final canSubmitNewRequest = !state.requests.any(_canManageRequest);
 
     return AppCurvedScaffold(
       title: Text(
@@ -162,11 +203,9 @@ class _InstallationApplicationPageState
         style: AppTheme.topBarTitle(),
       ),
       showBack: true,
-      floatingActionButton: canSubmitNewRequest
-          ? AppAddFloatingActionButton(
-              onPressed: () => _openForm(),
-            )
-          : null,
+      floatingActionButton: AppAddFloatingActionButton(
+        onPressed: () => _openForm(),
+      ),
       body: AppRefreshIndicator(
         recoveryKey: 'installation-list',
         onRefresh: _refresh,
@@ -424,6 +463,10 @@ class _InstallationApplicationCardState
         value: request.productName ?? '',
       ),
       RequestDetailLine(
+        label: 'installationApplication.quantity'.tr(),
+        value: '${request.quantity}',
+      ),
+      RequestDetailLine(
         label: 'installationApplication.network_provider'.tr(),
         value: detail?['product_line']?.toString() ?? '',
       ),
@@ -469,6 +512,8 @@ class _InstallationApplicationCardState
         ticketNumber: request.ticketNumber,
         createdAt: createdAt,
         lines: lines,
+        latitude: request.latitude,
+        longitude: request.longitude,
       ),
     );
   }

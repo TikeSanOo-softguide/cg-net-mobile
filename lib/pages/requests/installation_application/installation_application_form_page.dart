@@ -1,8 +1,16 @@
+import 'dart:async';
+
 import 'package:easy_localization/easy_localization.dart';
+import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_lucide/flutter_lucide.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_map/flutter_map.dart';
+import 'package:geocoding/geocoding.dart';
+import 'package:geolocator/geolocator.dart';
+import 'package:latlong2/latlong.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 import '../../../components/app_card/app_card.dart';
 import '../../../components/offline_notice_bar/offline_notice_bar.dart';
@@ -16,6 +24,7 @@ import '../../../core/theme/app_style/app_style.dart';
 import '../../../core/theme/app_theme/app_theme.dart';
 import '../../../core/utils/api_field_error.dart';
 import '../../../core/utils/loading_helper.dart';
+import '../../../core/utils/location_name.dart';
 import '../../../core/utils/max_length_limiter.dart';
 import '../../../models/requests/installation_application/installation_application_model.dart';
 import 'installation_application_controller.dart';
@@ -24,7 +33,12 @@ import 'installation_request_draft.dart';
 import 'installation_wizard_scaffold.dart';
 
 class InstallationApplicationFormPage extends ConsumerStatefulWidget {
-  const InstallationApplicationFormPage({super.key});
+  const InstallationApplicationFormPage({
+    super.key,
+    this.initialQuantity,
+  });
+
+  final int? initialQuantity;
 
   @override
   ConsumerState<InstallationApplicationFormPage> createState() =>
@@ -34,6 +48,9 @@ class InstallationApplicationFormPage extends ConsumerStatefulWidget {
 class _InstallationApplicationFormPageState
     extends ConsumerState<InstallationApplicationFormPage>
     with ApiFieldErrorsMixin<InstallationApplicationFormPage> {
+  static final Map<String, String> _nominatimCache = {};
+  static DateTime? _lastNominatimRequestAt;
+
   final _nameFieldKey = GlobalKey<FormFieldState<String>>();
   final _phoneFieldKey = GlobalKey<FormFieldState<String>>();
   final _addressFieldKey = GlobalKey<FormFieldState<String>>();
@@ -43,6 +60,17 @@ class _InstallationApplicationFormPageState
   late final TextEditingController _phoneController;
   late final TextEditingController _addressController;
   late final TextEditingController _noteController;
+  late final TextEditingController _quantityController;
+  late final Dio _nominatimDio = Dio(
+    BaseOptions(
+      baseUrl: 'https://nominatim.openstreetmap.org',
+      connectTimeout: const Duration(seconds: 8),
+      receiveTimeout: const Duration(seconds: 8),
+      headers: const {
+        'User-Agent': 'YNO-CG-NET-Mobile/1.0.0 (com.cgnet.cg_net_mobile)',
+      },
+    ),
+  );
   int _step = 1;
   List<InstallationApplicationOption> _packages = const [];
   bool _loadingOptions = true;
@@ -52,6 +80,13 @@ class _InstallationApplicationFormPageState
   int? _speedMbps;
   int? _monthCycle;
   AutovalidateMode _customerAutovalidate = AutovalidateMode.disabled;
+  final MapController _mapController = MapController();
+  LatLng? _selectedLocation;
+  String? _selectedLocationName;
+  bool _resolvingLocationName = false;
+  int _locationNameRequestId = 0;
+  bool _loadingLocation = false;
+  String? _locationError;
 
   @override
   void initState() {
@@ -61,6 +96,17 @@ class _InstallationApplicationFormPageState
     _phoneController = TextEditingController(text: draft.phone);
     _addressController = TextEditingController(text: draft.address);
     _noteController = TextEditingController(text: draft.note ?? '');
+    _quantityController = TextEditingController(
+      text: widget.initialQuantity?.toString() ?? '',
+    );
+    if (draft.latitude != null && draft.longitude != null) {
+      _selectedLocation = LatLng(draft.latitude!, draft.longitude!);
+      _resolvingLocationName = true;
+      final location = _selectedLocation!;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) unawaited(_resolveLocationName(location));
+      });
+    }
     Future.microtask(() {
       _loadProducts();
     });
@@ -72,6 +118,9 @@ class _InstallationApplicationFormPageState
     _phoneController.dispose();
     _addressController.dispose();
     _noteController.dispose();
+    _quantityController.dispose();
+    _nominatimDio.close(force: true);
+    _mapController.dispose();
     super.dispose();
   }
 
@@ -202,17 +251,25 @@ class _InstallationApplicationFormPageState
     }
     if (_step == 2) {
       final valid = _formKey.currentState?.validate() ?? false;
-      if (!valid) {
+      if (!valid || _selectedLocation == null) {
         setState(
-          () => _customerAutovalidate = AutovalidateMode.onUserInteraction,
+          () {
+            _customerAutovalidate = AutovalidateMode.onUserInteraction;
+            if (_selectedLocation == null) {
+              _locationError = 'installationApplication.location_required'.tr();
+            }
+          },
         );
         return;
       }
+      final quantity = int.tryParse(_quantityController.text.trim());
+      if (quantity == null || quantity < 1 || quantity > 20) return;
       ref.read(installationRequestDraftProvider.notifier)
         ..setFullName(_nameController.text)
         ..setPhone(_phoneController.text)
         ..setAddress(_addressController.text)
-        ..setNote(_noteController.text);
+        ..setNote(_noteController.text)
+        ..setQuantity(quantity);
       setState(() => _step = 3);
       return;
     }
@@ -257,6 +314,183 @@ class _InstallationApplicationFormPageState
     }
   }
 
+  void _selectLocation(LatLng location) {
+    setState(() {
+      _selectedLocation = location;
+      _selectedLocationName = null;
+      _resolvingLocationName = true;
+      _locationError = null;
+    });
+    ref.read(installationRequestDraftProvider.notifier).setLocation(
+          location.latitude,
+          location.longitude,
+        );
+    unawaited(_resolveLocationName(location));
+  }
+
+  Future<void> _resolveLocationName(LatLng location) async {
+    final requestId = ++_locationNameRequestId;
+    String? locationName;
+    try {
+      final placemarks = await placemarkFromCoordinates(
+        location.latitude,
+        location.longitude,
+      );
+      locationName = nearestLocationName(placemarks);
+    } on PlatformException catch (error) {
+      debugPrint(
+        '[location] Native reverse geocoding failed (${error.code})',
+      );
+    } on Exception catch (error) {
+      debugPrint(
+        '[location] Native reverse geocoding failed (${error.runtimeType})',
+      );
+    }
+
+    if (!mounted || requestId != _locationNameRequestId) return;
+    if (locationName == null) {
+      try {
+        locationName = await _resolveWithNominatim(location, requestId);
+      } on DioException catch (error) {
+        debugPrint(
+          '[location] Nominatim reverse geocoding failed '
+          '(${error.type}, status: ${error.response?.statusCode})',
+        );
+      }
+    }
+
+    if (!mounted || requestId != _locationNameRequestId) return;
+    setState(() {
+      _selectedLocationName = locationName;
+      _resolvingLocationName = false;
+    });
+  }
+
+  Future<String?> _resolveWithNominatim(
+    LatLng location,
+    int requestId,
+  ) async {
+    final cacheKey = '${location.latitude.toStringAsFixed(5)},'
+        '${location.longitude.toStringAsFixed(5)}';
+    final cachedName = _nominatimCache[cacheKey];
+    if (cachedName != null) return cachedName;
+
+    final lastRequestAt = _lastNominatimRequestAt;
+    if (lastRequestAt != null) {
+      final remaining =
+          const Duration(seconds: 1) - DateTime.now().difference(lastRequestAt);
+      if (remaining > Duration.zero) await Future<void>.delayed(remaining);
+    }
+    if (!mounted || requestId != _locationNameRequestId) return null;
+
+    _lastNominatimRequestAt = DateTime.now();
+    final response = await _nominatimDio.get<Map<String, dynamic>>(
+      '/reverse',
+      queryParameters: {
+        'format': 'jsonv2',
+        'lat': location.latitude,
+        'lon': location.longitude,
+        'zoom': 18,
+        'addressdetails': 1,
+      },
+      options: Options(headers: const {'Accept-Language': 'en'}),
+    );
+    final locationName = _formatNominatimLocationName(response.data);
+    if (locationName != null) _nominatimCache[cacheKey] = locationName;
+    return locationName;
+  }
+
+  String? _formatNominatimLocationName(Map<String, dynamic>? result) {
+    if (result == null) return null;
+    final rawAddress = result['address'];
+    if (rawAddress is Map) {
+      String? firstAddressValue(List<String> keys) {
+        for (final key in keys) {
+          final value = rawAddress[key];
+          if (value is String && value.trim().isNotEmpty) {
+            return value.trim();
+          }
+        }
+        return null;
+      }
+
+      final street = [
+        firstAddressValue(['house_number']),
+        firstAddressValue(['road', 'pedestrian', 'residential']),
+      ].whereType<String>().join(' ');
+      final area = firstAddressValue([
+        'neighbourhood',
+        'suburb',
+        'quarter',
+        'city_district',
+      ]);
+      final city = firstAddressValue([
+        'city',
+        'town',
+        'village',
+        'municipality',
+        'hamlet',
+      ]);
+      final parts = <String?>[
+        if (street.isNotEmpty) street,
+        if (area != null) area,
+        if (city != null) city,
+        if (city == null) firstAddressValue(['state']),
+      ].whereType<String>().toList();
+      if (parts.isNotEmpty) return parts.join(', ');
+    }
+
+    final displayName = result['display_name'];
+    return displayName is String && displayName.trim().isNotEmpty
+        ? displayName.trim()
+        : null;
+  }
+
+  Future<void> _useCurrentLocation() async {
+    if (_loadingLocation) return;
+    setState(() {
+      _loadingLocation = true;
+      _locationError = null;
+    });
+
+    try {
+      final serviceEnabled = await Geolocator.isLocationServiceEnabled();
+      if (!serviceEnabled) {
+        throw Exception(
+          'installationApplication.location_service_disabled'.tr(),
+        );
+      }
+
+      var permission = await Geolocator.checkPermission();
+      if (permission == LocationPermission.denied) {
+        permission = await Geolocator.requestPermission();
+      }
+      if (permission == LocationPermission.denied ||
+          permission == LocationPermission.deniedForever) {
+        throw Exception(
+          'installationApplication.location_permission_denied'.tr(),
+        );
+      }
+
+      final position = await Geolocator.getCurrentPosition(
+        locationSettings: const LocationSettings(
+          accuracy: LocationAccuracy.high,
+        ),
+      );
+      if (!mounted) return;
+      final location = LatLng(position.latitude, position.longitude);
+      _selectLocation(location);
+      _mapController.move(location, 16);
+    } catch (error) {
+      if (!mounted) return;
+      setState(() {
+        _locationError = error.toString().replaceFirst('Exception: ', '');
+      });
+    } finally {
+      if (mounted) setState(() => _loadingLocation = false);
+    }
+  }
+
   String _requiredMessage(String fieldKey) {
     return 'requests.required_field'.tr(namedArgs: {'field': fieldKey.tr()});
   }
@@ -282,6 +516,17 @@ class _InstallationApplicationFormPageState
       return 'requests.max_length'.tr(namedArgs: {'max': '255'});
     }
     return key.tr();
+  }
+
+  String? _quantityError(String? value) {
+    final quantity = int.tryParse(value?.trim() ?? '');
+    if (quantity == null || quantity < 1) {
+      return 'installationApplication.quantity_min_error'.tr();
+    }
+    if (quantity > 20) {
+      return 'installationApplication.quantity_max_error'.tr();
+    }
+    return null;
   }
 
   String? _noteError(String? value) {
@@ -538,6 +783,122 @@ class _InstallationApplicationFormPageState
     );
   }
 
+  Widget _buildLocationMap() {
+    final center = _selectedLocation ?? const LatLng(16.8661, 96.1951);
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        _SectionLabel(
+          label: '${'installationApplication.installation_location'.tr()} *',
+        ),
+        const SizedBox(height: AppStyle.spaceSm),
+        ClipRRect(
+          borderRadius: AppStyle.borderRadiusMd,
+          child: SizedBox(
+            height: 220,
+            child: Stack(
+              children: [
+                FlutterMap(
+                  mapController: _mapController,
+                  options: MapOptions(
+                    initialCenter: center,
+                    initialZoom: _selectedLocation == null ? 11 : 16,
+                    onTap: (_, location) => _selectLocation(location),
+                  ),
+                  children: [
+                    TileLayer(
+                      urlTemplate:
+                          'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
+                      userAgentPackageName: 'com.cgnet.cg_net_mobile',
+                    ),
+                    if (_selectedLocation != null)
+                      MarkerLayer(
+                        markers: [
+                          Marker(
+                            point: _selectedLocation!,
+                            width: 44,
+                            height: 44,
+                            alignment: Alignment.topCenter,
+                            child: const Icon(
+                              Icons.location_pin,
+                              size: 44,
+                              color: AppColors.error,
+                            ),
+                          ),
+                        ],
+                      ),
+                    SimpleAttributionLayer.singleLink(
+                      text: '',
+                      alignment: Alignment.bottomLeft,
+                      textStyle: const TextStyle(fontSize: 10),
+                      backgroundColor: Colors.white.withValues(alpha: 0.72),
+                      onTap: () async {
+                        await launchUrl(
+                          Uri.parse('https://www.openstreetmap.org/copyright'),
+                        );
+                      },
+                    ),
+                  ],
+                ),
+                Positioned(
+                  right: 12,
+                  bottom: 12,
+                  child: IconButton(
+                    onPressed: _loadingLocation ? null : _useCurrentLocation,
+                    icon: _loadingLocation
+                        ? const SizedBox(
+                            width: 20,
+                            height: 20,
+                            child: CircularProgressIndicator(strokeWidth: 2),
+                          )
+                        : const Icon(LucideIcons.locate_fixed),
+                    tooltip:
+                        'installationApplication.use_current_location'.tr(),
+                    style: IconButton.styleFrom(
+                      backgroundColor: Colors.white,
+                      foregroundColor: Theme.of(context).primaryColor,
+                      fixedSize: const Size(44, 44),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+        if (_selectedLocation != null) ...[
+          const SizedBox(height: AppStyle.spaceSm),
+          SizedBox(
+            height: 36,
+            child: Align(
+              alignment: Alignment.topLeft,
+              child: Text(
+                _resolvingLocationName
+                    ? 'installationApplication.location_name_loading'.tr()
+                    : _selectedLocationName == null
+                        ? 'installationApplication.location_name_unavailable'
+                            .tr()
+                        : 'installationApplication.location_near'.tr(
+                            namedArgs: {'address': _selectedLocationName!},
+                          ),
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+                style: AppTheme.caption(),
+              ),
+            ),
+          ),
+        ],
+        if (_locationError != null) ...[
+          const SizedBox(height: AppStyle.spaceXs),
+          Text(
+            _locationError!,
+            style: AppTheme.fieldError(),
+          ),
+        ],
+      ],
+    );
+  }
+
   Widget _buildCustomerStep() {
     return AppCard(
       elevated: false,
@@ -604,23 +965,25 @@ class _InstallationApplicationFormPageState
             ),
             const SizedBox(height: AppStyle.spaceXs),
             AppInput(
-              controller: _addressController,
-              formFieldKey: _addressFieldKey,
-              label: '${'requests.address'.tr()} *',
-              hint: 'requests.address_hint'.tr(),
-              prefixIcon: LucideIcons.map_pin,
-              keyboardType: TextInputType.text,
-              textInputAction: TextInputAction.next,
-              maxLines: 2,
-              maxLength: 255,
-              inputFormatters: [maxLengthLimiter(255)],
-              validator: (value) =>
-                  _addressError(value) ?? apiFieldError('address'),
-              onChanged: (value) {
-                clearApiFieldError('address', key: _addressFieldKey);
-                ref
-                    .read(installationRequestDraftProvider.notifier)
-                    .setAddress(value);
+              controller: _quantityController,
+              label: '${'installationApplication.quantity'.tr()} *',
+              hint: 'installationApplication.quantity_hint'.tr(),
+              keyboardType: TextInputType.number,
+              textInputAction: TextInputAction.done,
+              maxLength: 2,
+              inputFormatters: [
+                FilteringTextInputFormatter.digitsOnly,
+                maxLengthLimiter(2),
+              ],
+              validator: _quantityError,
+              onChanged: (_) {
+                setState(() {});
+                final quantity = int.tryParse(_quantityController.text.trim());
+                if (quantity != null && quantity >= 1 && quantity <= 20) {
+                  ref
+                      .read(installationRequestDraftProvider.notifier)
+                      .setQuantity(quantity);
+                }
               },
             ),
             const SizedBox(height: AppStyle.spaceXs),
@@ -643,6 +1006,29 @@ class _InstallationApplicationFormPageState
                     .setNote(value);
               },
             ),
+            const SizedBox(height: AppStyle.spaceXs),
+            AppInput(
+              controller: _addressController,
+              formFieldKey: _addressFieldKey,
+              label: '${'requests.address'.tr()} *',
+              hint: 'requests.address_hint'.tr(),
+              prefixIcon: LucideIcons.map_pin,
+              keyboardType: TextInputType.text,
+              textInputAction: TextInputAction.next,
+              maxLines: 2,
+              maxLength: 255,
+              inputFormatters: [maxLengthLimiter(255)],
+              validator: (value) =>
+                  _addressError(value) ?? apiFieldError('address'),
+              onChanged: (value) {
+                clearApiFieldError('address', key: _addressFieldKey);
+                ref
+                    .read(installationRequestDraftProvider.notifier)
+                    .setAddress(value);
+              },
+            ),
+            const SizedBox(height: AppStyle.spaceXs),
+            _buildLocationMap(),
           ],
         ),
       ),
@@ -712,6 +1098,20 @@ class _InstallationApplicationFormPageState
             _ReviewRow(
               label: 'requests.address'.tr(),
               value: draft.address,
+            ),
+            if (draft.latitude != null)
+              _ReviewRow(
+                label: 'installationApplication.latitude'.tr(),
+                value: draft.latitude!.toStringAsFixed(6),
+              ),
+            if (draft.longitude != null)
+              _ReviewRow(
+                label: 'installationApplication.longitude'.tr(),
+                value: draft.longitude!.toStringAsFixed(6),
+              ),
+            _ReviewRow(
+              label: 'installationApplication.quantity'.tr(),
+              value: '${draft.quantity}',
             ),
             _ReviewRow(
               label: 'requests.note'.tr(),
@@ -842,9 +1242,13 @@ class _SectionLabel extends StatelessWidget {
           ),
         ),
         const SizedBox(width: 8),
-        Text(
-          label,
-          style: AppTheme.body(weight: FontWeight.w700).copyWith(fontSize: 13),
+        Expanded(
+          child: Text(
+            label,
+            softWrap: true,
+            style:
+                AppTheme.body(weight: FontWeight.w700).copyWith(fontSize: 13),
+          ),
         ),
       ],
     );

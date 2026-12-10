@@ -1,5 +1,7 @@
 import 'package:easy_localization/easy_localization.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter/material.dart';
+import 'package:geocoding/geocoding.dart';
 
 import '../../components/app_card/app_card.dart';
 import '../../core/router/slide_page.dart';
@@ -7,6 +9,7 @@ import '../../components/app_curved_scaffold/app_curved_scaffold.dart';
 import '../../core/theme/app_colors/app_colors.dart';
 import '../../core/theme/app_style/app_style.dart';
 import '../../core/theme/app_theme/app_theme.dart';
+import '../../core/utils/location_name.dart';
 
 void openRequestDetail(
   BuildContext context, {
@@ -16,6 +19,8 @@ void openRequestDetail(
   required String? ticketNumber,
   required String? createdAt,
   required List<RequestDetailLine> lines,
+  double? latitude,
+  double? longitude,
 }) {
   Navigator.of(context).push(
     SlidePageRoute<void>(
@@ -26,6 +31,8 @@ void openRequestDetail(
         ticketNumber: ticketNumber,
         createdAt: createdAt,
         lines: lines,
+        latitude: latitude,
+        longitude: longitude,
       ),
     ),
   );
@@ -51,6 +58,8 @@ class RequestDetailPage extends StatelessWidget {
     required this.ticketNumber,
     this.createdAt,
     required this.lines,
+    this.latitude,
+    this.longitude,
   });
 
   final String title;
@@ -59,6 +68,8 @@ class RequestDetailPage extends StatelessWidget {
   final String? ticketNumber;
   final String? createdAt;
   final List<RequestDetailLine> lines;
+  final double? latitude;
+  final double? longitude;
 
   @override
   Widget build(BuildContext context) {
@@ -166,6 +177,13 @@ class RequestDetailPage extends StatelessWidget {
                           value: line.value,
                         ),
                       ],
+                      if (latitude != null && longitude != null) ...[
+                        const SizedBox(height: 12),
+                        _LocationDetail(
+                          latitude: latitude!,
+                          longitude: longitude!,
+                        ),
+                      ],
                       if (note != null) ...[
                         const SizedBox(height: 12),
                         const SizedBox(
@@ -189,6 +207,68 @@ class RequestDetailPage extends StatelessWidget {
           ),
         ],
       ),
+    );
+  }
+}
+
+class _LocationDetail extends StatefulWidget {
+  const _LocationDetail({
+    required this.latitude,
+    required this.longitude,
+  });
+
+  final double latitude;
+  final double longitude;
+
+  @override
+  State<_LocationDetail> createState() => _LocationDetailState();
+}
+
+class _LocationDetailState extends State<_LocationDetail> {
+  static final Map<String, String> _locationNameCache = {};
+
+  late final Future<String?> _locationName = _resolveLocationName();
+
+  Future<String?> _resolveLocationName() async {
+    final cacheKey = '${widget.latitude.toStringAsFixed(5)},'
+        '${widget.longitude.toStringAsFixed(5)}';
+    final cachedName = _locationNameCache[cacheKey];
+    if (cachedName != null) return cachedName;
+
+    try {
+      final placemarks = await placemarkFromCoordinates(
+        widget.latitude,
+        widget.longitude,
+      );
+      final name = nearestLocationName(placemarks);
+      if (name != null) _locationNameCache[cacheKey] = name;
+      return name;
+    } on PlatformException catch (error) {
+      debugPrint(
+        '[location] Detail reverse geocoding failed (${error.code})',
+      );
+    } on Exception catch (error) {
+      debugPrint(
+        '[location] Detail reverse geocoding failed (${error.runtimeType})',
+      );
+    }
+    return null;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return FutureBuilder<String?>(
+      future: _locationName,
+      builder: (context, snapshot) {
+        final name = snapshot.data;
+        final value = snapshot.connectionState == ConnectionState.waiting
+            ? 'installationApplication.location_name_loading'.tr()
+            : name ?? 'installationApplication.location_name_unavailable'.tr();
+        return _DetailRow(
+          label: 'installationApplication.installation_location'.tr(),
+          value: value,
+        );
+      },
     );
   }
 }
