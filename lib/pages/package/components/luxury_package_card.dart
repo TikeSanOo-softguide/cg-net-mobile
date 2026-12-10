@@ -3,6 +3,8 @@ import 'package:flutter/material.dart';
 
 import '../../../core/theme/app_colors/app_colors.dart';
 import '../../../core/theme/app_theme/app_theme.dart';
+import '../package_allowance.dart';
+import '../package_color.dart';
 
 /// Pricing card: plan name, colored price + /Month, 4 features, wave + BUY NOW.
 class LuxuryPackageCard extends StatelessWidget {
@@ -11,24 +13,20 @@ class LuxuryPackageCard extends StatelessWidget {
     this.title = '',
     required this.priceLabel,
     required this.periodLabel,
-    required this.speedLabel,
+    required this.dataLabel,
+    this.speedLabel = '',
     required this.onBuy,
     this.onTap,
     this.popular = false,
     this.footer,
     this.productId = '',
     this.lineLabel = '',
+    this.accent,
     this.accentIndex = 0,
     this.compact = false,
     this.showBuyNow = true,
     this.showFeatures = true,
   });
-
-  static const List<Color> accents = [
-    Color(0xFF1FBF5A),
-    Color(0xFFF43D7A),
-    Color(0xFF8B4DFF),
-  ];
 
   static const _planKeys = [
     'package.plan_basic',
@@ -36,7 +34,7 @@ class LuxuryPackageCard extends StatelessWidget {
     'package.plan_premium',
   ];
 
-  static Color accentAt(int index) => accents[index % accents.length];
+  static Color accentAt(int index) => PackageColor.fallbackAt(index);
 
   static String planName(int index) => _planKeys[index % 3].tr();
 
@@ -51,6 +49,7 @@ class LuxuryPackageCard extends StatelessWidget {
   final String title;
   final String priceLabel;
   final String periodLabel;
+  final String dataLabel;
   final String speedLabel;
   final VoidCallback onBuy;
   final VoidCallback? onTap;
@@ -58,6 +57,9 @@ class LuxuryPackageCard extends StatelessWidget {
   final Widget? footer;
   final String productId;
   final String lineLabel;
+
+  /// CMS template color. When null, [accentIndex] picks a fallback.
+  final Color? accent;
   final int accentIndex;
   final bool compact;
   final bool showBuyNow;
@@ -77,7 +79,7 @@ class LuxuryPackageCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final accent = accentAt(accentIndex);
+    final accent = this.accent ?? accentAt(accentIndex);
     final radius = 8.0;
     final body = _CardBody(
       compact: compact,
@@ -85,6 +87,7 @@ class LuxuryPackageCard extends StatelessWidget {
       name: _name,
       amount: priceLabel.trim(),
       monthLabel: periodLabel.trim(),
+      dataLabel: dataLabel.trim(),
       speedLabel: speedLabel.trim(),
       facts: showFeatures ? _facts : const [],
       onBuy: onBuy,
@@ -127,7 +130,8 @@ class _CardBody extends StatelessWidget {
     required this.name,
     required this.amount,
     required this.monthLabel,
-    required this.speedLabel,
+    required this.dataLabel,
+    this.speedLabel = '',
     required this.facts,
     required this.onBuy,
     required this.showBuyNow,
@@ -138,25 +142,20 @@ class _CardBody extends StatelessWidget {
   final String name;
   final String amount;
   final String monthLabel;
+  final String dataLabel;
   final String speedLabel;
   final List<String> facts;
   final VoidCallback onBuy;
   final bool showBuyNow;
 
-  ({String value, String unit}) get _speed {
-    final text = speedLabel.trim();
-    if (text.toLowerCase().endsWith('mbps')) {
-      return (
-        value: text.substring(0, text.length - 4).trim(),
-        unit: 'Mbps',
+  PackageAllowance? get _allowance => PackageAllowance.forProduct(
+        totalData: dataLabel,
+        speed: speedLabel,
       );
-    }
-    return (value: text, unit: 'Mbps');
-  }
 
   @override
   Widget build(BuildContext context) {
-    final speed = _speed;
+    final allowance = _allowance;
     return Stack(
       children: [
         Positioned.fill(
@@ -224,9 +223,7 @@ class _CardBody extends StatelessWidget {
                   ),
                   if (monthLabel.isNotEmpty)
                     Text(
-                      monthLabel.startsWith('/')
-                          ? monthLabel
-                          : '/$monthLabel',
+                      monthLabel.startsWith('/') ? monthLabel : '/$monthLabel',
                       style: AppTheme.english(
                         fontSize: compact ? 13 : 16,
                         fontWeight: FontWeight.w600,
@@ -236,49 +233,49 @@ class _CardBody extends StatelessWidget {
                     ),
                 ],
               ),
-              if (speed.value.isNotEmpty) ...[
+              if (allowance != null) ...[
                 SizedBox(height: facts.isEmpty ? 12 : (compact ? 18 : 22)),
                 Center(
                   child: _SpeedBadge(
                     compact: compact,
                     accent: accent,
-                    value: speed.value,
-                    unit: speed.unit,
+                    value: allowance.value,
+                    unit: allowance.unit,
                   ),
                 ),
               ],
               if (facts.isNotEmpty) ...[
-              SizedBox(height: compact ? 20 : 24),
-              for (var i = 0; i < facts.length; i++) ...[
-                if (i > 0) const SizedBox(height: 6),
-                Row(
-                  crossAxisAlignment: CrossAxisAlignment.center,
-                  children: [
-                    Container(
-                      width: 6,
-                      height: 6,
-                      decoration: BoxDecoration(
-                        color: accent,
-                        shape: BoxShape.circle,
-                      ),
-                    ),
-                    const SizedBox(width: 6),
-                    Expanded(
-                      child: Text(
-                        facts[i],
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: AppTheme.english(
-                          fontSize: compact ? 12 : 14,
-                          fontWeight: FontWeight.w500,
-                          color: const Color(0xFF6B7280),
-                          height: 1.2,
+                SizedBox(height: compact ? 20 : 24),
+                for (var i = 0; i < facts.length; i++) ...[
+                  if (i > 0) const SizedBox(height: 6),
+                  Row(
+                    crossAxisAlignment: CrossAxisAlignment.center,
+                    children: [
+                      Container(
+                        width: 6,
+                        height: 6,
+                        decoration: BoxDecoration(
+                          color: accent,
+                          shape: BoxShape.circle,
                         ),
                       ),
-                    ),
-                  ],
-                ),
-              ],
+                      const SizedBox(width: 6),
+                      Expanded(
+                        child: Text(
+                          facts[i],
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: AppTheme.english(
+                            fontSize: compact ? 12 : 14,
+                            fontWeight: FontWeight.w500,
+                            color: const Color(0xFF6B7280),
+                            height: 1.2,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ],
               ],
             ],
           ),
@@ -345,16 +342,18 @@ class _SpeedBadge extends StatelessWidget {
                 height: 1,
               ),
             ),
-            const SizedBox(width: 4),
-            Text(
-              unit,
-              style: AppTheme.english(
-                fontSize: compact ? 12 : 14,
-                fontWeight: FontWeight.w700,
-                color: accent,
-                height: 1,
+            if (unit.isNotEmpty) ...[
+              const SizedBox(width: 4),
+              Text(
+                unit,
+                style: AppTheme.english(
+                  fontSize: compact ? 12 : 14,
+                  fontWeight: FontWeight.w700,
+                  color: accent,
+                  height: 1,
+                ),
               ),
-            ),
+            ],
           ],
         ),
       ),

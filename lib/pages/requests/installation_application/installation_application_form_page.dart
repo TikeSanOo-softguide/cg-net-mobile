@@ -80,6 +80,7 @@ class _InstallationApplicationFormPageState
         productLine: _productLine,
         speedMbps: _speedMbps,
         monthCycle: _monthCycle,
+        productId: ref.read(installationRequestDraftProvider).productId,
       );
 
   void _syncDraft() {
@@ -224,7 +225,7 @@ class _InstallationApplicationFormPageState
             .saveRequest(request),
       );
       if (!mounted) return;
-      Navigator.of(context).pop(saved);
+      Navigator.of(context, rootNavigator: true).pop(saved);
     } catch (error) {
       if (!mounted) return;
       final handledInline = handleApiError(

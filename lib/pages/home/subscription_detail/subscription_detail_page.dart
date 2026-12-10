@@ -13,6 +13,7 @@ import '../../../components/app_dialog/app_dialog.dart';
 import '../../../components/offline_notice_bar/offline_notice_bar.dart';
 import '../../../components/page_skeletons/subscription_skeleton.dart';
 import '../../../core/network/api_error_text.dart';
+import '../../../core/router/route_names/route_names.dart';
 import '../../../core/network/api_exception.dart';
 import '../../../core/network/network_recovery_controller.dart';
 import '../../../core/network/offline_navigation.dart';
@@ -148,7 +149,13 @@ class _SubscriptionDetailPageState
     return AppCurvedScaffold(
       title: Text('home.my_subscription'.tr()),
       showBack: true,
-      onBack: () => context.pop(),
+      onBack: () {
+        if (context.canPop()) {
+          context.pop();
+        } else {
+          context.goNamed(RouteNames.home);
+        }
+      },
       body: AppRefreshIndicator(
         color: AppColors.primary,
         recoveryKey: 'subscription-detail',

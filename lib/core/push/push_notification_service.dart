@@ -26,12 +26,26 @@ class PushNotificationService {
   bool _sessionBootstrapCompleted = false;
   String? _pendingOpenRoute;
 
-  /// Must match `default_notification_channel_id` in AndroidManifest.xml.
+  /// Must match `default_notification_channel_id` in AndroidManifest.xml
+  /// and backend `FcmPush::ANDROID_CHANNEL_ID`. System default sound for all pushes.
   static const _channel = AndroidNotificationChannel(
     'cg_net_default',
     'CG-NET',
     description: 'Announcements, promotions and account updates',
     importance: Importance.high,
+    playSound: true,
+    enableVibration: true,
+  );
+
+  /// Sound while the app is open — default importance so it does not peek
+  /// over the glass banner.
+  static const _inAppSoundChannel = AndroidNotificationChannel(
+    'cg_net_in_app',
+    'In-app alerts',
+    description: 'Plays the default sound when a notice is shown in the app',
+    importance: Importance.defaultImportance,
+    playSound: true,
+    enableVibration: true,
   );
 
   /// Firebase stays optional so platforms without a Firebase config file
@@ -50,8 +64,8 @@ class PushNotificationService {
     if (_started || Firebase.apps.isEmpty) return;
     _started = true;
 
-    // Only used to register the Android channel for background pushes;
-    // foreground pushes are drawn by GlassNotificationHost.
+    // Background tray uses [_channel]. Foreground uses the glass banner plus
+    // a sound-only local alert so the system default still plays.
     await _localNotifications.initialize(
       settings: const InitializationSettings(
         android: AndroidInitializationSettings('@mipmap/ic_launcher'),
@@ -62,10 +76,11 @@ class PushNotificationService {
         ),
       ),
     );
-    await _localNotifications
+    final androidNotifications = _localNotifications
         .resolvePlatformSpecificImplementation<
-            AndroidFlutterLocalNotificationsPlugin>()
-        ?.createNotificationChannel(_channel);
+            AndroidFlutterLocalNotificationsPlugin>();
+    await androidNotifications?.createNotificationChannel(_channel);
+    await androidNotifications?.createNotificationChannel(_inAppSoundChannel);
 
     final messaging = FirebaseMessaging.instance;
     await messaging.requestPermission();
@@ -157,6 +172,43 @@ class PushNotificationService {
       receivedAt: now,
       actionType: message.data['action_type'] as String?,
     );
+    unawaited(_playForegroundSound());
+  }
+
+  Future<void> _playForegroundSound() async {
+    const id = 71001;
+    try {
+      await _localNotifications.show(
+        id: id,
+        title: ' ',
+        body: ' ',
+        notificationDetails: const NotificationDetails(
+          android: AndroidNotificationDetails(
+            'cg_net_in_app',
+            'In-app alerts',
+            channelDescription:
+                'Plays the default sound when a notice is shown in the app',
+            importance: Importance.defaultImportance,
+            priority: Priority.defaultPriority,
+            playSound: true,
+            enableVibration: true,
+            channelShowBadge: false,
+            timeoutAfter: 1500,
+          ),
+          iOS: DarwinNotificationDetails(
+            presentAlert: false,
+            presentBanner: false,
+            presentList: false,
+            presentSound: true,
+            presentBadge: false,
+          ),
+        ),
+      );
+      await Future<void>.delayed(const Duration(milliseconds: 1200));
+      await _localNotifications.cancel(id: id);
+    } catch (error) {
+      debugPrint('[push] foreground sound failed: $error');
+    }
   }
 
   void openFromMessage(RemoteMessage message) {

@@ -174,51 +174,29 @@ class ServiceHistoryPage extends ConsumerWidget {
     if (!context.mounted) return;
 
     final status = detail.status;
-    final review = PayBillResult.isReviewStatus(status);
-    final processing = PayBillResult.isProcessingStatus(status);
     final amount = detail.amount?.round() ?? 0;
-    final result = review
-        ? PayBillResult.review(
-            amountPoints: amount,
-            account: detail.account,
-            serviceType: detail.serviceType,
-            productLabel: detail.productName,
-            speed: detail.productSpeed,
-            transactionId: detail.transactionNo ?? '',
-            orderNo: detail.orderNo,
-            occurredAt: detail.createdAt,
-            remark: detail.remark,
-          )
-        : processing
-            ? PayBillResult.processing(
-                amountPoints: amount,
-                account: detail.account,
-                serviceType: detail.serviceType,
-                productLabel: detail.productName,
-                speed: detail.productSpeed,
-                transactionId: detail.transactionNo ?? '',
-                orderNo: detail.orderNo,
-                occurredAt: detail.createdAt,
-                remark: detail.remark,
-              )
-            : PayBillResult.success(
-                amountPoints: amount,
-                account: detail.account,
-                serviceType: detail.serviceType,
-                productLabel: detail.productName,
-                speed: detail.productSpeed,
-                transactionId: detail.transactionNo ?? '',
-                orderNo: detail.orderNo,
-                occurredAt: detail.createdAt,
-                remark: detail.remark,
-              );
+    final result = PayBillResult.fromPayment(
+      status: status,
+      amountPoints: amount,
+      account: detail.account,
+      serviceType: detail.serviceType,
+      productLabel: detail.productName,
+      speed: detail.productSpeed,
+      transactionId: detail.transactionNo ?? '',
+      orderNo: detail.orderNo,
+      occurredAt: detail.createdAt,
+      remark: detail.remark,
+      accountName: detail.accountName,
+      packageType: detail.productLine.trim().isNotEmpty
+          ? detail.productLine
+          : detail.productName,
+      monthCycle: int.tryParse(detail.monthCycle) ?? 0,
+      monthCycleUnit: detail.monthCycleUnit,
+      endTime: detail.endTime,
+    );
 
     await context.pushNamed(
-      review
-          ? RouteNames.payBillReview
-          : processing
-              ? RouteNames.payBillProcessing
-              : RouteNames.payBillSuccess,
+      result.namedRoute,
       extra: result,
       queryParameters: const {'hideDone': '1'},
     );

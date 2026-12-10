@@ -44,7 +44,11 @@ class ApiEndpoints {
   static String notificationRead(String id) => '/notifications/$id/read';
   static const String deviceTokens = '/device-tokens';
   static const String availablePlans = '/web-app/packages';
-  static const String cgNetProducts = '/web-app/cg-net-products';
+
+  /// Typed catalogs with CMS names, `displayColor`, and sort order.
+  static const String cgNetProducts = '/web-app/products/cg-net';
+  static const String ftthProducts = '/web-app/products/ftth';
+  static const String cgRouterProducts = '/web-app/products/cg';
   static const String banners = '/web-app/banners';
   static const String appVersion = '/app-version';
   static const String changePassword = '/change-password';

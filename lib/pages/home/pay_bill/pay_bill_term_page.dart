@@ -1,12 +1,14 @@
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_lucide/flutter_lucide.dart';
 
-import '../../../components/app_choice_chip/app_choice_chip.dart';
+import '../../../components/app_card/app_card.dart';
 import '../../../components/app_spinner/app_spinner.dart';
 import '../../../components/offline_notice_bar/offline_notice_bar.dart';
 import '../../../core/theme/app_colors/app_colors.dart';
 import '../../../core/theme/app_style/app_style.dart';
 import '../../../core/theme/app_theme/app_theme.dart';
+import '../../../core/utils/date_time_format.dart';
 import '../../../data/pay_bill/pay_bill_repository.dart';
 import '../../../models/requests/installation_application/installation_application_model.dart';
 import '../../requests/installation_application/installation_plan_catalog.dart';
@@ -61,92 +63,201 @@ class PayBillTermSheet extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final speedMbps = payBillSpeedMbps(quote.productSpeed);
-    final cycles = quote.productLine.trim().isEmpty || speedMbps <= 0
+    final line = quote.productLine.trim();
+    final cycles = line.isEmpty || speedMbps <= 0
         ? const <int>[]
-        : availableCycles(packages, quote.productLine.trim(), speedMbps);
-    return PayBillTicket(
-      label: 'home.pay_bill_outstanding'.tr(),
-      amount: quote.outstandingAmount,
+        : availableCycles(packages, line, speedMbps);
+    final plan = line.isNotEmpty ? line : quote.productName;
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-          _label('installationApplication.network_provider'.tr()),
-          const SizedBox(height: AppStyle.spaceSm),
-          Text(
-            quote.productLine.trim().isEmpty ? '—' : quote.productLine.trim(),
-            style: AppTheme.english(
-              fontSize: 14,
-              fontWeight: FontWeight.w600,
-              color: AppColors.textPrimary,
+        PayBillTicket(
+          label: 'home.pay_bill_outstanding'.tr(),
+          amount: quote.outstandingAmount,
+          children: [
+            payBillDetailLine(
+              'home.pay_bill_service'.tr(),
+              quote.serviceType,
             ),
-          ),
-          const SizedBox(height: AppStyle.spaceXl),
-          _label('installationApplication.internet_speed'.tr()),
-          const SizedBox(height: AppStyle.spaceSm),
-          Text(
-            quote.productSpeed.trim().isEmpty
-                ? '—'
-                : 'installationApplication.speed_mbps'.tr(
-                    namedArgs: {
-                      'speed': '${speedMbps > 0 ? speedMbps : quote.productSpeed}',
-                    },
-                  ),
-            style: AppTheme.english(
-              fontSize: 14,
-              fontWeight: FontWeight.w600,
-              color: AppColors.textPrimary,
+            payBillDetailLine(
+              'home.pay_bill_account_number'.tr(),
+              quote.account,
             ),
-          ),
-          const SizedBox(height: AppStyle.spaceXl),
-          _label('installationApplication.billing_period'.tr()),
-          const SizedBox(height: AppStyle.spaceSm),
-          if (loading)
-            const Padding(
-              padding: EdgeInsets.symmetric(vertical: AppStyle.spaceXl),
-              child: Center(
-                child: AppSpinner(size: 28, color: AppColors.primary),
+            payBillDetailLine(
+              'home.pay_bill_account_name'.tr(),
+              quote.customerName,
+            ),
+            payBillDetailLine('home.pay_bill_plan'.tr(), plan),
+            payBillDetailLine(
+              'home.pay_bill_speed'.tr(),
+              quote.productSpeed,
+            ),
+            payBillDetailLine(
+              'home.pay_bill_end_time'.tr(),
+              formatReceiptDateTimeText(quote.endTime),
+            ),
+          ],
+        ),
+        const SizedBox(height: 8),
+        AppCard(
+          elevated: false,
+          bordered: false,
+          padding: const EdgeInsets.fromLTRB(16, 14, 16, 10),
+          borderRadius: AppStyle.borderRadiusListCard,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                'installationApplication.billing_period'.tr(),
+                style: AppTheme.english(
+                  fontSize: 13,
+                  fontWeight: FontWeight.w500,
+                  color: AppColors.textMuted,
+                ),
               ),
-            )
-          else if (failed)
-            Padding(
-              padding: const EdgeInsets.only(top: 12),
-              child: Center(child: OfflineRetryButton(onPressed: onRetry)),
-            )
-          else if (cycles.isEmpty)
-            Text(
-              'installationApplication.no_matching_packages'.tr(),
-              style: AppTheme.body(color: AppColors.textMuted),
-            )
-          else
-            AppChoiceGrid(
-              columns: cycles.length >= 3 ? 3 : cycles.length,
-              children: [
-                for (final cycle in cycles)
-                  AppChoiceChip(
-                    label: payBillPeriodLabel(
-                      cycle,
-                      cycleUnitFor(
-                        products: packages,
-                        productLine: quote.productLine.trim(),
-                        speedMbps: speedMbps,
-                        monthCycle: cycle,
-                      ),
-                    ),
-                    selected: cycle == quote.monthCycle,
-                    onTap: () => onSelectCycle(cycle),
+              const SizedBox(height: 8),
+              if (loading)
+                const Padding(
+                  padding: EdgeInsets.symmetric(vertical: 16),
+                  child: Center(
+                    child: AppSpinner(size: 28, color: AppColors.primary),
                   ),
-              ],
-            ),
+                )
+              else if (failed)
+                Center(child: OfflineRetryButton(onPressed: onRetry))
+              else if (cycles.isEmpty)
+                Text(
+                  'installationApplication.no_matching_packages'.tr(),
+                  style: AppTheme.body(color: AppColors.textMuted),
+                )
+              else
+                Column(
+                  children: [
+                    for (var i = 0; i < cycles.length; i++) ...[
+                      if (i > 0) const SizedBox(height: 2),
+                      _TermOptionCard(
+                        selected: cycles[i] == quote.monthCycle,
+                        period: payBillPeriodLabel(
+                          cycles[i],
+                          cycleUnitFor(
+                            products: packages,
+                            productLine: line,
+                            speedMbps: speedMbps,
+                            monthCycle: cycles[i],
+                          ),
+                        ),
+                        amount: matchedProduct(
+                              products: packages,
+                              productLine: line,
+                              speedMbps: speedMbps,
+                              monthCycle: cycles[i],
+                            )?.productPrice ??
+                            quote.outstandingAmount,
+                        onTap: () => onSelectCycle(cycles[i]),
+                      ),
+                    ],
+                  ],
+                ),
+            ],
+          ),
+        ),
       ],
     );
   }
+}
 
-  Widget _label(String text) {
-    return Text(
-      text,
-      style: AppTheme.english(
-        fontSize: 13,
-        fontWeight: FontWeight.w600,
-        color: AppColors.textMuted,
+class _TermOptionCard extends StatelessWidget {
+  const _TermOptionCard({
+    required this.selected,
+    required this.period,
+    required this.amount,
+    required this.onTap,
+  });
+
+  final bool selected;
+  final String period;
+  final num amount;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return Material(
+      color: Colors.transparent,
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: AppStyle.borderRadiusListCard,
+        splashColor: Colors.transparent,
+        highlightColor: Colors.transparent,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(vertical: 8),
+          child: Row(
+            children: [
+              Expanded(
+                child: Text(
+                  period,
+                  style: AppTheme.english(
+                    fontSize: 13,
+                    fontWeight: FontWeight.w500,
+                    color: AppColors.textPrimary,
+                  ),
+                ),
+              ),
+              Text(
+                NumberFormat('#,##0.0', 'en').format(amount),
+                style: AppTheme.english(
+                  fontSize: 13,
+                  fontWeight: FontWeight.w500,
+                  color: selected ? AppColors.primary : AppColors.textPrimary,
+                ),
+              ),
+              const SizedBox(width: 4),
+              Text(
+                'topup.pts'.tr(),
+                style: AppTheme.english(
+                  fontSize: 12,
+                  fontWeight: FontWeight.w500,
+                  color: selected ? AppColors.primary : AppColors.textMuted,
+                ),
+              ),
+              const SizedBox(width: 10),
+              _SelectMark(selected: selected),
+            ],
+          ),
+        ),
       ),
+    );
+  }
+}
+
+class _SelectMark extends StatelessWidget {
+  const _SelectMark({required this.selected});
+
+  final bool selected;
+
+  @override
+  Widget build(BuildContext context) {
+    return AnimatedContainer(
+      duration: const Duration(milliseconds: 180),
+      curve: Curves.easeOut,
+      width: 16,
+      height: 16,
+      alignment: Alignment.center,
+      decoration: BoxDecoration(
+        color: selected ? AppColors.primary : Colors.transparent,
+        shape: BoxShape.circle,
+        border: Border.all(
+          color: selected ? AppColors.primary : AppColors.paperBorder,
+          width: 1,
+        ),
+      ),
+      child: selected
+          ? const Icon(
+              LucideIcons.check,
+              size: 10,
+              color: AppColors.onPrimary,
+            )
+          : null,
     );
   }
 }

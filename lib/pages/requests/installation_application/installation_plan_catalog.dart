@@ -64,6 +64,7 @@ InstallationApplicationOption? matchedProduct({
   required String? productLine,
   required int? speedMbps,
   required int? monthCycle,
+  String? productId,
 }) {
   if (productLine == null ||
       productLine.isEmpty ||
@@ -77,6 +78,12 @@ InstallationApplicationOption? matchedProduct({
       .where((product) => product.monthCycle == monthCycle)
       .toList(growable: false);
   if (matches.isEmpty) return null;
+  final preferred = productId?.trim() ?? '';
+  if (preferred.isNotEmpty) {
+    for (final product in matches) {
+      if (product.productId == preferred) return product;
+    }
+  }
   return matches.first;
 }
 

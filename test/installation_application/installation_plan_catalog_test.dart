@@ -57,12 +57,14 @@ void main() {
   test('speeds and cycles are unique and filtered by prior choices', () {
     expect(availableSpeeds(products, '缅甸网'), [10, 100]);
     expect(availableCycles(products, '缅甸网', 100), [1]);
-    expect(cycleUnitFor(
-      products: products,
-      productLine: '缅甸网',
-      speedMbps: 100,
-      monthCycle: 1,
-    ), '月');
+    expect(
+        cycleUnitFor(
+          products: products,
+          productLine: '缅甸网',
+          speedMbps: 100,
+          monthCycle: 1,
+        ),
+        '月');
   });
 
   test('matches a package only after line, speed and cycle are set', () {
@@ -83,6 +85,40 @@ void main() {
         monthCycle: null,
       ),
       isNull,
+    );
+  });
+
+  test('keeps the requested product when line, speed and cycle match two rows',
+      () {
+    const sameTerm = InstallationApplicationOption(
+      productId: '122',
+      productName: '缅甸网_100M_月_晚',
+      productLine: '缅甸网',
+      productSpeed: '100M',
+      productPrice: 350,
+      monthCycle: 1,
+      monthCycleUnit: '月',
+    );
+    final rows = [...products, sameTerm];
+
+    expect(
+      matchedProduct(
+        products: rows,
+        productLine: '缅甸网',
+        speedMbps: 100,
+        monthCycle: 1,
+        productId: '122',
+      )?.productId,
+      '122',
+    );
+    expect(
+      matchedProduct(
+        products: rows,
+        productLine: '缅甸网',
+        speedMbps: 100,
+        monthCycle: 1,
+      )?.productId,
+      '121',
     );
   });
 }

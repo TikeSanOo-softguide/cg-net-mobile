@@ -14,11 +14,13 @@ class PayBillTicket extends StatelessWidget {
     required this.label,
     required this.amount,
     required this.children,
+    this.compact = false,
   });
 
   final String label;
   final num amount;
   final List<Widget> children;
+  final bool compact;
 
   @override
   Widget build(BuildContext context) {
@@ -48,7 +50,7 @@ class PayBillTicket extends StatelessWidget {
                   textBaseline: TextBaseline.alphabetic,
                   children: [
                     Text(
-                      NumberFormat('#,##0').format(amount.round()),
+                      NumberFormat('#,##0.0', 'en').format(amount),
                       style: AppTheme.amount(color: AppColors.primary),
                     ),
                     const SizedBox(width: 6),
@@ -65,9 +67,9 @@ class PayBillTicket extends StatelessWidget {
               ],
             ),
           ),
-          const _PayBillTicketPerforation(),
+          _PayBillTicketPerforation(compact: compact),
           Padding(
-            padding: const EdgeInsets.fromLTRB(20, 0, 20, 18),
+            padding: EdgeInsets.fromLTRB(20, 0, 20, compact ? 10 : 18),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: children,
@@ -80,15 +82,16 @@ class PayBillTicket extends StatelessWidget {
 }
 
 class _PayBillTicketPerforation extends StatelessWidget {
-  const _PayBillTicketPerforation();
+  const _PayBillTicketPerforation({this.compact = false});
+
+  final bool compact;
 
   static const _notch = 8.0;
-  static const _gap = 16.0;
 
   @override
   Widget build(BuildContext context) {
     return Padding(
-      padding: const EdgeInsets.symmetric(vertical: _gap),
+      padding: EdgeInsets.symmetric(vertical: compact ? 8 : 16),
       child: SizedBox(
         height: _notch * 2,
         child: Stack(
@@ -186,32 +189,58 @@ String payBillDurationLabel(PayBillQuote quote) {
 List<Widget> payBillAccountLines(
   PayBillQuote quote, {
   bool emphasizeDuration = false,
+  bool compact = false,
 }) {
   final plan = quote.productLine.trim().isNotEmpty
       ? quote.productLine
       : quote.productName;
   return [
-    payBillDetailLine('home.pay_bill_service'.tr(), quote.serviceType),
-    payBillDetailLine('home.pay_bill_account_number'.tr(), quote.account),
-    payBillDetailLine('home.pay_bill_account_name'.tr(), quote.customerName),
-    payBillDetailLine('home.pay_bill_plan'.tr(), plan),
-    payBillDetailLine('home.pay_bill_speed'.tr(), quote.productSpeed),
+    payBillDetailLine(
+      'home.pay_bill_service'.tr(),
+      quote.serviceType,
+      compact: compact,
+    ),
+    payBillDetailLine(
+      'home.pay_bill_account_number'.tr(),
+      quote.account,
+      compact: compact,
+      emphasize: compact,
+    ),
+    payBillDetailLine(
+      'home.pay_bill_account_name'.tr(),
+      quote.customerName,
+      compact: compact,
+      emphasize: compact,
+    ),
+    payBillDetailLine('home.pay_bill_plan'.tr(), plan, compact: compact),
+    payBillDetailLine(
+      'home.pay_bill_speed'.tr(),
+      quote.productSpeed,
+      compact: compact,
+    ),
     payBillDetailLine(
       'home.pay_bill_duration'.tr(),
       payBillDurationLabel(quote),
       emphasize: emphasizeDuration,
+      compact: compact,
     ),
     payBillDetailLine(
       'home.pay_bill_end_time'.tr(),
       formatReceiptDateTimeText(quote.endTime),
+      compact: compact,
     ),
   ];
 }
 
-Widget payBillDetailLine(String label, String value, {bool emphasize = false}) {
+Widget payBillDetailLine(
+  String label,
+  String value, {
+  bool emphasize = false,
+  bool compact = false,
+}) {
   final shown = value.trim().isEmpty ? '—' : value.trim();
   return Padding(
-    padding: const EdgeInsets.only(bottom: 14),
+    padding: EdgeInsets.only(bottom: compact ? 8 : 14),
     child: Row(
       crossAxisAlignment: CrossAxisAlignment.center,
       children: [
@@ -220,7 +249,7 @@ Widget payBillDetailLine(String label, String value, {bool emphasize = false}) {
           child: Text(
             label,
             style: AppTheme.english(
-              fontSize: 14,
+              fontSize: compact ? 12 : 14,
               fontWeight: FontWeight.w500,
               color: AppColors.textMuted,
             ),
@@ -233,9 +262,11 @@ Widget payBillDetailLine(String label, String value, {bool emphasize = false}) {
             shown,
             textAlign: TextAlign.right,
             style: AppTheme.english(
-              fontSize: 14,
-              fontWeight: emphasize ? FontWeight.w600 : FontWeight.w500,
-              color: emphasize ? AppColors.primary : AppColors.textPrimary,
+              fontSize: compact ? 13 : 14,
+              fontWeight: emphasize ? FontWeight.w700 : FontWeight.w500,
+              color: emphasize && !compact
+                  ? AppColors.primary
+                  : AppColors.textPrimary,
             ),
           ),
         ),

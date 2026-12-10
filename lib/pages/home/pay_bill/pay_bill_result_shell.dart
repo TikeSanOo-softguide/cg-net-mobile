@@ -12,9 +12,12 @@ import '../../../core/theme/app_theme/app_theme.dart';
 import '../../../components/quick_action_icon_chip/quick_action_icon_chip.dart';
 import '../../../components/result_title_icon/result_title_icon.dart';
 import 'pay_bill_result.dart';
+import 'pay_bill_ticket.dart';
 
 const _successGreen = Color(0xFF3D7A12);
 const _successSoft = Color(0xFFE8F5DC);
+const _failureRed = Color(0xFFD90000);
+const _failureSoft = Color(0xFFFCE6E6);
 
 class PayBillResultShell extends StatelessWidget {
   const PayBillResultShell({
@@ -32,8 +35,10 @@ class PayBillResultShell extends StatelessWidget {
   final VoidCallback? onBack;
   final bool showPrimary;
 
+  bool get _isSuccess => result.status == PayBillTxnStatus.success;
   bool get _isProcessing => result.status == PayBillTxnStatus.processing;
   bool get _isReview => result.status == PayBillTxnStatus.review;
+  bool get _isFailure => result.status == PayBillTxnStatus.failure;
 
   @override
   Widget build(BuildContext context) {
@@ -41,27 +46,37 @@ class PayBillResultShell extends StatelessWidget {
         ? MessageCodes.locKey(MessageCodes.ftthManualReview)
         : _isProcessing
             ? MessageCodes.locKey(MessageCodes.ftthProcessing)
-            : MessageCodes.locKey(MessageCodes.ftthPaid);
+            : _isFailure
+                ? MessageCodes.locKey(MessageCodes.ftthRefunded)
+                : MessageCodes.locKey(MessageCodes.ftthPaid);
     final titleColor = _isReview
         ? QuickActionIconChip.reviewAccent
         : _isProcessing
             ? QuickActionIconChip.processingAccent
-            : _successGreen;
+            : _isFailure
+                ? _failureRed
+                : _successGreen;
     final statusLabel = _isReview
         ? 'home.pay_bill_status_review'.tr()
         : _isProcessing
             ? 'home.pay_bill_status_processing'.tr()
-            : 'home.pay_bill_status_completed'.tr();
+            : _isFailure
+                ? 'home.pay_bill_status_failed'.tr()
+                : 'home.pay_bill_status_completed'.tr();
     final statusBackground = _isReview
         ? QuickActionIconChip.reviewSoft
         : _isProcessing
             ? QuickActionIconChip.processingSoft
-            : _successSoft;
+            : _isFailure
+                ? _failureSoft
+                : _successSoft;
     final bodyKey = _isReview
         ? MessageCodes.locKeyBody(MessageCodes.ftthManualReview)
         : _isProcessing
             ? MessageCodes.locKeyBody(MessageCodes.ftthProcessing)
-            : 'home.pay_bill_result_success_body';
+            : _isFailure
+                ? MessageCodes.locKeyBody(MessageCodes.ftthRefunded)
+                : 'home.pay_bill_result_success_body';
     final titleText = titleKey.tr();
     final bodyText = bodyKey.tr();
     final occurredAt = result.occurredAt;
@@ -70,6 +85,12 @@ class PayBillResultShell extends StatelessWidget {
     final transactionId = result.transactionId.trim();
     final orderNo = result.orderNo.trim();
     final remark = result.remark.trim();
+    final accountName = result.accountName.trim();
+    final packageType = result.packageType.trim();
+    final duration = result.monthCycle > 0
+        ? payBillPeriodLabel(result.monthCycle, result.monthCycleUnit)
+        : '';
+    final dueDate = formatReceiptDateTimeText(result.endTime);
 
     final statusTitle = 'home.pay_bill_status'.tr();
     final detailRows = <(String, String)>[
@@ -78,12 +99,16 @@ class PayBillResultShell extends StatelessWidget {
         'home.pay_bill_type'.tr(),
       ),
       (
+        'home.pay_bill_service'.tr(),
+        serviceType.isEmpty ? '—' : serviceType,
+      ),
+      (
         'home.pay_bill_account_number'.tr(),
         account.isEmpty ? '—' : account,
       ),
       (
-        'home.pay_bill_service'.tr(),
-        serviceType.isEmpty ? '—' : serviceType,
+        'home.pay_bill_account_name'.tr(),
+        accountName.isEmpty ? '—' : accountName,
       ),
       (
         'home.pay_bill_transaction_date'.tr(),
@@ -98,6 +123,18 @@ class PayBillResultShell extends StatelessWidget {
         orderNo.isEmpty ? '—' : orderNo,
       ),
       (
+        'home.pay_bill_plan'.tr(),
+        packageType.isEmpty ? '—' : packageType,
+      ),
+      (
+        'home.pay_bill_duration'.tr(),
+        duration.isEmpty ? '—' : duration,
+      ),
+      (
+        'home.pay_bill_end_time'.tr(),
+        dueDate,
+      ),
+      (
         'home.pay_bill_amount'.tr(),
         '${NumberFormat('#,##0.0', 'en').format(result.amountPoints)} ${'topup.pts'.tr()}',
       ),
@@ -109,7 +146,7 @@ class PayBillResultShell extends StatelessWidget {
     ];
 
     final statusIcon = ResultTitleIcon(
-      color: (_isProcessing || _isReview) ? titleColor : null,
+      color: _isSuccess ? null : titleColor,
     );
 
     return AppCurvedScaffold(
@@ -170,7 +207,7 @@ class PayBillResultShell extends StatelessWidget {
                           ),
                         ],
                       ),
-                    if (_isProcessing || _isReview) ...[
+                    if (!_isSuccess) ...[
                       const SizedBox(height: 6),
                       Text(
                         bodyText,

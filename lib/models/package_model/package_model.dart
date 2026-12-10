@@ -13,6 +13,7 @@ class PackageModel {
     this.recommended = false,
     this.termMonths,
     this.localizedName,
+    this.displayColor,
   });
 
   final String id;
@@ -29,6 +30,38 @@ class PackageModel {
   final int? termMonths;
   final Map<String, String>? localizedName;
 
+  /// CMS template color, such as `#123456`. Null when the catalog has none.
+  final String? displayColor;
+
+  /// Typed catalog row from `GET /web-app/products/cg-net`.
+  factory PackageModel.fromCgNetProduct(Map<String, dynamic> json) {
+    final providerName = json['productName']?.toString() ?? '';
+    final names = {
+      'en': _catalogText(json['productNameEn']) ?? providerName,
+      'my': _catalogText(json['productNameMy']) ?? providerName,
+      'zh': _catalogText(json['productNameZh']) ?? providerName,
+    };
+    final productPrice = json['productPrice'];
+
+    return PackageModel(
+      id: json['productID']?.toString() ?? '',
+      name: names['en']!.isNotEmpty ? names['en']! : providerName,
+      speed: json['productSpeed']?.toString() ?? '',
+      price: productPrice is num
+          ? productPrice
+          : num.tryParse('$productPrice') ?? 0,
+      currency: json['productLine']?.toString() ?? '',
+      billingCycle: json['monthCycleUnit']?.toString() ?? '',
+      dataLimit: json['totalData']?.toString() ?? '',
+      isCurrent: false,
+      features: const [],
+      recommended: json['isSpecial'] == true,
+      termMonths: int.tryParse('${json['monthCycle'] ?? ''}'),
+      localizedName: names,
+      displayColor: _catalogText(json['displayColor']),
+    );
+  }
+
   factory PackageModel.fromJson(Map<String, dynamic> json) {
     final speedValue = switch (json['speed']) {
       String value => value,
@@ -40,8 +73,8 @@ class PackageModel {
       _ => null,
     };
     final network = json['network'];
-    final nestedName = json['name'] ??
-        (network is Map ? network['name'] : null);
+    final nestedName =
+        json['name'] ?? (network is Map ? network['name'] : null);
     final localizedName = switch (nestedName) {
       Map value => value.map(
           (key, item) => MapEntry(key.toString(), item?.toString() ?? ''),
@@ -94,9 +127,7 @@ class PackageModel {
   String get formattedPrice => '$currency ${price.toStringAsFixed(0)}';
 
   String labelFor(String locale) {
-    final network = localizedName?[locale] ??
-        localizedName?['en'] ??
-        name;
+    final network = localizedName?[locale] ?? localizedName?['en'] ?? name;
     final speedLabel = speed.trim().isEmpty ? '' : '$speed Mbps';
     final termLabel = termMonths == null ? '' : '${termMonths}m';
     return [
@@ -105,4 +136,9 @@ class PackageModel {
       termLabel,
     ].where((part) => part.isNotEmpty).join(' · ');
   }
+}
+
+String? _catalogText(Object? value) {
+  final text = value?.toString().trim() ?? '';
+  return text.isEmpty ? null : text;
 }

@@ -3,12 +3,13 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/network/api_exception.dart';
 import '../../../core/network/offline_navigation.dart';
 import '../../../models/package_model/package_model.dart';
+import 'package_catalog.dart';
 import 'package_list_repository.dart';
 
 enum PackageListStatus { loading, empty, data, error }
 
-class PackageListState {
-  const PackageListState({
+class PackageCatalogSnapshot {
+  const PackageCatalogSnapshot({
     this.status = PackageListStatus.loading,
     this.packages = const [],
     this.errorMessage,
@@ -17,68 +18,131 @@ class PackageListState {
   final PackageListStatus status;
   final List<PackageModel> packages;
   final String? errorMessage;
+}
 
-  PackageListState copyWith({
-    PackageListStatus? status,
-    List<PackageModel>? packages,
-    String? errorMessage,
-  }) {
-    return PackageListState(
-      status: status ?? this.status,
-      packages: packages ?? this.packages,
-      errorMessage: errorMessage,
-    );
+class CatalogPackageMatch {
+  const CatalogPackageMatch(this.model, this.index);
+
+  final PackageModel model;
+  final int index;
+}
+
+class PackageListState {
+  PackageListState({Map<PackageCatalog, PackageCatalogSnapshot>? catalogs})
+      : catalogs = catalogs ??
+            {
+              for (final catalog in PackageCatalog.values)
+                catalog: const PackageCatalogSnapshot(),
+            };
+
+  final Map<PackageCatalog, PackageCatalogSnapshot> catalogs;
+
+  PackageCatalogSnapshot of(PackageCatalog catalog) =>
+      catalogs[catalog] ?? const PackageCatalogSnapshot();
+
+  /// CG-NET rows. The home strip reads this list.
+  List<PackageModel> get packages => of(PackageCatalog.cgNet).packages;
+
+  PackageListStatus get status => of(PackageCatalog.cgNet).status;
+
+  String? get errorMessage => of(PackageCatalog.cgNet).errorMessage;
+
+  bool get isAnyLoading => catalogs.values.any(
+        (snapshot) => snapshot.status == PackageListStatus.loading,
+      );
+
+  PackageListState replace(
+    PackageCatalog catalog,
+    PackageCatalogSnapshot snapshot,
+  ) {
+    return PackageListState(catalogs: {...catalogs, catalog: snapshot});
+  }
+
+  CatalogPackageMatch? find(String id, {String? catalog}) {
+    final preferred = PackageCatalog.tryParse(catalog);
+    final order = [
+      if (preferred != null) preferred,
+      ...PackageCatalog.values.where((item) => item != preferred),
+    ];
+    for (final item in order) {
+      final list = of(item).packages;
+      for (var i = 0; i < list.length; i++) {
+        if (list[i].id == id) return CatalogPackageMatch(list[i], i);
+      }
+    }
+    return null;
   }
 }
 
+class _LoadOutcome {
+  const _LoadOutcome({this.offlineKept = false, this.offlineFailed = false});
+
+  final bool offlineKept;
+  final bool offlineFailed;
+}
+
 class PackageListController extends StateNotifier<PackageListState> {
-  PackageListController(this._repository) : super(const PackageListState()) {
+  PackageListController(this._repository) : super(PackageListState()) {
     load();
   }
 
   final PackageListRepository _repository;
 
-  /// Returns true when a refresh kept the current list because the network
+  /// Returns true when a refresh kept a current list because the network
   /// could not be reached.
   Future<bool> load({bool silent = false, bool rethrowOffline = false}) async {
-    final keep = silent && state.packages.isNotEmpty;
+    final outcomes = await Future.wait([
+      for (final catalog in PackageCatalog.values)
+        _loadCatalog(catalog, silent: silent),
+    ]);
+    if (rethrowOffline &&
+        outcomes.any((item) => item.offlineFailed || item.offlineKept)) {
+      throw const ApiException(ApiFailure.offline);
+    }
+    return outcomes.any((item) => item.offlineKept);
+  }
+
+  Future<_LoadOutcome> _loadCatalog(
+    PackageCatalog catalog, {
+    required bool silent,
+  }) async {
+    final current = state.of(catalog);
+    final keep = silent && current.packages.isNotEmpty;
     if (!keep) {
-      state = state.copyWith(status: PackageListStatus.loading);
+      state = state.replace(catalog, const PackageCatalogSnapshot());
     }
     try {
-      final packages = await _repository.fetchPackages();
-      if (packages.isEmpty) {
-        state = state.copyWith(
-          status: PackageListStatus.empty,
-          packages: const [],
-        );
-      } else {
-        state = state.copyWith(
-          status: PackageListStatus.data,
+      final packages = await _repository.fetchCatalog(catalog);
+      state = state.replace(
+        catalog,
+        PackageCatalogSnapshot(
+          status: packages.isEmpty
+              ? PackageListStatus.empty
+              : PackageListStatus.data,
           packages: packages,
-        );
-      }
-      return false;
-    } on ApiException catch (e) {
-      final offline = isUnreachableError(e);
-      if (keep && offline) {
-        if (rethrowOffline) throw const ApiException(ApiFailure.offline);
-        return true;
-      }
-      state = state.copyWith(
-        status: PackageListStatus.error,
-        errorMessage: storedApiMessage(e, messageKeyOnly: true),
+        ),
       );
-      if (rethrowOffline && offline) {
-        throw const ApiException(ApiFailure.offline);
-      }
-      return false;
-    } catch (e) {
-      state = state.copyWith(
-        status: PackageListStatus.error,
-        errorMessage: e.toString(),
+      return const _LoadOutcome();
+    } on ApiException catch (error) {
+      final offline = isUnreachableError(error);
+      if (keep && offline) return const _LoadOutcome(offlineKept: true);
+      state = state.replace(
+        catalog,
+        PackageCatalogSnapshot(
+          status: PackageListStatus.error,
+          errorMessage: storedApiMessage(error, messageKeyOnly: true),
+        ),
       );
-      return false;
+      return _LoadOutcome(offlineFailed: offline);
+    } catch (error) {
+      state = state.replace(
+        catalog,
+        PackageCatalogSnapshot(
+          status: PackageListStatus.error,
+          errorMessage: error.toString(),
+        ),
+      );
+      return const _LoadOutcome();
     }
   }
 }

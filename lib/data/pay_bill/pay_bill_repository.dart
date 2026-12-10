@@ -96,7 +96,11 @@ class PayBillReceipt {
     this.productName = '',
     this.productId = '',
     this.productSpeed = '',
+    this.productLine = '',
+    this.monthCycle = 0,
+    this.monthCycleUnit = '',
     this.customerName = '',
+    this.endTime = '',
     String? remark,
     this.createdAt,
   }) : remark = remark ?? '';
@@ -110,7 +114,11 @@ class PayBillReceipt {
   final String productName;
   final String productId;
   final String productSpeed;
+  final String productLine;
+  final int monthCycle;
+  final String monthCycleUnit;
   final String customerName;
+  final String endTime;
   final String remark;
   final DateTime? createdAt;
 
@@ -131,7 +139,11 @@ class PayBillReceipt {
       productName: package['product_name']?.toString() ?? '',
       productId: package['product_id']?.toString() ?? '',
       productSpeed: package['product_speed']?.toString() ?? '',
-      customerName: _text(data['customer_name']),
+      productLine: package['product_line']?.toString() ?? '',
+      monthCycle: _num(package['month_cycle']).round(),
+      monthCycleUnit: package['month_cycle_unit']?.toString() ?? '',
+      customerName: _text(data['customer_name'] ?? data['account_name']),
+      endTime: _text(data['end_time']),
       remark: _text(data['remark']),
       createdAt: _parseTime(data['confirmed_at'] ?? data['created_at']),
     );

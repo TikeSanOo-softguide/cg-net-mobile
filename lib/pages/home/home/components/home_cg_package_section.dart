@@ -10,7 +10,9 @@ import '../../../../core/theme/app_colors/app_colors.dart';
 import '../../../../core/theme/app_style/app_style.dart';
 import '../../../../core/theme/app_theme/app_theme.dart';
 import '../../../../models/package_model/package_model.dart';
-import '../../../package/components/luxury_package_card.dart';
+import '../../../package/package_allowance.dart';
+import '../../../package/package_list/package_catalog.dart';
+import '../../../package/package_color.dart';
 import '../../../package/package_list/package_list_controller.dart';
 
 /// Special Packages For You — wide, short plan cards in a horizontal row.
@@ -115,14 +117,14 @@ class _WidePlanCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final accent = LuxuryPackageCard.accentAt(index);
-    final speed = model.speed.trim();
-    final speedText =
-        speed.toLowerCase().contains('mbps') ? speed : '$speed Mbps';
-    final speedParts = speedText.split(RegExp(r'\s+'));
-    final speedValue = speedParts.isEmpty ? '' : speedParts.first;
-    final speedUnit =
-        speedParts.length > 1 ? speedParts.sublist(1).join(' ') : '';
+    final accent = PackageColor.resolve(
+      hex: model.displayColor,
+      fallbackIndex: index,
+    );
+    final allowance = PackageAllowance.forProduct(
+      totalData: model.dataLimit,
+      speed: model.speed,
+    );
     final cycle = [
       if (model.termMonths != null) '${model.termMonths}',
       model.billingCycle.trim(),
@@ -135,6 +137,7 @@ class _WidePlanCard extends StatelessWidget {
       context.pushNamed(
         RouteNames.packageDetail,
         pathParameters: {'id': model.id},
+        queryParameters: {'catalog': PackageCatalog.cgNet.name},
       );
     }
 
@@ -147,192 +150,192 @@ class _WidePlanCard extends StatelessWidget {
         behavior: HitTestBehavior.opaque,
         onTap: open,
         child: Stack(
-            children: [
-              Positioned.fill(
-                child: IgnorePointer(
-                  child: CustomPaint(
-                    painter: _HomeWavePainter(color: accent),
-                  ),
+          children: [
+            Positioned.fill(
+              child: IgnorePointer(
+                child: CustomPaint(
+                  painter: _HomeWavePainter(color: accent),
                 ),
               ),
-              Padding(
-                padding: const EdgeInsets.only(bottom: 18),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    Padding(
-                      padding: const EdgeInsets.fromLTRB(16, 16, 14, 0),
-                      child: Row(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Expanded(
-                            child: Row(
-                              children: [
-                                Flexible(
-                                  child: DecoratedBox(
-                                    decoration: BoxDecoration(
-                                      color: accent.withValues(alpha: 0.12),
-                                      borderRadius: BorderRadius.circular(8),
+            ),
+            Padding(
+              padding: const EdgeInsets.only(bottom: 18),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(16, 16, 14, 0),
+                    child: Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Expanded(
+                          child: Row(
+                            children: [
+                              Flexible(
+                                child: DecoratedBox(
+                                  decoration: BoxDecoration(
+                                    color: accent.withValues(alpha: 0.12),
+                                    borderRadius: BorderRadius.circular(8),
+                                  ),
+                                  child: Padding(
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 8,
+                                      vertical: 3,
                                     ),
-                                    child: Padding(
-                                      padding: const EdgeInsets.symmetric(
-                                        horizontal: 8,
-                                        vertical: 3,
-                                      ),
-                                      child: Text(
-                                        productLine,
-                                        maxLines: 1,
-                                        overflow: TextOverflow.ellipsis,
-                                        style: AppTheme.english(
-                                          fontSize: 12,
-                                          fontWeight: FontWeight.w600,
-                                          color: accent,
-                                          height: 1,
-                                        ),
+                                    child: Text(
+                                      productLine,
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: AppTheme.english(
+                                        fontSize: 12,
+                                        fontWeight: FontWeight.w600,
+                                        color: accent,
+                                        height: 1,
                                       ),
                                     ),
                                   ),
                                 ),
-                              ],
-                            ),
+                              ),
+                            ],
                           ),
-                          const SizedBox(width: 8),
+                        ),
+                        const SizedBox(width: 8),
+                        Row(
+                          mainAxisSize: MainAxisSize.min,
+                          crossAxisAlignment: CrossAxisAlignment.baseline,
+                          textBaseline: TextBaseline.alphabetic,
+                          children: [
+                            Text(
+                              '${model.price}',
+                              maxLines: 1,
+                              style: AppTheme.english(
+                                fontSize: 24,
+                                fontWeight: FontWeight.w800,
+                                color: accent,
+                                height: 1,
+                                letterSpacing: -0.5,
+                              ),
+                            ),
+                            if (period.isNotEmpty)
+                              Text(
+                                period,
+                                maxLines: 1,
+                                style: AppTheme.english(
+                                  fontSize: 12,
+                                  fontWeight: FontWeight.w700,
+                                  color: accent,
+                                  height: 1,
+                                ),
+                              ),
+                          ],
+                        ),
+                      ],
+                    ),
+                  ),
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(16, 8, 72, 0),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        if (allowance != null)
                           Row(
-                            mainAxisSize: MainAxisSize.min,
                             crossAxisAlignment: CrossAxisAlignment.baseline,
                             textBaseline: TextBaseline.alphabetic,
                             children: [
-                              Text(
-                                '${model.price}',
-                                maxLines: 1,
-                                style: AppTheme.english(
-                                  fontSize: 24,
-                                  fontWeight: FontWeight.w800,
-                                  color: accent,
-                                  height: 1,
-                                  letterSpacing: -0.5,
+                              Flexible(
+                                child: Text(
+                                  allowance.value,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: AppTheme.english(
+                                    fontSize: 28,
+                                    fontWeight: FontWeight.w800,
+                                    color: accent,
+                                    height: 1,
+                                  ),
                                 ),
                               ),
-                              if (period.isNotEmpty)
+                              if (allowance.unit.isNotEmpty) ...[
+                                const SizedBox(width: 5),
                                 Text(
-                                  period,
-                                  maxLines: 1,
+                                  allowance.unit,
                                   style: AppTheme.english(
-                                    fontSize: 12,
+                                    fontSize: 14,
                                     fontWeight: FontWeight.w700,
                                     color: accent,
                                     height: 1,
                                   ),
                                 ),
+                              ],
                             ],
                           ),
-                        ],
-                      ),
-                    ),
-                    Padding(
-                      padding: const EdgeInsets.fromLTRB(16, 8, 72, 0),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          if (speedValue.isNotEmpty)
-                            Row(
-                              crossAxisAlignment: CrossAxisAlignment.baseline,
-                              textBaseline: TextBaseline.alphabetic,
-                              children: [
-                                Flexible(
-                                  child: Text(
-                                    speedValue,
-                                    maxLines: 1,
-                                    overflow: TextOverflow.ellipsis,
-                                    style: AppTheme.english(
-                                      fontSize: 28,
-                                      fontWeight: FontWeight.w800,
-                                      color: accent,
-                                      height: 1,
-                                    ),
-                                  ),
-                                ),
-                                if (speedUnit.isNotEmpty) ...[
-                                  const SizedBox(width: 5),
-                                  Text(
-                                    speedUnit,
-                                    style: AppTheme.english(
-                                      fontSize: 14,
-                                      fontWeight: FontWeight.w700,
-                                      color: accent,
-                                      height: 1,
-                                    ),
-                                  ),
-                                ],
-                              ],
-                            ),
-                          Padding(
-                            padding: EdgeInsets.only(
-                              top: speedValue.isNotEmpty ? 15 : 0,
-                            ),
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                for (var i = 0; i < 2; i++) ...[
-                                  if (i > 0) const SizedBox(height: 6),
-                                  Row(
-                                    crossAxisAlignment: CrossAxisAlignment.center,
-                                    children: [
-                                      Container(
-                                        width: 6,
-                                        height: 6,
-                                        decoration: BoxDecoration(
-                                          color: accent,
-                                          shape: BoxShape.circle,
-                                        ),
-                                      ),
-                                      const SizedBox(width: 6),
-                                      Expanded(
-                                        child: Text(
-                                          i == 0
-                                              ? 'package.feature_unlimited'.tr()
-                                              : 'package.feature_speed'.tr(),
-                                          maxLines: 1,
-                                          overflow: TextOverflow.ellipsis,
-                                          style: AppTheme.english(
-                                            fontSize: 14,
-                                            fontWeight: FontWeight.w500,
-                                            color: const Color(0xFF6B7280),
-                                            height: 1.2,
-                                          ),
-                                        ),
-                                      ),
-                                    ],
-                                  ),
-                                ],
-                              ],
-                            ),
+                        Padding(
+                          padding: EdgeInsets.only(
+                            top: allowance != null ? 15 : 0,
                           ),
-                        ],
-                      ),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              for (var i = 0; i < 2; i++) ...[
+                                if (i > 0) const SizedBox(height: 6),
+                                Row(
+                                  crossAxisAlignment: CrossAxisAlignment.center,
+                                  children: [
+                                    Container(
+                                      width: 6,
+                                      height: 6,
+                                      decoration: BoxDecoration(
+                                        color: accent,
+                                        shape: BoxShape.circle,
+                                      ),
+                                    ),
+                                    const SizedBox(width: 6),
+                                    Expanded(
+                                      child: Text(
+                                        i == 0
+                                            ? 'package.feature_unlimited'.tr()
+                                            : 'package.feature_speed'.tr(),
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: AppTheme.english(
+                                          fontSize: 14,
+                                          fontWeight: FontWeight.w500,
+                                          color: const Color(0xFF6B7280),
+                                          height: 1.2,
+                                        ),
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ],
+                            ],
+                          ),
+                        ),
+                      ],
                     ),
-                  ],
-                ),
+                  ),
+                ],
               ),
-              Positioned(
-                right: 12,
-                bottom: 12,
-                child: GestureDetector(
-                  onTap: open,
-                  child: Text(
-                    'home.buy_now'.tr().toUpperCase(),
-                    style: AppTheme.english(
-                      fontSize: 10,
-                      fontWeight: FontWeight.w800,
-                      color: Colors.white,
-                      letterSpacing: 0.7,
-                      height: 1,
-                    ),
+            ),
+            Positioned(
+              right: 12,
+              bottom: 12,
+              child: GestureDetector(
+                onTap: open,
+                child: Text(
+                  'home.buy_now'.tr().toUpperCase(),
+                  style: AppTheme.english(
+                    fontSize: 10,
+                    fontWeight: FontWeight.w800,
+                    color: Colors.white,
+                    letterSpacing: 0.7,
+                    height: 1,
                   ),
                 ),
               ),
-            ],
-          ),
+            ),
+          ],
+        ),
       ),
     );
   }

@@ -101,12 +101,14 @@ class HomePinnedBar extends StatelessWidget {
     required this.username,
     required this.phone,
     required this.broadbandAccount,
+    this.usernameLoading = false,
     this.accountLoading = false,
   });
 
   final String username;
   final String phone;
   final String broadbandAccount;
+  final bool usernameLoading;
   final bool accountLoading;
 
   static const double _padTop = 14;
@@ -158,16 +160,20 @@ class HomePinnedBar extends StatelessWidget {
                       mainAxisAlignment: MainAxisAlignment.center,
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Text(
-                          username.isNotEmpty ? username : '—',
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: AppTheme.english(
-                            color: AppColors.onPrimary.withValues(alpha: 0.82),
-                            fontSize: 11,
-                            fontWeight: FontWeight.w500,
-                          ),
-                        ),
+                        usernameLoading
+                            ? const _OnPrimaryShimmer(width: 96, height: 11)
+                            : Text(
+                                username.isNotEmpty ? username : '—',
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: AppTheme.english(
+                                  color: AppColors.onPrimary.withValues(
+                                    alpha: 0.82,
+                                  ),
+                                  fontSize: 11,
+                                  fontWeight: FontWeight.w500,
+                                ),
+                              ),
                         const SizedBox(height: 2),
                         accountLoading
                             ? const _OnPrimaryShimmer(width: 128, height: 14)

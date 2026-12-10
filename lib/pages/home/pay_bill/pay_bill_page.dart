@@ -67,7 +67,7 @@ class _FavoriteAccount {
   }
 }
 
-enum _PayStep { account, term, confirm, pay }
+enum _PayStep { account, term, confirm }
 
 class _PayBillPageState extends ConsumerState<PayBillPage> {
   static const _favoritesKey = 'pay_bill_favorites_v1';
@@ -356,52 +356,32 @@ class _PayBillPageState extends ConsumerState<PayBillPage> {
         );
         ref.invalidate(userProfileProvider);
         ref.invalidate(cachedUserProfileProvider);
-        final review = PayBillResult.isReviewStatus(paid.status);
-        final processing = PayBillResult.isProcessingStatus(paid.status);
         final note = paid.remark.trim().isNotEmpty
             ? paid.remark.trim()
             : _remark.text.trim();
-        final result = review
-            ? PayBillResult.review(
-                amountPoints: paid.amountPoints,
-                account: paid.account,
-                serviceType: paid.serviceType,
-                productLabel: paid.productLabel,
-                speed: paid.productSpeed,
-                transactionId: paid.transactionNo,
-                orderNo: paid.orderNo,
-                occurredAt: paid.createdAt,
-                remark: note,
-              )
-            : processing
-                ? PayBillResult.processing(
-                    amountPoints: paid.amountPoints,
-                    account: paid.account,
-                    serviceType: paid.serviceType,
-                    productLabel: paid.productLabel,
-                    speed: paid.productSpeed,
-                    transactionId: paid.transactionNo,
-                    orderNo: paid.orderNo,
-                    occurredAt: paid.createdAt,
-                    remark: note,
-                  )
-                : PayBillResult.success(
-                    amountPoints: paid.amountPoints,
-                    account: paid.account,
-                    serviceType: paid.serviceType,
-                    productLabel: paid.productLabel,
-                    speed: paid.productSpeed,
-                    transactionId: paid.transactionNo,
-                    orderNo: paid.orderNo,
-                    occurredAt: paid.createdAt,
-                    remark: note,
-                  );
+        final result = PayBillResult.fromPayment(
+          status: paid.status,
+          amountPoints: paid.amountPoints,
+          account: paid.account,
+          serviceType: paid.serviceType,
+          productLabel: paid.productLabel,
+          speed: paid.productSpeed,
+          transactionId: paid.transactionNo,
+          orderNo: paid.orderNo,
+          occurredAt: paid.createdAt,
+          remark: note,
+          accountName: paid.customerName,
+          packageType: paid.productLine.trim().isNotEmpty
+              ? paid.productLine
+              : paid.productName,
+          monthCycle: paid.monthCycle,
+          monthCycleUnit: paid.monthCycleUnit,
+          endTime: paid.endTime.trim().isNotEmpty
+              ? paid.endTime
+              : (_quote?.endTime ?? ''),
+        );
         context.pushReplacementNamed(
-          review
-              ? RouteNames.payBillReview
-              : processing
-                  ? RouteNames.payBillProcessing
-                  : RouteNames.payBillSuccess,
+          result.namedRoute,
           extra: result,
         );
         return;
@@ -522,10 +502,6 @@ class _PayBillPageState extends ConsumerState<PayBillPage> {
       setState(() => _step = _PayStep.term);
       return;
     }
-    if (_step == _PayStep.pay) {
-      setState(() => _step = _PayStep.confirm);
-      return;
-    }
     Navigator.of(context).maybePop();
   }
 
@@ -580,16 +556,16 @@ class _PayBillPageState extends ConsumerState<PayBillPage> {
                     onRetry: _loadTerms,
                     onSelectCycle: _selectCycle,
                   )
-                else if (_step == _PayStep.confirm && _quote != null)
+                else if (_step == _PayStep.confirm && _quote != null) ...[
                   _ConfirmCard(
                     quote: _quote!,
                     showFavorite: _payMode == 'other',
                     favorite: _favorite,
                     onFavorite: _toggleFavorite,
-                  )
-                else if (_step == _PayStep.pay && _quote != null) ...[
-                  _PaymentCard(quote: _quote!),
-                  const SizedBox(height: 12),
+                  ),
+                  const SizedBox(height: 8),
+                  const _PayConfirmWarning(),
+                  const SizedBox(height: 8),
                   _RemarkCard(controller: _remark),
                 ],
               ],
@@ -612,8 +588,7 @@ class _PayBillPageState extends ConsumerState<PayBillPage> {
                     label: switch (_step) {
                       _PayStep.account => 'home.pay_bill_check'.tr(),
                       _PayStep.term => 'common.continue'.tr(),
-                      _PayStep.confirm => 'common.continue'.tr(),
-                      _PayStep.pay => 'home.pay_bill_confirm'.tr(),
+                      _PayStep.confirm => 'home.pay_bill_confirm'.tr(),
                     },
                     onPressed: (_checking ||
                             _paying ||
@@ -629,8 +604,6 @@ class _PayBillPageState extends ConsumerState<PayBillPage> {
                               case _PayStep.term:
                                 setState(() => _step = _PayStep.confirm);
                               case _PayStep.confirm:
-                                setState(() => _step = _PayStep.pay);
-                              case _PayStep.pay:
                                 _pay();
                             }
                           },
@@ -1134,21 +1107,22 @@ class _ConfirmCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return PayBillTicket(
+      compact: true,
       label: 'home.pay_bill_outstanding'.tr(),
       amount: quote.outstandingAmount,
       children: [
-        ...payBillAccountLines(quote),
+        ...payBillAccountLines(quote, compact: true),
         if (showFavorite)
           GestureDetector(
             behavior: HitTestBehavior.opaque,
             onTap: () => onFavorite(!favorite),
             child: Padding(
-              padding: const EdgeInsets.symmetric(vertical: 8),
+              padding: const EdgeInsets.only(top: 2, bottom: 4),
               child: Row(
                 children: [
                   Icon(
                     favorite ? Icons.star_rounded : Icons.star_border_rounded,
-                    size: 18,
+                    size: 16,
                     color: AppColors.primary,
                   ),
                   const SizedBox(width: 8),
@@ -1156,7 +1130,7 @@ class _ConfirmCard extends StatelessWidget {
                     child: Text(
                       'home.pay_bill_favorite'.tr(),
                       style: AppTheme.english(
-                        fontSize: 14,
+                        fontSize: 12,
                         fontWeight: FontWeight.w500,
                         color: AppColors.textPrimary,
                       ),
@@ -1167,6 +1141,51 @@ class _ConfirmCard extends StatelessWidget {
             ),
           ),
       ],
+    );
+  }
+}
+
+class _PayConfirmWarning extends StatelessWidget {
+  const _PayConfirmWarning();
+
+  static const _red = Color(0xFFD90000);
+  static const _soft = Color(0xFFFCE6E6);
+
+  @override
+  Widget build(BuildContext context) {
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        color: _soft,
+        borderRadius: BorderRadius.circular(10),
+      ),
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(12, 10, 12, 10),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const Padding(
+              padding: EdgeInsets.only(top: 1),
+              child: Icon(
+                LucideIcons.triangle_alert,
+                size: 15,
+                color: _red,
+              ),
+            ),
+            const SizedBox(width: 8),
+            Expanded(
+              child: Text(
+                'home.pay_bill_confirm_warning'.tr(),
+                style: AppTheme.english(
+                  fontSize: 12,
+                  fontWeight: FontWeight.w600,
+                  color: _red,
+                  height: 1.4,
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
     );
   }
 }
@@ -1241,7 +1260,8 @@ class _RemarkCard extends StatelessWidget {
             maxLines: 3,
             minLines: 2,
             textInputAction: TextInputAction.done,
-            onTapOutside: (event) => FocusManager.instance.primaryFocus?.unfocus(),
+            onTapOutside: (event) =>
+                FocusManager.instance.primaryFocus?.unfocus(),
             cursorColor: AppColors.primary,
             style: AppTheme.english(
               fontSize: 14,
@@ -1287,24 +1307,6 @@ class _RemarkCard extends StatelessWidget {
     );
   }
 }
-
-class _PaymentCard extends StatelessWidget {
-  const _PaymentCard({required this.quote});
-
-  final PayBillQuote quote;
-
-  @override
-  Widget build(BuildContext context) {
-    return PayBillTicket(
-      label: 'home.pay_bill_amount'.tr(),
-      amount: quote.outstandingAmount,
-      children: [
-        ...payBillAccountLines(quote),
-      ],
-    );
-  }
-}
-
 
 String _payBillFailureBody(Object error) {
   if (error is ApiException && error.code == MessageCodes.ftthRefunded) {

@@ -225,6 +225,7 @@ class _HomePageState extends ConsumerState<HomePage> {
                       : profileSettled
                           ? '—'
                           : '',
+                  usernameLoading: username.isEmpty && !profileSettled,
                   accountLoading: phone.isEmpty && !profileSettled,
                   broadbandAccount: broadbandAccount,
                 ),

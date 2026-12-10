@@ -126,6 +126,25 @@ class InstallationRequestDraftNotifier
     extends StateNotifier<InstallationRequestDraft> {
   InstallationRequestDraftNotifier() : super(const InstallationRequestDraft());
 
+  /// New installation with the package list product already chosen.
+  ///
+  /// The form matches [productId] after its catalog loads. Name and phone
+  /// come from the signed-in profile. Address stays blank.
+  void beginForProduct({
+    required UserProfileModel profile,
+    required String serviceType,
+    required String productId,
+  }) {
+    final id = productId.trim();
+    state = InstallationRequestDraft(
+      userId: int.tryParse(profile.id) ?? 0,
+      serviceType: serviceType == 'CG' ? 'CG' : 'FTTH',
+      productId: id.isEmpty ? null : id,
+      fullName: profile.fullName,
+      phone: profile.displayPhone,
+    );
+  }
+
   void begin({
     InstallationApplicationModel? request,
     required UserProfileModel profile,

@@ -36,7 +36,7 @@ class PackageBuySuccessPage extends StatelessWidget {
         result: result,
         onBack: () => _leave(context),
         primaryLabel: 'common.done'.tr(),
-        onPrimary: () => _leave(context),
+        onPrimary: () => context.goNamed(RouteNames.subscriptionDetail),
         showPrimary: showPrimary,
       ),
     );

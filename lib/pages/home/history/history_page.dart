@@ -694,7 +694,8 @@ bool _canOpen(HistoryModel item) {
     'topup' => status == 'completed',
     'wifi_package' =>
       status == 'completed' || status == 'failed' || open,
-    'ftth_bill' || 'cg_bill' => status == 'completed' || open,
+    'ftth_bill' || 'cg_bill' =>
+      status == 'completed' || status == 'failed' || open,
     'refund' || 'adjustment' || 'adjust' => true,
     _ => false,
   };
@@ -813,50 +814,27 @@ Future<void> _openDetail(
   }
 
   if (type == 'ftth_bill' || type == 'cg_bill') {
-    final review = PayBillResult.isReviewStatus(status);
-    final processing = PayBillResult.isProcessingStatus(status);
-    final result = review
-        ? PayBillResult.review(
-            amountPoints: amount,
-            account: detail.account,
-            serviceType: detail.serviceType,
-            productLabel: detail.productName,
-            speed: detail.productSpeed,
-            transactionId: transactionId,
-            orderNo: detail.orderNo,
-            occurredAt: detail.createdAt,
-            remark: detail.remark,
-          )
-        : processing
-            ? PayBillResult.processing(
-                amountPoints: amount,
-                account: detail.account,
-                serviceType: detail.serviceType,
-                productLabel: detail.productName,
-                speed: detail.productSpeed,
-                transactionId: transactionId,
-                orderNo: detail.orderNo,
-                occurredAt: detail.createdAt,
-                remark: detail.remark,
-              )
-            : PayBillResult.success(
-                amountPoints: amount,
-                account: detail.account,
-                serviceType: detail.serviceType,
-                productLabel: detail.productName,
-                speed: detail.productSpeed,
-                transactionId: transactionId,
-                orderNo: detail.orderNo,
-                occurredAt: detail.createdAt,
-                remark: detail.remark,
-              );
-    final route = review
-        ? RouteNames.payBillReview
-        : processing
-            ? RouteNames.payBillProcessing
-            : RouteNames.payBillSuccess;
+    final result = PayBillResult.fromPayment(
+      status: status,
+      amountPoints: amount,
+      account: detail.account,
+      serviceType: detail.serviceType,
+      productLabel: detail.productName,
+      speed: detail.productSpeed,
+      transactionId: transactionId,
+      orderNo: detail.orderNo,
+      occurredAt: detail.createdAt,
+      remark: detail.remark,
+      accountName: detail.accountName,
+      packageType: detail.productLine.trim().isNotEmpty
+          ? detail.productLine
+          : detail.productName,
+      monthCycle: int.tryParse(detail.monthCycle) ?? 0,
+      monthCycleUnit: detail.monthCycleUnit,
+      endTime: detail.endTime,
+    );
     await context.pushNamed(
-      route,
+      result.namedRoute,
       extra: result,
       queryParameters: const {'hideDone': '1'},
     );

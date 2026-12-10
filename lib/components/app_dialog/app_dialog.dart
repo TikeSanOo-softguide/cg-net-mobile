@@ -4,7 +4,9 @@ import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import '../../core/network/api_error_text.dart';
 import '../../core/theme/app_colors/app_colors.dart';
+import '../../core/theme/app_style/app_style.dart';
 import '../../core/theme/app_theme/app_theme.dart';
 import '../offline_status_content/offline_status_content.dart';
 
@@ -727,19 +729,34 @@ class _AppPasswordDialog extends StatefulWidget {
   State<_AppPasswordDialog> createState() => _AppPasswordDialogState();
 }
 
-class _AppPasswordDialogState extends State<_AppPasswordDialog> {
+class _AppPasswordDialogState extends State<_AppPasswordDialog>
+    with SingleTickerProviderStateMixin {
   static const _pinLength = 6;
 
   late final List<TextEditingController> _controllers;
   late final List<FocusNode> _focusNodes;
+  late final AnimationController _shake;
+  late final Animation<double> _shakeX;
   var _busy = false;
-  var _handlingPin = false;
+  String? _inlineError;
 
   @override
   void initState() {
     super.initState();
     _controllers = List.generate(_pinLength, (_) => TextEditingController());
     _focusNodes = List.generate(_pinLength, (_) => FocusNode());
+    _shake = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 420),
+    );
+    _shakeX = TweenSequence<double>([
+      TweenSequenceItem(tween: Tween(begin: 0, end: -7), weight: 1),
+      TweenSequenceItem(tween: Tween(begin: -7, end: 7), weight: 2),
+      TweenSequenceItem(tween: Tween(begin: 7, end: -5), weight: 2),
+      TweenSequenceItem(tween: Tween(begin: -5, end: 5), weight: 2),
+      TweenSequenceItem(tween: Tween(begin: 5, end: -3), weight: 2),
+      TweenSequenceItem(tween: Tween(begin: -3, end: 0), weight: 1),
+    ]).animate(CurvedAnimation(parent: _shake, curve: Curves.easeOut));
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) _focusNodes.first.requestFocus();
     });
@@ -747,6 +764,7 @@ class _AppPasswordDialogState extends State<_AppPasswordDialog> {
 
   @override
   void dispose() {
+    _shake.dispose();
     for (final c in _controllers) {
       c.dispose();
     }
@@ -756,11 +774,22 @@ class _AppPasswordDialogState extends State<_AppPasswordDialog> {
     super.dispose();
   }
 
+  void _playErrorFeedback() {
+    HapticFeedback.mediumImpact();
+    HapticFeedback.vibrate();
+    _shake.forward(from: 0);
+  }
+
+  void _clearInlineError() {
+    if (_inlineError == null) return;
+    setState(() => _inlineError = null);
+  }
+
   String get _pin => _controllers.map((c) => c.text).join();
 
   void _onDigitChanged(int index, String value) {
-    if (_handlingPin) return;
     final digits = value.replaceAll(RegExp(r'\D'), '');
+    _clearInlineError();
     if (digits.length > 1) {
       for (var i = 0; i < _pinLength; i++) {
         _controllers[i].text = i < digits.length ? digits[i] : '';
@@ -782,24 +811,6 @@ class _AppPasswordDialogState extends State<_AppPasswordDialog> {
     if (_pin.length == _pinLength) _submit();
   }
 
-  KeyEventResult _onKey(int index, KeyEvent event) {
-    if (_handlingPin) return KeyEventResult.ignored;
-    if (event is! KeyDownEvent && event is! KeyRepeatEvent) {
-      return KeyEventResult.ignored;
-    }
-    if (event.logicalKey != LogicalKeyboardKey.backspace) {
-      return KeyEventResult.ignored;
-    }
-    if (_controllers[index].text.isEmpty && index > 0) {
-      _handlingPin = true;
-      _controllers[index - 1].text = '';
-      _focusNodes[index - 1].requestFocus();
-      _handlingPin = false;
-      return KeyEventResult.handled;
-    }
-    return KeyEventResult.ignored;
-  }
-
   Future<void> _submit() async {
     final pin = _pin;
     if (pin.length != _pinLength || _busy) return;
@@ -809,14 +820,21 @@ class _AppPasswordDialogState extends State<_AppPasswordDialog> {
       return;
     }
 
-    setState(() => _busy = true);
+    setState(() {
+      _busy = true;
+      _inlineError = null;
+    });
     FocusManager.instance.primaryFocus?.unfocus();
     try {
       await onSubmit(pin);
       if (mounted) Navigator.of(context).pop(pin);
-    } catch (_) {
+    } catch (error) {
       if (!mounted) return;
-      setState(() => _busy = false);
+      setState(() {
+        _busy = false;
+        _inlineError = apiErrorText(error);
+      });
+      _playErrorFeedback();
     }
   }
 
@@ -827,113 +845,141 @@ class _AppPasswordDialogState extends State<_AppPasswordDialog> {
     return PopScope(
       canPop: !_busy,
       child: Dialog(
-      backgroundColor: AppColors.surface,
-      elevation: 0,
-      insetPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 24),
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(_dialogRadius),
-      ),
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(20, 12, 20, 12),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            SizedBox(
-              height: 22,
-              child: Stack(
-                alignment: Alignment.center,
-                children: [
-                  Text(
-                    widget.title,
-                    textAlign: TextAlign.center,
-                    style: const TextStyle(
-                      fontSize: 13,
-                      fontWeight: FontWeight.w500,
-                      height: 1.4,
-                      color: AppColors.textSecondary,
-                    ),
-                  ),
-                  if (!_busy)
-                    Align(
-                      alignment: Alignment.centerRight,
-                      child: GestureDetector(
-                        behavior: HitTestBehavior.opaque,
-                        onTap: () => Navigator.of(context).pop(),
-                        child: const Icon(
-                          Icons.close_rounded,
-                          size: 18,
-                          color: AppColors.textMuted,
-                        ),
+        backgroundColor: AppColors.surface,
+        elevation: 0,
+        insetPadding: const EdgeInsets.symmetric(horizontal: 20, vertical: 24),
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(_dialogRadius),
+        ),
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(20, 12, 20, 12),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              SizedBox(
+                height: 22,
+                child: Stack(
+                  alignment: Alignment.center,
+                  children: [
+                    Text(
+                      widget.title,
+                      textAlign: TextAlign.center,
+                      style: AppTheme.english(
+                        fontSize: 13,
+                        fontWeight: FontWeight.w500,
+                        height: 1.4,
+                        color: AppColors.textSecondary,
                       ),
                     ),
-                ],
+                    if (!_busy)
+                      Align(
+                        alignment: Alignment.centerRight,
+                        child: GestureDetector(
+                          behavior: HitTestBehavior.opaque,
+                          onTap: () => Navigator.of(context).pop(),
+                          child: const Icon(
+                            Icons.close_rounded,
+                            size: 18,
+                            color: AppColors.textMuted,
+                          ),
+                        ),
+                      ),
+                  ],
+                ),
               ),
-            ),
-            if (amount != null) ...[
-              const SizedBox(height: 8),
-              Row(
-                mainAxisAlignment: MainAxisAlignment.center,
-                crossAxisAlignment: CrossAxisAlignment.baseline,
-                textBaseline: TextBaseline.alphabetic,
-                children: [
-                  Text(
-                    NumberFormat('#,##0').format(amount),
-                    style: AppTheme.amount(color: AppColors.primary),
-                  ),
-                  const SizedBox(width: 6),
-                  Text(
-                    'topup.pts'.tr(),
-                    style: const TextStyle(
-                      fontSize: 13,
-                      fontWeight: FontWeight.w600,
-                      color: AppColors.primary,
+              if (amount != null) ...[
+                const SizedBox(height: 8),
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  crossAxisAlignment: CrossAxisAlignment.baseline,
+                  textBaseline: TextBaseline.alphabetic,
+                  children: [
+                    Text(
+                      NumberFormat('#,##0').format(amount),
+                      style: AppTheme.amount(color: AppColors.primary),
                     ),
+                    const SizedBox(width: 6),
+                    Text(
+                      'topup.pts'.tr(),
+                      style: AppTheme.english(
+                        fontSize: 13,
+                        fontWeight: FontWeight.w600,
+                        color: AppColors.primary,
+                      ),
+                    ),
+                  ],
+                ),
+              ],
+              const SizedBox(height: 16),
+              IgnorePointer(
+                ignoring: _busy,
+                child: AnimatedBuilder(
+                  animation: _shakeX,
+                  builder: (context, child) {
+                    return Transform.translate(
+                      offset: Offset(_shakeX.value, 0),
+                      child: child,
+                    );
+                  },
+                  child: LayoutBuilder(
+                    builder: (context, constraints) {
+                      const gap = 8.0;
+                      final box =
+                          ((constraints.maxWidth - gap * (_pinLength - 1)) /
+                                  _pinLength)
+                              .clamp(0.0, 56.0);
+                      return Row(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          for (var i = 0; i < _pinLength; i++) ...[
+                            if (i > 0) const SizedBox(width: gap),
+                            _AppPinBox(
+                              size: box,
+                              hasError: _inlineError != null,
+                              controller: _controllers[i],
+                              focusNode: _focusNodes[i],
+                              onChanged: (v) => _onDigitChanged(i, v),
+                            ),
+                          ],
+                        ],
+                      );
+                    },
                   ),
-                ],
+                ),
+              ),
+              SizedBox(
+                height: AppStyle.errorSlotHeight,
+                child: _inlineError == null
+                    ? null
+                    : Align(
+                        alignment: Alignment.center,
+                        child: Text(
+                          _inlineError!,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          textAlign: TextAlign.center,
+                          style: AppTheme.english(
+                            fontSize: AppStyle.fontError,
+                            fontWeight: FontWeight.w500,
+                            color: AppColors.error,
+                            height: 1.2,
+                          ),
+                        ),
+                      ),
+              ),
+              Text(
+                widget.body,
+                textAlign: TextAlign.center,
+                style: AppTheme.english(
+                  fontSize: 12,
+                  fontWeight: FontWeight.w400,
+                  height: 1.4,
+                  color: AppColors.textMuted,
+                ),
               ),
             ],
-            const SizedBox(height: 16),
-            IgnorePointer(
-              ignoring: _busy,
-              child: LayoutBuilder(
-                builder: (context, constraints) {
-                  const gap = 8.0;
-                  final box =
-                      ((constraints.maxWidth - gap * (_pinLength - 1)) /
-                              _pinLength)
-                          .clamp(0.0, 56.0);
-                  return Row(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: [
-                      for (var i = 0; i < _pinLength; i++) ...[
-                        if (i > 0) const SizedBox(width: gap),
-                        _AppPinBox(
-                          size: box,
-                          controller: _controllers[i],
-                          focusNode: _focusNodes[i],
-                          onChanged: (v) => _onDigitChanged(i, v),
-                          onKeyEvent: (event) => _onKey(i, event),
-                        ),
-                      ],
-                    ],
-                  );
-                },
-              ),
-            ),
-            const SizedBox(height: 16),
-            Text(
-              widget.body,
-              textAlign: TextAlign.center,
-              style: const TextStyle(
-                fontSize: 12,
-                fontWeight: FontWeight.w400,
-                height: 1.4,
-                color: AppColors.textMuted,
-              ),
-            ),
-          ],
+          ),
         ),
-      ),
       ),
     );
   }
@@ -945,14 +991,14 @@ class _AppPinBox extends StatefulWidget {
     required this.controller,
     required this.focusNode,
     required this.onChanged,
-    required this.onKeyEvent,
+    this.hasError = false,
   });
 
   final double size;
+  final bool hasError;
   final TextEditingController controller;
   final FocusNode focusNode;
   final ValueChanged<String> onChanged;
-  final KeyEventResult Function(KeyEvent event) onKeyEvent;
 
   @override
   State<_AppPinBox> createState() => _AppPinBoxState();
@@ -979,7 +1025,11 @@ class _AppPinBoxState extends State<_AppPinBox> {
   Widget build(BuildContext context) {
     final focused = widget.focusNode.hasFocus;
     final fontSize = widget.size >= 48 ? 22.0 : 18.0;
-    final borderColor = focused ? AppColors.primary : AppColors.paperBorder;
+    final borderColor = widget.hasError
+        ? AppColors.error
+        : focused
+            ? AppColors.primary
+            : AppColors.paperBorder;
 
     return SizedBox(
       width: widget.size,
@@ -992,14 +1042,10 @@ class _AppPinBoxState extends State<_AppPinBox> {
           borderRadius: BorderRadius.circular(8),
           border: Border.all(
             color: borderColor,
-            width: focused ? 1.5 : 1,
+            width: widget.hasError || focused ? 1.5 : 1,
           ),
         ),
-        child: Focus(
-          canRequestFocus: false,
-          skipTraversal: true,
-          onKeyEvent: (node, event) => widget.onKeyEvent(event),
-          child: TextField(
+        child: TextField(
           controller: widget.controller,
           focusNode: widget.focusNode,
           textAlign: TextAlign.center,
@@ -1008,11 +1054,11 @@ class _AppPinBoxState extends State<_AppPinBox> {
           textInputAction: TextInputAction.next,
           obscureText: true,
           obscuringCharacter: '•',
+          maxLength: 1,
           showCursor: true,
           cursorColor: AppColors.primary,
           cursorWidth: 2,
           cursorHeight: fontSize,
-          enableInteractiveSelection: false,
           style: AppTheme.english(
             fontSize: fontSize,
             fontWeight: FontWeight.w700,
@@ -1041,7 +1087,6 @@ class _AppPinBoxState extends State<_AppPinBox> {
             }
             widget.onChanged(digit);
           },
-          ),
         ),
       ),
     );

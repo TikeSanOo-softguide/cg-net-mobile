@@ -18,7 +18,9 @@ class HistoryModel {
     this.orderNo = '',
     this.remark = '',
     this.productName = '',
+    this.productLine = '',
     this.productSpeed = '',
+    this.endTime = '',
     this.totalData = '',
     this.monthCycle = '',
     this.monthCycleUnit = '',
@@ -42,7 +44,9 @@ class HistoryModel {
   final String orderNo;
   final String remark;
   final String productName;
+  final String productLine;
   final String productSpeed;
+  final String endTime;
   final String totalData;
   final String monthCycle;
   final String monthCycleUnit;
@@ -95,12 +99,17 @@ class HistoryModel {
       descriptionCode:
           descriptionCode.isNotEmpty ? descriptionCode : (statusCode ?? ''),
       account: json['account']?.toString() ?? '',
-      accountName: json['account_name']?.toString().trim() ?? '',
+      accountName: (json['account_name'] ?? json['customer_name'])
+              ?.toString()
+              .trim() ??
+          '',
       serviceType: json['service_type']?.toString() ?? '',
       orderNo: json['order_no']?.toString() ?? '',
       remark: remark,
       productName: packageName,
+      productLine: packageMap['product_line']?.toString().trim() ?? '',
       productSpeed: productSpeed,
+      endTime: json['end_time']?.toString().trim() ?? '',
       totalData: totalData,
       monthCycle: packageMap['month_cycle']?.toString().trim() ?? '',
       monthCycleUnit: packageMap['month_cycle_unit']?.toString().trim() ?? '',

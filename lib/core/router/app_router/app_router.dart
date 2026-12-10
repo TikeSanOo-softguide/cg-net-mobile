@@ -24,6 +24,7 @@ import '../../../pages/home/top_up/top_up_page.dart';
 import '../../../pages/home/top_up/top_up_result.dart';
 import '../../../pages/home/history/wallet_ledger_result.dart';
 import '../../../pages/home/history/wallet_ledger_result_page.dart';
+import '../../../pages/home/pay_bill/pay_bill_failure_page.dart';
 import '../../../pages/home/pay_bill/pay_bill_processing_page.dart';
 import '../../../pages/home/pay_bill/pay_bill_result.dart';
 import '../../../pages/home/pay_bill/pay_bill_review_page.dart';
@@ -285,7 +286,10 @@ final appRouterProvider = Provider<GoRouter>((ref) {
           final id = state.pathParameters['id'] ?? '';
           return slidePage(
             key: state.pageKey,
-            child: PackageDetailPage(packageId: id),
+            child: PackageDetailPage(
+              packageId: id,
+              catalog: state.uri.queryParameters['catalog'],
+            ),
           );
         },
       ),
@@ -388,6 +392,25 @@ final appRouterProvider = Provider<GoRouter>((ref) {
             key: state.pageKey,
             child: child,
           );
+        },
+      ),
+      GoRoute(
+        path: RoutePaths.payBillFailure,
+        name: RouteNames.payBillFailure,
+        parentNavigatorKey: _rootNavigatorKey,
+        pageBuilder: (context, state) {
+          final result = state.extra;
+          final Widget child;
+          if (result is! PayBillResult ||
+              result.status != PayBillTxnStatus.failure) {
+            child = const NotFoundPage();
+          } else {
+            child = PayBillFailurePage(
+              result: result,
+              showPrimary: state.uri.queryParameters['hideDone'] != '1',
+            );
+          }
+          return slidePage(key: state.pageKey, child: child);
         },
       ),
       GoRoute(
