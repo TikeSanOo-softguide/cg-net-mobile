@@ -20,9 +20,7 @@ import '../../../pages/home/bind_broadband/bind_broadband_page.dart';
 import '../../../pages/home/home/home_page.dart';
 import '../../../pages/home/subscription_detail/subscription_detail_page.dart';
 import '../../../pages/home/service_placeholder/service_placeholder_page.dart';
-import '../../../pages/home/top_up/top_up_failure_page.dart';
 import '../../../pages/home/top_up/top_up_page.dart';
-import '../../../pages/home/top_up/top_up_pending_page.dart';
 import '../../../pages/home/top_up/top_up_result.dart';
 import '../../../pages/home/history/wallet_ledger_result.dart';
 import '../../../pages/home/history/wallet_ledger_result_page.dart';
@@ -232,44 +230,6 @@ final appRouterProvider = Provider<GoRouter>((ref) {
             key: state.pageKey,
             child: child,
           );
-        },
-      ),
-      GoRoute(
-        path: RoutePaths.topUpFailure,
-        name: RouteNames.topUpFailure,
-        parentNavigatorKey: _rootNavigatorKey,
-        pageBuilder: (context, state) {
-          final result = state.extra;
-          final Widget child;
-          if (result is! TopUpResult ||
-              result.status != TopUpTxnStatus.failure) {
-            child = const NotFoundPage();
-          } else {
-            child = TopUpFailurePage(
-              result: result,
-              showPrimary: state.uri.queryParameters['hideDone'] != '1',
-            );
-          }
-          return slidePage(key: state.pageKey, child: child);
-        },
-      ),
-      GoRoute(
-        path: RoutePaths.topUpPending,
-        name: RouteNames.topUpPending,
-        parentNavigatorKey: _rootNavigatorKey,
-        pageBuilder: (context, state) {
-          final result = state.extra;
-          final Widget child;
-          if (result is! TopUpResult ||
-              result.status != TopUpTxnStatus.pending) {
-            child = const NotFoundPage();
-          } else {
-            child = TopUpPendingPage(
-              result: result,
-              showPrimary: state.uri.queryParameters['hideDone'] != '1',
-            );
-          }
-          return slidePage(key: state.pageKey, child: child);
         },
       ),
       GoRoute(

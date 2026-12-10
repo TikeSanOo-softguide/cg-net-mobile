@@ -1,6 +1,8 @@
 Flaticon free icons (PNG) used under Flaticon license.
 Downloaded for CG-NET Support / Help UI.
 
-- robot: robot_2593635 — https://www.flaticon.com/free-icon/robot_2593635
+- robot (chat): robot_2593635 — https://www.flaticon.com/free-icon/robot_2593635
+- bot (list card): bot_4711996 — https://www.flaticon.com/free-icon/bot_4711996
+- customer-service: customer-service_10951138 — https://www.flaticon.com/free-icon/customer-service_10951138
 
 Icons by Flaticon authors — https://www.flaticon.com

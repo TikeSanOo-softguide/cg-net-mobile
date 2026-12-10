@@ -415,7 +415,7 @@
     "back_home": "ပင်မစာမျက်နှာသို့"
   },
   "history": {
-    "title": "မှတ်တမ်း",
+    "title": "မှတ်တမ်းများ",
     "tab_all": "အားလုံး",
     "summary_in": "အဝင်",
     "summary_out": "အထွက်",
@@ -608,11 +608,11 @@
     "select_option_prompt": "ရွေးချယ်စရာတစ်ခုကို ရွေးချယ်ပါ။",
     "option": "ရွေးချယ်စရာ",
     "chat_list_title": "စကားဝိုင်းများ",
-    "bot_chat_title": "အကူအညီ Chat Bot",
+    "bot_chat_title": "ချတ်ဘော့",
     "bot_chat_description": "အလိုအလျောက် စကားပြောစနစ်မှတစ်ဆင့် အကူအညီရယူပါ။",
     "staff_chat_title": "ဝန်ထမ်းနှင့် စကားပြောရန်",
-    "staff_chat_description": "အကူအညီပေးရေးအဖွဲ့နှင့် စကားဝိုင်းအသစ် စတင်ပါ။",
-    "filter_bot": "Bot",
+    "staff_chat_description": "ဝန်ဆောင်မှုအကူအညီများအတွက် ဝန်ထမ်းများထံ တိုက်ရိုက်ဆက်သွယ်မေးမြန်းနိုင်ပါသည်။",
+    "filter_bot": "ဘော့",
     "filter_staff": "ဝန်ထမ်း",
     "no_matching_conversations": "ရှာဖွေမှုနှင့် ကိုက်ညီသော စကားဝိုင်း မရှိပါ။",
     "empty_title": "စကားဝိုင်းမရှိသေးပါ",

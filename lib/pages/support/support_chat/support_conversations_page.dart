@@ -7,9 +7,12 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../components/app_curved_scaffold/app_curved_scaffold.dart';
+import '../../../components/app_input/app_input.dart';
+import '../../../components/quick_action_icon_chip/quick_action_icon_chip.dart';
 import '../../../core/locale/app_locale_provider.dart';
 import '../../../core/router/route_names/route_names.dart';
 import '../../../core/theme/app_colors/app_colors.dart';
+import '../../../core/theme/app_style/app_style.dart';
 import '../../../core/theme/app_theme/app_theme.dart';
 import 'support_conversation_tile.dart';
 import 'support_conversations_controller.dart';
@@ -82,86 +85,65 @@ class _SupportConversationsPageState
       body: Column(
         children: [
           Padding(
-            padding: const EdgeInsets.fromLTRB(16, 16, 16, 12),
-            child: SizedBox(
-              height: 44,
-              child: TextField(
-                controller: _searchController,
-                onChanged: controller.setSearchQuery,
-                decoration: InputDecoration(
-                  hintText: 'common.search'.tr(),
-                  prefixIcon: const Icon(LucideIcons.search, size: 18),
-                  prefixIconConstraints: const BoxConstraints(
-                    minWidth: 40,
-                    minHeight: 40,
-                  ),
-                  suffixIcon: _searchController.text.isEmpty
-                      ? null
-                      : IconButton(
-                          constraints: const BoxConstraints.tightFor(
-                            width: 40,
-                            height: 40,
-                          ),
-                          padding: EdgeInsets.zero,
-                          tooltip: 'common.close'.tr(),
-                          onPressed: () {
-                            _searchController.clear();
-                            controller.setSearchQuery('');
-                          },
-                          icon: const Icon(LucideIcons.x, size: 18),
-                        ),
-                  suffixIconConstraints: const BoxConstraints(
-                    minWidth: 40,
-                    minHeight: 40,
-                  ),
-                  isDense: true,
-                  filled: true,
-                  fillColor: AppColors.surface,
-                  contentPadding: const EdgeInsets.symmetric(vertical: 8),
-                  border: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(12),
-                    borderSide: const BorderSide(color: AppColors.border),
-                  ),
-                  enabledBorder: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(12),
-                    borderSide: const BorderSide(color: AppColors.border),
-                  ),
-                  focusedBorder: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(12),
-                    borderSide: const BorderSide(color: AppColors.primary),
-                  ),
-                ),
-              ),
+            padding: const EdgeInsets.fromLTRB(16, 10, 16, 6),
+            child: AppInput(
+              controller: _searchController,
+              label: 'common.search'.tr(),
+              textInputAction: TextInputAction.search,
+              reserveErrorSpace: false,
+              compact: true,
+              prefixIcon: _searchController.text.isEmpty
+                  ? LucideIcons.search
+                  : null,
+              suffix: _searchController.text.isEmpty
+                  ? null
+                  : AppInput.iconChip(
+                      icon: LucideIcons.x,
+                      onTap: () {
+                        _searchController.clear();
+                        controller.setSearchQuery('');
+                        setState(() {});
+                      },
+                    ),
+              onChanged: (value) {
+                controller.setSearchQuery(value);
+                setState(() {});
+              },
             ),
           ),
-          SizedBox(
-            height: 42,
-            child: ListView(
-              padding: const EdgeInsets.symmetric(horizontal: 16),
-              scrollDirection: Axis.horizontal,
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 0, 16, 6),
+            child: Row(
               children: [
-                _filterChip(
-                  label: 'common.filter_all'.tr(),
-                  filter: SupportConversationFilter.all,
-                  selected: state.filter,
-                  onSelected: controller.setFilter,
+                Expanded(
+                  child: _filterTab(
+                    label: 'common.filter_all'.tr(),
+                    filter: SupportConversationFilter.all,
+                    selected: state.filter,
+                    onSelected: controller.setFilter,
+                  ),
                 ),
-                _filterChip(
-                  label: 'support.filter_bot'.tr(),
-                  filter: SupportConversationFilter.bot,
-                  selected: state.filter,
-                  onSelected: controller.setFilter,
+                const SizedBox(width: 4),
+                Expanded(
+                  child: _filterTab(
+                    label: 'support.filter_bot'.tr(),
+                    filter: SupportConversationFilter.bot,
+                    selected: state.filter,
+                    onSelected: controller.setFilter,
+                  ),
                 ),
-                _filterChip(
-                  label: 'support.filter_staff'.tr(),
-                  filter: SupportConversationFilter.staff,
-                  selected: state.filter,
-                  onSelected: controller.setFilter,
+                const SizedBox(width: 4),
+                Expanded(
+                  child: _filterTab(
+                    label: 'support.filter_staff'.tr(),
+                    filter: SupportConversationFilter.staff,
+                    selected: state.filter,
+                    onSelected: controller.setFilter,
+                  ),
                 ),
               ],
             ),
           ),
-          const SizedBox(height: 12),
           Expanded(
             child: filteredConversations.isEmpty
                 ? _emptyState(
@@ -171,7 +153,7 @@ class _SupportConversationsPageState
                 : ListView.separated(
                     padding: const EdgeInsets.fromLTRB(16, 0, 16, 20),
                     itemCount: filteredConversations.length,
-                    separatorBuilder: (_, __) => const SizedBox(height: 10),
+                    separatorBuilder: (_, __) => const SizedBox(height: 6),
                     itemBuilder: (context, index) {
                       final conversation = filteredConversations[index];
                       return SupportConversationTile(
@@ -197,29 +179,40 @@ class _SupportConversationsPageState
     );
   }
 
-  Widget _filterChip({
+  Widget _filterTab({
     required String label,
     required SupportConversationFilter filter,
     required SupportConversationFilter selected,
     required ValueChanged<SupportConversationFilter> onSelected,
   }) {
     final isSelected = filter == selected;
-    return Padding(
-      padding: const EdgeInsets.only(right: 8),
-      child: ChoiceChip(
-        label: Text(label),
-        selected: isSelected,
-        onSelected: (_) => onSelected(filter),
-        selectedColor: AppColors.primary,
-        backgroundColor: AppColors.surface,
-        side: BorderSide(
-          color: isSelected ? AppColors.primary : AppColors.border,
+    return GestureDetector(
+      behavior: HitTestBehavior.opaque,
+      onTap: () => onSelected(filter),
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 160),
+        width: double.infinity,
+        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
+        decoration: BoxDecoration(
+          color: isSelected ? AppColors.primary : AppColors.surface,
+          borderRadius: AppStyle.borderRadiusInput,
         ),
-        labelStyle: AppTheme.captionSm(
-          color: isSelected ? AppColors.onPrimary : AppColors.textSecondary,
+        alignment: Alignment.center,
+        child: FittedBox(
+          fit: BoxFit.scaleDown,
+          child: Text(
+            label,
+            maxLines: 1,
+            textAlign: TextAlign.center,
+            style: AppTheme.english(
+              fontSize: 11,
+              fontWeight: FontWeight.w600,
+              color: isSelected ? AppColors.onPrimary : AppColors.textMuted,
+              height: AppTheme.lineHeightMyanmarSafe,
+              letterSpacing: 0,
+            ),
+          ),
         ),
-        showCheckmark: false,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
       ),
     );
   }
@@ -231,10 +224,12 @@ class _SupportConversationsPageState
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            const Icon(
-              LucideIcons.messages_square,
-              size: 42,
-              color: AppColors.textMuted,
+            const QuickActionIconChip(
+              asset: QuickActionIconChip.supportStaffAsset,
+              background: AppColors.primaryLight,
+              tint: AppColors.primary,
+              size: 35,
+              iconSize: 22,
             ),
             const SizedBox(height: 12),
             Text(

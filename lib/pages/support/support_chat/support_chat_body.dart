@@ -187,11 +187,7 @@ extension _SupportChatPageView on _SupportChatPageState {
                     color: AppColors.primaryLight,
                     borderRadius: BorderRadius.circular(8),
                   ),
-                  child: const Icon(
-                    LucideIcons.headset,
-                    size: 16,
-                    color: AppColors.primary,
-                  ),
+                  child: const _SupportStaffIcon(size: 16),
                 ),
                 const SizedBox(width: 8),
                 Flexible(

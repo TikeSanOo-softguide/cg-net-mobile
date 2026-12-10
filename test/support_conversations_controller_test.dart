@@ -211,19 +211,22 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    final timeFinder = find.text('11:00 AM');
+    final myanmarNow = DateTime.now().toUtc().add(
+          const Duration(hours: 6, minutes: 30),
+        );
+    final currentTime = DateFormat('h:mm a').format(myanmarNow);
+    final timeFinder = find.text(currentTime);
     final tileFinder = find.ancestor(
-      of: timeFinder,
+      of: timeFinder.first,
       matching: find.byType(SupportConversationTile),
     );
-    final tileRect = tester.getRect(tileFinder);
-    final timeRect = tester.getRect(timeFinder);
-    expect(tester.getSize(find.byType(TextField)).height, 44);
+    final tileRect = tester.getRect(tileFinder.first);
+    final timeRect = tester.getRect(timeFinder.first);
+    expect(tester.getSize(find.byType(TextField)).height, 40);
     expect(timeRect.center.dx, greaterThan(tileRect.center.dx));
 
-    final staffIntroductionTime = find.text('8:45 AM');
     final staffTileFinder = find.ancestor(
-      of: staffIntroductionTime,
+      of: find.text('Staff Chat'),
       matching: find.byType(SupportConversationTile),
     );
     expect(staffTileFinder, findsOneWidget);
@@ -244,7 +247,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('စကားဝိုင်းများ'), findsOneWidget);
-    expect(find.text('အကူအညီ Chat Bot'), findsOneWidget);
+    expect(find.text('ချတ်ဘော့'), findsOneWidget);
     expect(find.text('ဝန်ထမ်းနှင့် စကားပြောရန်'), findsOneWidget);
   });
 }

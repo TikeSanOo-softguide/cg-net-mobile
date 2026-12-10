@@ -36,6 +36,7 @@ class AppInput extends StatefulWidget {
     this.focusNode,
     this.autofillHints,
     this.reserveErrorSpace = true,
+    this.compact = false,
   });
 
   /// Key for the inner [TextFormField] (e.g. call `validate()`).
@@ -78,6 +79,10 @@ class AppInput extends StatefulWidget {
   /// Keep a fixed helper/error slot so the CTA below does not jump when
   /// validation text appears. Only applied when [validator] is set.
   final bool reserveErrorSpace;
+
+  /// Slightly shorter field (search bars). Label/hint still float like the
+  /// default input.
+  final bool compact;
 
   /// Trailing field icon (no background).
   static Widget iconChip({
@@ -242,6 +247,10 @@ class _AppInputState extends State<AppInput> {
             : _idleFill;
     final reserveError = widget.reserveErrorSpace && widget.validator != null;
     final errorTextStyle = AppTheme.fieldError();
+    final iconMinHeight = widget.compact ? 40.0 : 48.0;
+    final contentPadding = widget.compact
+        ? const EdgeInsets.fromLTRB(14, 10, 14, 10)
+        : const EdgeInsets.fromLTRB(14, 14, 14, 14);
 
     return FormField<String>(
       key: widget.formFieldKey,
@@ -306,16 +315,16 @@ class _AppInputState extends State<AppInput> {
                 floatingLabelStyle: labelStyle,
                 filled: true,
                 fillColor: widget.fillColor ?? fill,
-                contentPadding: const EdgeInsets.fromLTRB(14, 14, 14, 14),
+                contentPadding: contentPadding,
                 prefixIcon: widget.prefix,
                 suffixIcon: _buildTrailing(focused),
-                prefixIconConstraints: const BoxConstraints(
+                prefixIconConstraints: BoxConstraints(
                   minWidth: 40,
-                  minHeight: 48,
+                  minHeight: iconMinHeight,
                 ),
                 suffixIconConstraints: widget.suffix != null
-                    ? const BoxConstraints(minWidth: 0, minHeight: 48)
-                    : const BoxConstraints(minWidth: 40, minHeight: 48),
+                    ? BoxConstraints(minWidth: 0, minHeight: iconMinHeight)
+                    : BoxConstraints(minWidth: 40, minHeight: iconMinHeight),
                 border: hasError ? AppStyle.inputErrorBorder : _border(false),
                 enabledBorder:
                     hasError ? AppStyle.inputErrorBorder : _border(false),

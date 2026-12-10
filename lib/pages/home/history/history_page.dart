@@ -131,7 +131,12 @@ class _HistoryPageState extends ConsumerState<HistoryPage>
     final showTabSkeleton = !showTabs && opening.isLoading;
     final rangeKey = _historyRangeKey(_filter);
     final totals = ref.watch(historyFlowTotalsProvider(rangeKey));
-    final showOverviewSkeleton = totals.isLoading && !totals.hasValue;
+    final hideSummary = isUnreachableError(totals.error) ||
+        isServerUnavailableError(totals.error) ||
+        isUnreachableError(opening.error) ||
+        isServerUnavailableError(opening.error);
+    final showOverviewSkeleton =
+        !hideSummary && totals.isLoading && !totals.hasValue;
 
     return AppCurvedScaffold(
       key: ValueKey('history-$locale'),
@@ -149,14 +154,16 @@ class _HistoryPageState extends ConsumerState<HistoryPage>
           physics: const AlwaysScrollableScrollPhysics(),
           headerSliverBuilder: (context, _) => [
             SliverToBoxAdapter(
-              child: showOverviewSkeleton
-                  ? const HistoryOverviewSkeleton()
-                  : _HistoryFlowCard(
-                      filter: _filter,
-                      incoming: totals.valueOrNull?.incoming,
-                      outgoing: totals.valueOrNull?.outgoing,
-                      loading: false,
-                    ),
+              child: hideSummary
+                  ? const SizedBox.shrink()
+                  : showOverviewSkeleton
+                      ? const HistoryOverviewSkeleton()
+                      : _HistoryFlowCard(
+                          filter: _filter,
+                          incoming: totals.valueOrNull?.incoming,
+                          outgoing: totals.valueOrNull?.outgoing,
+                          loading: false,
+                        ),
             ),
             SliverToBoxAdapter(
               child: showTabs
@@ -684,7 +691,7 @@ bool _canOpen(HistoryModel item) {
   final status = item.status.toLowerCase();
   final open = PayBillResult.isOpenStatus(status);
   return switch (type) {
-    'topup' => status == 'completed' || status == 'failed' || open,
+    'topup' => status == 'completed',
     'wifi_package' =>
       status == 'completed' || status == 'failed' || open,
     'ftth_bill' || 'cg_bill' => status == 'completed' || open,
@@ -717,38 +724,15 @@ Future<void> _openDetail(
   final transactionId = detail.transactionNo ?? '';
 
   if (type == 'topup') {
-    final serial = detail.serialMasked;
-    final result = status == 'failed'
-        ? TopUpResult.failure(
-            amountPoints: amount,
-            serialRaw: serial,
-            transactionId: transactionId,
-            orderNo: detail.orderNo,
-            occurredAt: detail.createdAt,
-          )
-        : open
-            ? TopUpResult.pending(
-                amountPoints: amount,
-                serialRaw: serial,
-                transactionId: transactionId,
-                orderNo: detail.orderNo,
-                occurredAt: detail.createdAt,
-              )
-            : TopUpResult.success(
-                amountPoints: amount,
-                serialRaw: serial,
-                transactionId: transactionId,
-                orderNo: detail.orderNo,
-                occurredAt: detail.createdAt,
-              );
-    final route = status == 'failed'
-        ? RouteNames.topUpFailure
-        : open
-            ? RouteNames.topUpPending
-            : RouteNames.topUpSuccess;
     await context.pushNamed(
-      route,
-      extra: result,
+      RouteNames.topUpSuccess,
+      extra: TopUpResult.success(
+        amountPoints: amount,
+        serialRaw: detail.serialMasked,
+        transactionId: transactionId,
+        orderNo: detail.orderNo,
+        occurredAt: detail.createdAt,
+      ),
       queryParameters: const {'hideDone': '1'},
     );
     return;
