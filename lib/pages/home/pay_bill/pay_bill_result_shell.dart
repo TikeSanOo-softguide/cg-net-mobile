@@ -86,7 +86,6 @@ class PayBillResultShell extends StatelessWidget {
     final orderNo = result.orderNo.trim();
     final remark = result.remark.trim();
     final accountName = result.accountName.trim();
-    final packageType = result.packageType.trim();
     final duration = result.monthCycle > 0
         ? payBillPeriodLabel(result.monthCycle, result.monthCycleUnit)
         : '';
@@ -122,14 +121,11 @@ class PayBillResultShell extends StatelessWidget {
         'home.pay_bill_order_no'.tr(),
         orderNo.isEmpty ? '—' : orderNo,
       ),
-      (
-        'home.pay_bill_plan'.tr(),
-        packageType.isEmpty ? '—' : packageType,
-      ),
-      (
-        'home.pay_bill_duration'.tr(),
-        duration.isEmpty ? '—' : duration,
-      ),
+      if (duration.isNotEmpty)
+        (
+          'home.pay_bill_duration'.tr(),
+          duration,
+        ),
       (
         'home.pay_bill_end_time'.tr(),
         dueDate,

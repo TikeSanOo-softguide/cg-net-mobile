@@ -209,6 +209,16 @@ class RelocationController extends StateNotifier<RelocationState> {
       return null;
     }
   }
+
+  void applyRemoteStatus(String id, String status) {
+    if (id.isEmpty) return;
+    state = state.copyWith(
+      requests: [
+        for (final item in state.requests)
+          if (item.id == id) item.copyWith(status: status) else item,
+      ],
+    );
+  }
 }
 
 final relocationControllerProvider =

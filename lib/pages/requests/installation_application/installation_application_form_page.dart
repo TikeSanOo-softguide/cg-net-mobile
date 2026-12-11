@@ -1,13 +1,11 @@
 import 'dart:async';
 
 import 'package:easy_localization/easy_localization.dart';
-import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_lucide/flutter_lucide.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_map/flutter_map.dart';
-import 'package:geocoding/geocoding.dart';
 import 'package:geolocator/geolocator.dart';
 import 'package:latlong2/latlong.dart';
 import 'package:url_launcher/url_launcher.dart';
@@ -24,8 +22,8 @@ import '../../../core/theme/app_style/app_style.dart';
 import '../../../core/theme/app_theme/app_theme.dart';
 import '../../../core/utils/api_field_error.dart';
 import '../../../core/utils/loading_helper.dart';
-import '../../../core/utils/location_name.dart';
 import '../../../core/utils/max_length_limiter.dart';
+import '../../../data/requests/installation_application/installation_application_repository.dart';
 import '../../../models/requests/installation_application/installation_application_model.dart';
 import 'installation_application_controller.dart';
 import 'installation_plan_catalog.dart';
@@ -48,9 +46,6 @@ class InstallationApplicationFormPage extends ConsumerStatefulWidget {
 class _InstallationApplicationFormPageState
     extends ConsumerState<InstallationApplicationFormPage>
     with ApiFieldErrorsMixin<InstallationApplicationFormPage> {
-  static final Map<String, String> _nominatimCache = {};
-  static DateTime? _lastNominatimRequestAt;
-
   final _nameFieldKey = GlobalKey<FormFieldState<String>>();
   final _phoneFieldKey = GlobalKey<FormFieldState<String>>();
   final _addressFieldKey = GlobalKey<FormFieldState<String>>();
@@ -61,16 +56,6 @@ class _InstallationApplicationFormPageState
   late final TextEditingController _addressController;
   late final TextEditingController _noteController;
   late final TextEditingController _quantityController;
-  late final Dio _nominatimDio = Dio(
-    BaseOptions(
-      baseUrl: 'https://nominatim.openstreetmap.org',
-      connectTimeout: const Duration(seconds: 8),
-      receiveTimeout: const Duration(seconds: 8),
-      headers: const {
-        'User-Agent': 'YNO-CG-NET-Mobile/1.0.0 (com.cgnet.cg_net_mobile)',
-      },
-    ),
-  );
   int _step = 1;
   List<InstallationApplicationOption> _packages = const [];
   bool _loadingOptions = true;
@@ -85,8 +70,11 @@ class _InstallationApplicationFormPageState
   String? _selectedLocationName;
   bool _resolvingLocationName = false;
   int _locationNameRequestId = 0;
+  int _forwardGeocodeRequestId = 0;
+  Timer? _addressGeocodeTimer;
   bool _loadingLocation = false;
   String? _locationError;
+  bool _allowAddressPrefill = true;
 
   @override
   void initState() {
@@ -101,11 +89,17 @@ class _InstallationApplicationFormPageState
     );
     if (draft.latitude != null && draft.longitude != null) {
       _selectedLocation = LatLng(draft.latitude!, draft.longitude!);
-      _resolvingLocationName = true;
-      final location = _selectedLocation!;
-      WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (mounted) unawaited(_resolveLocationName(location));
-      });
+      final savedAddress = draft.address.trim();
+      if (savedAddress.isNotEmpty) {
+        _selectedLocationName = savedAddress;
+        _allowAddressPrefill = false;
+      } else {
+        _resolvingLocationName = true;
+        final location = _selectedLocation!;
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (mounted) unawaited(_resolveLocationName(location));
+        });
+      }
     }
     Future.microtask(() {
       _loadProducts();
@@ -114,12 +108,12 @@ class _InstallationApplicationFormPageState
 
   @override
   void dispose() {
+    _addressGeocodeTimer?.cancel();
     _nameController.dispose();
     _phoneController.dispose();
     _addressController.dispose();
     _noteController.dispose();
     _quantityController.dispose();
-    _nominatimDio.close(force: true);
     _mapController.dispose();
     super.dispose();
   }
@@ -316,10 +310,13 @@ class _InstallationApplicationFormPageState
   }
 
   void _selectLocation(LatLng location) {
+    _addressGeocodeTimer?.cancel();
+    _forwardGeocodeRequestId++;
     setState(() {
       _selectedLocation = location;
       _selectedLocationName = null;
       _resolvingLocationName = true;
+      _allowAddressPrefill = true;
       _locationError = null;
     });
     ref.read(installationRequestDraftProvider.notifier).setLocation(
@@ -331,120 +328,68 @@ class _InstallationApplicationFormPageState
 
   Future<void> _resolveLocationName(LatLng location) async {
     final requestId = ++_locationNameRequestId;
-    String? locationName;
-    try {
-      final placemarks = await placemarkFromCoordinates(
-        location.latitude,
-        location.longitude,
-      );
-      locationName = nearestLocationName(placemarks);
-    } on PlatformException catch (error) {
-      debugPrint(
-        '[location] Native reverse geocoding failed (${error.code})',
-      );
-    } on Exception catch (error) {
-      debugPrint(
-        '[location] Native reverse geocoding failed (${error.runtimeType})',
-      );
-    }
-
-    if (!mounted || requestId != _locationNameRequestId) return;
-    if (locationName == null) {
-      try {
-        locationName = await _resolveWithNominatim(location, requestId);
-      } on DioException catch (error) {
-        debugPrint(
-          '[location] Nominatim reverse geocoding failed '
-          '(${error.type}, status: ${error.response?.statusCode})',
+    final locationName = await ref
+        .read(installationApplicationRepositoryProvider)
+        .reverseGeocode(
+          latitude: location.latitude,
+          longitude: location.longitude,
         );
-      }
-    }
-
     if (!mounted || requestId != _locationNameRequestId) return;
     setState(() {
       _selectedLocationName = locationName;
       _resolvingLocationName = false;
     });
+    if (locationName != null) _applyResolvedAddress(locationName);
   }
 
-  Future<String?> _resolveWithNominatim(
-    LatLng location,
-    int requestId,
-  ) async {
-    final cacheKey = '${location.latitude.toStringAsFixed(5)},'
-        '${location.longitude.toStringAsFixed(5)}';
-    final cachedName = _nominatimCache[cacheKey];
-    if (cachedName != null) return cachedName;
-
-    final lastRequestAt = _lastNominatimRequestAt;
-    if (lastRequestAt != null) {
-      final remaining =
-          const Duration(seconds: 1) - DateTime.now().difference(lastRequestAt);
-      if (remaining > Duration.zero) await Future<void>.delayed(remaining);
-    }
-    if (!mounted || requestId != _locationNameRequestId) return null;
-
-    _lastNominatimRequestAt = DateTime.now();
-    final response = await _nominatimDio.get<Map<String, dynamic>>(
-      '/reverse',
-      queryParameters: {
-        'format': 'jsonv2',
-        'lat': location.latitude,
-        'lon': location.longitude,
-        'zoom': 18,
-        'addressdetails': 1,
-      },
-      options: Options(headers: const {'Accept-Language': 'en'}),
+  void _applyResolvedAddress(String locationName) {
+    if (!_allowAddressPrefill) return;
+    final clipped = locationName.length > 255
+        ? locationName.substring(0, 255)
+        : locationName;
+    _addressController.value = TextEditingValue(
+      text: clipped,
+      selection: TextSelection.collapsed(offset: clipped.length),
     );
-    final locationName = _formatNominatimLocationName(response.data);
-    if (locationName != null) _nominatimCache[cacheKey] = locationName;
-    return locationName;
+    ref.read(installationRequestDraftProvider.notifier).setAddress(clipped);
+    _addressFieldKey.currentState?.validate();
   }
 
-  String? _formatNominatimLocationName(Map<String, dynamic>? result) {
-    if (result == null) return null;
-    final rawAddress = result['address'];
-    if (rawAddress is Map) {
-      String? firstAddressValue(List<String> keys) {
-        for (final key in keys) {
-          final value = rawAddress[key];
-          if (value is String && value.trim().isNotEmpty) {
-            return value.trim();
-          }
-        }
-        return null;
-      }
+  void _scheduleAddressGeocode(String value) {
+    _addressGeocodeTimer?.cancel();
+    final query = value.trim();
+    if (query.runes.length < 3) return;
+    _addressGeocodeTimer = Timer(const Duration(milliseconds: 700), () {
+      unawaited(_geocodeAddress(query));
+    });
+  }
 
-      final street = [
-        firstAddressValue(['house_number']),
-        firstAddressValue(['road', 'pedestrian', 'residential']),
-      ].whereType<String>().join(' ');
-      final area = firstAddressValue([
-        'neighbourhood',
-        'suburb',
-        'quarter',
-        'city_district',
-      ]);
-      final city = firstAddressValue([
-        'city',
-        'town',
-        'village',
-        'municipality',
-        'hamlet',
-      ]);
-      final parts = <String?>[
-        if (street.isNotEmpty) street,
-        if (area != null) area,
-        if (city != null) city,
-        if (city == null) firstAddressValue(['state']),
-      ].whereType<String>().toList();
-      if (parts.isNotEmpty) return parts.join(', ');
+  Future<void> _geocodeAddress(String query) async {
+    final requestId = ++_forwardGeocodeRequestId;
+    if (mounted) {
+      setState(() => _resolvingLocationName = true);
+    }
+    final hit = await ref
+        .read(installationApplicationRepositoryProvider)
+        .geocode(query);
+    if (!mounted || requestId != _forwardGeocodeRequestId) return;
+    if (hit == null) {
+      setState(() => _resolvingLocationName = false);
+      return;
     }
 
-    final displayName = result['display_name'];
-    return displayName is String && displayName.trim().isNotEmpty
-        ? displayName.trim()
-        : null;
+    final location = LatLng(hit.latitude, hit.longitude);
+    setState(() {
+      _selectedLocation = location;
+      _selectedLocationName = hit.address ?? query;
+      _resolvingLocationName = false;
+      _locationError = null;
+    });
+    ref.read(installationRequestDraftProvider.notifier).setLocation(
+          location.latitude,
+          location.longitude,
+        );
+    _mapController.move(location, 16);
   }
 
   Future<void> _useCurrentLocation() async {
@@ -988,6 +933,31 @@ class _InstallationApplicationFormPageState
               },
             ),
             const SizedBox(height: AppStyle.spaceXs),
+            _buildLocationMap(),
+            const SizedBox(height: AppStyle.spaceXs),
+            AppInput(
+              controller: _addressController,
+              formFieldKey: _addressFieldKey,
+              label: '${'requests.address'.tr()} *',
+              hint: 'requests.address_hint'.tr(),
+              prefixIcon: LucideIcons.map_pin,
+              keyboardType: TextInputType.text,
+              textInputAction: TextInputAction.next,
+              maxLines: 2,
+              maxLength: 255,
+              inputFormatters: [maxLengthLimiter(255)],
+              validator: (value) =>
+                  _addressError(value) ?? apiFieldError('address'),
+              onChanged: (value) {
+                _allowAddressPrefill = false;
+                clearApiFieldError('address', key: _addressFieldKey);
+                ref
+                    .read(installationRequestDraftProvider.notifier)
+                    .setAddress(value);
+                _scheduleAddressGeocode(value);
+              },
+            ),
+            const SizedBox(height: AppStyle.spaceXs),
             AppInput(
               controller: _noteController,
               formFieldKey: _noteFieldKey,
@@ -1007,29 +977,6 @@ class _InstallationApplicationFormPageState
                     .setNote(value);
               },
             ),
-            const SizedBox(height: AppStyle.spaceXs),
-            AppInput(
-              controller: _addressController,
-              formFieldKey: _addressFieldKey,
-              label: '${'requests.address'.tr()} *',
-              hint: 'requests.address_hint'.tr(),
-              prefixIcon: LucideIcons.map_pin,
-              keyboardType: TextInputType.text,
-              textInputAction: TextInputAction.next,
-              maxLines: 2,
-              maxLength: 255,
-              inputFormatters: [maxLengthLimiter(255)],
-              validator: (value) =>
-                  _addressError(value) ?? apiFieldError('address'),
-              onChanged: (value) {
-                clearApiFieldError('address', key: _addressFieldKey);
-                ref
-                    .read(installationRequestDraftProvider.notifier)
-                    .setAddress(value);
-              },
-            ),
-            const SizedBox(height: AppStyle.spaceXs),
-            _buildLocationMap(),
           ],
         ),
       ),

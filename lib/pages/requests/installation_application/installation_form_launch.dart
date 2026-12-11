@@ -27,7 +27,6 @@ Future<void> openInstallationForProduct({
   if (id.isEmpty || _openingInstallationForm) return;
   _openingInstallationForm = true;
   try {
-    await ref.read(profileControllerProvider.notifier).fetchProfile();
     if (!context.mounted) return;
     ref.read(installationRequestDraftProvider.notifier).beginForProduct(
           profile: ref.read(profileControllerProvider),
@@ -52,9 +51,20 @@ Future<void> openInstallationForProduct({
       ).tr(),
     );
     if (!context.mounted) return;
-    if (GoRouterState.of(context).name == RouteNames.packageDetail) {
-      context.goNamed(RouteNames.packageList);
+    final router = GoRouter.of(context);
+    final openedFromDetail =
+        GoRouterState.of(context).name == RouteNames.packageDetail;
+    if (openedFromDetail) {
+      router.pushReplacementNamed(
+        RouteNames.servicePlaceholder,
+        pathParameters: const {'id': 'installation'},
+      );
+      return;
     }
+    router.pushNamed(
+      RouteNames.servicePlaceholder,
+      pathParameters: const {'id': 'installation'},
+    );
   } finally {
     _openingInstallationForm = false;
   }

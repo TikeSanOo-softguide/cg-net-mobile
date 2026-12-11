@@ -834,7 +834,7 @@
     "location_service_disabled": "တည်နေရာဝန်ဆောင်မှု ပိတ်ထားသည်",
     "location_permission_denied": "တည်နေရာအသုံးပြုခွင့် ငြင်းပယ်ထားသည်",
     "location_name_loading": "တည်နေရာအမည်ကို ရှာနေသည်...",
-    "location_name_unavailable": "တည်နေရာ၏ အမည်ကို ရှာမတွေ့ပါ",
+    "location_name_unavailable": "တည်နေရာအမည် ရှာမတွေ့ပါ။ လိပ်စာအကွက်တွင် ရေးပါ။",
     "location_near": "{address} အနီး",
     "quantity": "တပ်ဆင်မည့် အရေအတွက်",
     "quantity_hint": "တပ်ဆင်မည့်အရေအတွက် ထည့်ပါ",

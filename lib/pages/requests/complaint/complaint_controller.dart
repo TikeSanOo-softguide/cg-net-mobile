@@ -138,6 +138,16 @@ class ComplaintController extends StateNotifier<ComplaintState> {
     }
   }
 
+  void applyRemoteStatus(String id, String status) {
+    if (id.isEmpty) return;
+    state = state.copyWith(
+      reports: [
+        for (final report in state.reports)
+          if (report.id == id) report.copyWith(status: status) else report,
+      ],
+    );
+  }
+
   Future<ComplaintSaveResult?> submitComplaint({
     required String broadbandAccount,
     required String complaintType,

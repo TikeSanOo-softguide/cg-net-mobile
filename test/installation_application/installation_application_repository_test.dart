@@ -210,6 +210,48 @@ void main() {
     expect(requests.single.path, ApiEndpoints.installationProducts);
     expect(requests.single.queryParameters['service_type'], 'FTTH');
   });
+
+  test('loads a reverse-geocoded address from Laravel', () async {
+    final requests = <RequestOptions>[];
+    final repository = InstallationApplicationRepository(
+      _dio((options) {
+        requests.add(options);
+        return _jsonResponse(
+          '{"data":{"address":"Pyay Road, Kamayut, Yangon"}}',
+        );
+      }),
+    );
+
+    final address = await repository.reverseGeocode(
+      latitude: 16.825,
+      longitude: 96.131,
+    );
+
+    expect(address, 'Pyay Road, Kamayut, Yangon');
+    expect(requests.single.path, ApiEndpoints.installationReverseGeocode);
+    expect(requests.single.queryParameters['latitude'], 16.825);
+    expect(requests.single.queryParameters['longitude'], 96.131);
+  });
+
+  test('loads a forward-geocoded pin from Laravel', () async {
+    final requests = <RequestOptions>[];
+    final repository = InstallationApplicationRepository(
+      _dio((options) {
+        requests.add(options);
+        return _jsonResponse(
+          '{"data":{"latitude":16.825,"longitude":96.131,"address":"Pyay Road, Kamayut, Yangon"}}',
+        );
+      }),
+    );
+
+    final hit = await repository.geocode('Pyay Road Kamayut');
+
+    expect(hit?.latitude, 16.825);
+    expect(hit?.longitude, 96.131);
+    expect(hit?.address, 'Pyay Road, Kamayut, Yangon');
+    expect(requests.single.path, ApiEndpoints.installationGeocode);
+    expect(requests.single.queryParameters['q'], 'Pyay Road Kamayut');
+  });
 }
 
 Dio _dio(ResponseBody Function(RequestOptions options) respond) {
