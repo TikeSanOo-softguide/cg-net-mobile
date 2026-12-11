@@ -236,7 +236,7 @@ class _LocationDetailState extends State<_LocationDetail> {
     if (cachedName != null) return cachedName;
 
     try {
-      final placemarks = await placemarkFromCoordinates(
+      final placemarks = await Geocoding().placemarkFromCoordinates(
         widget.latitude,
         widget.longitude,
       );

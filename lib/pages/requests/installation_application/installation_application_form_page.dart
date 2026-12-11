@@ -333,7 +333,7 @@ class _InstallationApplicationFormPageState
     final requestId = ++_locationNameRequestId;
     String? locationName;
     try {
-      final placemarks = await placemarkFromCoordinates(
+      final placemarks = await Geocoding().placemarkFromCoordinates(
         location.latitude,
         location.longitude,
       );
