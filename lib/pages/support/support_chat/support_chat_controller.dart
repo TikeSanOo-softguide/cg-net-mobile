@@ -481,8 +481,6 @@ class SupportChatController extends StateNotifier<SupportChatState> {
 
   int _clientMessageSequence = 0;
   int _activeRequestId = 0;
-  String? _retryMessageText;
-  String? _retryClientMessageId;
   String? _realtimeConversationId;
   bool _hasConnectedRealtime = false;
   late final StreamSubscription<ChatRealtimeEvent> _realtimeEventsSubscription;
@@ -1196,37 +1194,59 @@ class SupportChatController extends StateNotifier<SupportChatState> {
     String language = 'en',
     Uint8List? imageBytes,
     String? imageFileName,
+    String? retryMessageId,
   }) async {
-    final trimmed = text.trim();
+    ChatMessage? retryMessage;
+    if (retryMessageId != null) {
+      for (final message in state.messages) {
+        if (message.id == retryMessageId) {
+          retryMessage = message;
+          break;
+        }
+      }
+      if (retryMessage == null ||
+          retryMessage.status != ChatMessageStatus.failed ||
+          retryMessage.id?.startsWith('local-') != true) {
+        return false;
+      }
+    }
+
+    final trimmed = (retryMessage?.text ?? text).trim();
+    final retryImageBytes = retryMessage == null
+        ? imageBytes
+        : retryMessage.imageBytes.isEmpty
+            ? null
+            : retryMessage.imageBytes.first;
+    final retryImageFileName = retryMessage?.fileName ?? imageFileName;
     final conversationId = state.conversationId;
     if (state.isSendingMessage ||
         state.isSubmittingOption ||
-        (trimmed.isEmpty && imageBytes == null) ||
+        (trimmed.isEmpty && retryImageBytes == null) ||
         !state.composerEnabled ||
         conversationId == null) {
       return false;
     }
 
-    final clientMessageId = _retryMessageText == trimmed &&
-            _retryClientMessageId != null
-        ? _retryClientMessageId!
-        : '${DateTime.now().microsecondsSinceEpoch}-${_clientMessageSequence++}';
-    final localId = 'local-$clientMessageId';
-    final now = DateTime.now();
-    final localMessage = ChatMessage(
-      id: localId,
-      conversationId: conversationId,
-      text: trimmed,
-      isMine: true,
-      senderType: 'customer',
-      sentAt: now,
-      fileName: imageFileName,
-      imageBytes: imageBytes == null ? const [] : [imageBytes],
-      status: ChatMessageStatus.sending,
-    );
+    final clientMessageId = retryMessageId == null
+        ? '${DateTime.now().microsecondsSinceEpoch}-${_clientMessageSequence++}'
+        : retryMessageId.substring('local-'.length);
+    final localId = retryMessageId ?? 'local-$clientMessageId';
+    final localMessage = retryMessage?.withStatus(ChatMessageStatus.sending) ??
+        ChatMessage(
+          id: localId,
+          conversationId: conversationId,
+          text: trimmed,
+          isMine: true,
+          senderType: 'customer',
+          sentAt: DateTime.now(),
+          fileName: retryImageFileName,
+          imageBytes:
+              retryImageBytes == null ? const [] : [retryImageBytes],
+          status: ChatMessageStatus.sending,
+        );
     state = state.copyWith(
       messages: _mergeMessages(
-        state.messages.where((message) => message.id != localId).toList(),
+            state.messages,
         [localMessage],
       ),
       isSendingMessage: true,
@@ -1275,16 +1295,19 @@ class SupportChatController extends StateNotifier<SupportChatState> {
         conversationId: conversationId,
         text: trimmed,
         clientMessageId: clientMessageId,
-        imageBytes: imageBytes,
-        imageFileName: imageFileName,
+        imageBytes: retryImageBytes,
+        imageFileName: retryImageFileName,
       );
       final sentMessage = ChatMessage(
         id: message.id,
+        conversationId: message.conversationId ?? conversationId,
+        senderType: message.role,
         text: message.text,
         isMine: _isCustomerMessage(message.role),
-        sentAt: message.createdAt ?? DateTime.now(),
-        fileName: imageFileName,
-        imageBytes: imageBytes == null ? const [] : [imageBytes],
+        sentAt: message.createdAt ?? localMessage.sentAt,
+        fileName: retryImageFileName,
+        imageBytes:
+            retryImageBytes == null ? const [] : [retryImageBytes],
         imageUrl: message.attachmentUrl,
       );
       state = state.copyWith(
@@ -1294,8 +1317,6 @@ class SupportChatController extends StateNotifier<SupportChatState> {
         ),
         isSendingMessage: false,
       );
-      _retryMessageText = null;
-      _retryClientMessageId = null;
       return true;
     } on ApiException catch (error) {
       if (_isClosedConversation(error)) {
@@ -1308,8 +1329,6 @@ class SupportChatController extends StateNotifier<SupportChatState> {
         );
         return false;
       }
-      _retryMessageText = trimmed;
-      _retryClientMessageId = clientMessageId;
       _markFailed(localId);
       state = state.copyWith(
         isSendingMessage: false,
@@ -1317,8 +1336,6 @@ class SupportChatController extends StateNotifier<SupportChatState> {
       );
       return false;
     } catch (error, stackTrace) {
-      _retryMessageText = trimmed;
-      _retryClientMessageId = clientMessageId;
       _markFailed(localId);
       if (kDebugMode) {
         debugPrint('[Chat] Sending message failed: $error');

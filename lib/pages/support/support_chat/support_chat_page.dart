@@ -55,6 +55,7 @@ class _SupportChatPageState extends ConsumerState<SupportChatPage>
   final DateTime _staffIntroductionTime = DateTime.now();
   bool _isSendingPendingImages = false;
   String? _submittingOptionId;
+  final Set<String> _retryingMessageIds = {};
   final List<PlatformFile> _pendingImages = [];
   bool _showJumpToLatest = false;
   int _unreadCount = 0;
@@ -81,10 +82,10 @@ class _SupportChatPageState extends ConsumerState<SupportChatPage>
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
+    _scroll.removeListener(_onScroll);
     _input.dispose();
     _scroll.dispose();
     _inputFocus.dispose();
-    _scroll.removeListener(_onScroll);
     super.dispose();
   }
 
@@ -363,20 +364,39 @@ class _SupportChatPageState extends ConsumerState<SupportChatPage>
   }
 
   void _retryMessage(ChatMessage message) {
-    final retryText =
-        message.imageBytes.isNotEmpty && message.text == message.fileName
-            ? ''
-            : message.text;
-    unawaited(
-      ref.read(_chatProvider.notifier).sendText(
+    final messageId = message.id;
+    if (messageId == null || !_retryingMessageIds.add(messageId)) return;
+    setState(() {});
+
+    final isImageOnly =
+        message.imageBytes.isNotEmpty && message.text == message.fileName;
+    final retryText = isImageOnly ? '' : message.text;
+    final language = context.locale.languageCode;
+
+    unawaited(_retryMessageAttempt(messageId, retryText, language, message));
+  }
+
+  Future<void> _retryMessageAttempt(
+    String messageId,
+    String retryText,
+    String language,
+    ChatMessage message,
+  ) async {
+    try {
+      await ref.read(_chatProvider.notifier).sendText(
             retryText,
-            language: context.locale.languageCode,
+            language: language,
             imageBytes:
                 message.imageBytes.isEmpty ? null : message.imageBytes.first,
             imageFileName: message.fileName,
-          ),
-    );
-    _scrollToBottom();
+            retryMessageId: messageId, // bubble အဟောင်းကို update လုပ်ရန်
+          );
+    } catch (error, stackTrace) {
+      debugPrint('Retry failed for $messageId: $error\n$stackTrace');
+    } finally {
+      _retryingMessageIds.remove(messageId);
+      if (mounted) setState(() {});
+    }
   }
 
   Future<void> _onSelectOption(String optionId) async {
@@ -502,16 +522,19 @@ class _SupportChatPageState extends ConsumerState<SupportChatPage>
       currentUserIdProvider,
       (previous, next) {
         if (previous == next) return;
-        _hasInitializedChat = false;
-        _hasSubscribedStaffUserChannel = false;
-        _staffConversationStarted = false;
-        _controllerForCleanup = null;
-        _input.clear();
-        _pendingImages.clear();
-        _submittingOptionId = null;
-        _isSendingPendingImages = false;
-        _unreadCount = 0;
-        _newMessageDividerIndex = null;
+        setState(() {
+          _hasInitializedChat = false;
+          _hasSubscribedStaffUserChannel = false;
+          _staffConversationStarted = false;
+          _controllerForCleanup = null;
+          _input.clear();
+          _pendingImages.clear();
+          _retryingMessageIds.clear();
+          _submittingOptionId = null;
+          _isSendingPendingImages = false;
+          _unreadCount = 0;
+          _newMessageDividerIndex = null;
+        });
         WidgetsBinding.instance.addPostFrameCallback((_) {
           if (!mounted) return;
           _initializeChatForCurrentUser();
