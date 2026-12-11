@@ -110,6 +110,9 @@ class ApiEndpoints {
       '/installation-application/create';
   static const String installationProducts =
       '/installation-application/products';
+  static const String installationReverseGeocode =
+      '/installation-application/reverse-geocode';
+  static const String installationGeocode = '/installation-application/geocode';
   static String installationApplicationRequest(String requestId) =>
       '$installationApplicationRequests/$requestId';
   static String cancelInstallationRequest(String requestId) =>

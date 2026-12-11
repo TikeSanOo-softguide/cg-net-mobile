@@ -52,6 +52,23 @@ class ChangePasswordRequestModel {
     );
   }
 
+  ChangePasswordRequestModel copyWith({String? status}) {
+    return ChangePasswordRequestModel(
+      id: id,
+      userId: userId,
+      contactName: contactName,
+      contactPhone: contactPhone,
+      newPassword: newPassword,
+      broadbandAccountNumber: broadbandAccountNumber,
+      newWifiName: newWifiName,
+      ticketNumber: ticketNumber,
+      status: status ?? this.status,
+      adminId: adminId,
+      createdAt: createdAt,
+      updatedAt: updatedAt,
+    );
+  }
+
   Map<String, dynamic> toJson() {
     return {
       'user_id': userId,

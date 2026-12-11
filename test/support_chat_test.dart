@@ -601,6 +601,21 @@ void main() {
       expect(missingChannelEvent.channel, ChatChannel.bot);
     });
 
+    test('parses a service request status change', () {
+      final event = ChatRealtimeEventParser.parse(
+        eventName: 'service_request.status_changed',
+        data:
+            '{"type":"relocation","id":12,"status":"approved","ticket_number":"REL-1"}',
+      );
+
+      expect(event, isA<ServiceRequestStatusRealtimeEvent>());
+      final statusEvent = event! as ServiceRequestStatusRealtimeEvent;
+      expect(statusEvent.type, 'relocation');
+      expect(statusEvent.id, '12');
+      expect(statusEvent.status, 'approved');
+      expect(statusEvent.ticketNumber, 'REL-1');
+    });
+
     test('returns no event for malformed payload without a UI stream error',
         () {
       expect(

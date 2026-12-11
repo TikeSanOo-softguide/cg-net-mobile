@@ -52,6 +52,24 @@ class RelocationRequestModel {
     );
   }
 
+  RelocationRequestModel copyWith({String? status}) {
+    return RelocationRequestModel(
+      id: id,
+      userId: userId,
+      broadbandAccountNumber: broadbandAccountNumber,
+      ticketNumber: ticketNumber,
+      currentAddress: currentAddress,
+      newAddress: newAddress,
+      contactName: contactName,
+      contactPhone: contactPhone,
+      preferredDate: preferredDate,
+      details: details,
+      status: status ?? this.status,
+      createdAt: createdAt,
+      updatedAt: updatedAt,
+    );
+  }
+
   Map<String, dynamic> toJson() => {
         'user_id': userId,
         'broadband_account_number': broadbandAccountNumber,

@@ -89,6 +89,29 @@ class InstallationApplicationModel {
     );
   }
 
+  InstallationApplicationModel copyWith({String? status}) {
+    return InstallationApplicationModel(
+      id: id,
+      userId: userId,
+      productId: productId,
+      productName: productName,
+      packageDetail: packageDetail,
+      name: name,
+      address: address,
+      phone: phone,
+      photos: photos,
+      note: note,
+      serviceType: serviceType,
+      ticketNumber: ticketNumber,
+      latitude: latitude,
+      longitude: longitude,
+      quantity: quantity,
+      status: status ?? this.status,
+      createdAt: createdAt,
+      updatedAt: updatedAt,
+    );
+  }
+
   Map<String, dynamic> toJson() => {
         'user_id': userId,
         'service_type': serviceType,

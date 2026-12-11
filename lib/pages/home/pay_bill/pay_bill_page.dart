@@ -374,8 +374,12 @@ class _PayBillPageState extends ConsumerState<PayBillPage> {
           packageType: paid.productLine.trim().isNotEmpty
               ? paid.productLine
               : paid.productName,
-          monthCycle: paid.monthCycle,
-          monthCycleUnit: paid.monthCycleUnit,
+          monthCycle: paid.monthCycle > 0
+              ? paid.monthCycle
+              : (_quote?.monthCycle ?? 0),
+          monthCycleUnit: paid.monthCycleUnit.trim().isNotEmpty
+              ? paid.monthCycleUnit
+              : (_quote?.monthCycleUnit ?? ''),
           endTime: paid.endTime.trim().isNotEmpty
               ? paid.endTime
               : (_quote?.endTime ?? ''),
@@ -1107,11 +1111,10 @@ class _ConfirmCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return PayBillTicket(
-      compact: true,
       label: 'home.pay_bill_outstanding'.tr(),
       amount: quote.outstandingAmount,
       children: [
-        ...payBillAccountLines(quote, compact: true),
+        ...payBillAccountLines(quote),
         if (showFavorite)
           GestureDetector(
             behavior: HitTestBehavior.opaque,
@@ -1130,7 +1133,7 @@ class _ConfirmCard extends StatelessWidget {
                     child: Text(
                       'home.pay_bill_favorite'.tr(),
                       style: AppTheme.english(
-                        fontSize: 12,
+                        fontSize: 14,
                         fontWeight: FontWeight.w500,
                         color: AppColors.textPrimary,
                       ),

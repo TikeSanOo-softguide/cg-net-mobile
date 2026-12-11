@@ -15,6 +15,7 @@ import 'core/network/session_clock.dart';
 import 'core/session/session_user_id.dart';
 import 'core/storage/secure_storage/secure_storage.dart';
 import 'core/push/push_notification_service.dart';
+import 'data/requests/service_request_realtime.dart';
 import 'pages/inbox/inbox_list/inbox_unread_count.dart';
 import 'core/router/app_router/app_router.dart';
 import 'core/storage/local_prefs/local_prefs.dart';
@@ -96,6 +97,7 @@ class _CgNetAppState extends ConsumerState<CgNetApp>
 
   @override
   Widget build(BuildContext context) {
+    ref.watch(serviceRequestRealtimeProvider);
     final router = ref.watch(appRouterProvider);
 
     return MaterialApp.router(

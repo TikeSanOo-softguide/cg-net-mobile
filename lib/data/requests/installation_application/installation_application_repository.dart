@@ -31,6 +31,56 @@ class InstallationApplicationRepository {
     }
   }
 
+  Future<InstallationGeocodeHit?> geocode(String query) async {
+    final trimmed = query.trim();
+    if (trimmed.length < 3) return null;
+    try {
+      final response = await _dio.get<dynamic>(
+        ApiEndpoints.installationGeocode,
+        queryParameters: {'q': trimmed},
+      );
+      final data = response.data;
+      if (data is! Map || data['data'] is! Map) return null;
+      final payload = Map<String, dynamic>.from(data['data'] as Map);
+      final latitude = _toDouble(payload['latitude']);
+      final longitude = _toDouble(payload['longitude']);
+      if (latitude == null || longitude == null) return null;
+      final address = payload['address']?.toString().trim();
+      return InstallationGeocodeHit(
+        latitude: latitude,
+        longitude: longitude,
+        address: address == null || address.isEmpty ? null : address,
+      );
+    } on DioException {
+      return null;
+    }
+  }
+
+  Future<String?> reverseGeocode({
+    required double latitude,
+    required double longitude,
+  }) async {
+    try {
+      final response = await _dio.get<dynamic>(
+        ApiEndpoints.installationReverseGeocode,
+        queryParameters: {
+          'latitude': latitude,
+          'longitude': longitude,
+        },
+      );
+      final data = response.data;
+      if (data is Map && data['data'] is Map) {
+        final address = data['data']['address'];
+        if (address is String && address.trim().isNotEmpty) {
+          return address.trim();
+        }
+      }
+      return null;
+    } on DioException {
+      return null;
+    }
+  }
+
   Future<List<InstallationApplicationModel>> fetchRequests() async {
     try {
       final response = await _dio.get<dynamic>(
@@ -180,6 +230,25 @@ class InstallationApplicationRepository {
     }
     return null;
   }
+
+  static double? _toDouble(Object? value) {
+    if (value is double) return value;
+    if (value is num) return value.toDouble();
+    if (value is String) return double.tryParse(value);
+    return null;
+  }
+}
+
+class InstallationGeocodeHit {
+  const InstallationGeocodeHit({
+    required this.latitude,
+    required this.longitude,
+    this.address,
+  });
+
+  final double latitude;
+  final double longitude;
+  final String? address;
 }
 
 class InstallationApplicationSaveResult {
