@@ -1,22 +1,16 @@
 import 'package:flutter/material.dart';
 
+import '../../core/theme/app_colors/app_colors.dart';
+
 /// Template color for a package card.
 ///
-/// A CMS hex value wins. An empty or invalid value falls back to the
-/// rotating palette so a product without a template color still has one.
+/// CMS hex wins. Missing or invalid values use brand primary — the same
+/// default the catalog API stores (`#0100CA`).
 class PackageColor {
   PackageColor._();
 
-  static const List<Color> fallbacks = [
-    Color(0xFF1FBF5A),
-    Color(0xFFF43D7A),
-    Color(0xFF8B4DFF),
-  ];
-
-  static Color fallbackAt(int index) => fallbacks[index % fallbacks.length];
-
-  static Color resolve({String? hex, int fallbackIndex = 0}) {
-    return parse(hex) ?? fallbackAt(fallbackIndex);
+  static Color resolve({String? hex}) {
+    return parse(hex) ?? AppColors.primary;
   }
 
   /// Accepts `#RGB`, `#RRGGBB`, and `#AARRGGBB`, with or without `#`.

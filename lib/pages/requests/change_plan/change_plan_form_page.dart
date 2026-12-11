@@ -520,7 +520,14 @@ class _ChangePlanFormPageState extends ConsumerState<ChangePlanFormPage>
                   hint: 'installationApplication.select_provider'.tr(),
                   options: providers
                       .map(
-                        (line) => AppSelectOption(value: line, label: line),
+                        (line) => AppSelectOption(
+                          value: line,
+                          label: providerLineLabel(
+                            _packages,
+                            line,
+                            context.locale.languageCode,
+                          ),
+                        ),
                       )
                       .toList(growable: false),
                   onChanged: (line) {
@@ -717,7 +724,7 @@ class _ChangePlanFormPageState extends ConsumerState<ChangePlanFormPage>
                   style: AppTheme.body(color: AppColors.textMuted),
                 )
               : _SelectedPackageSummary(
-                  provider: providerLineOf(product),
+                  provider: product.lineLabelFor(context.locale.languageCode),
                   speed: 'installationApplication.speed_mbps'.tr(
                     namedArgs: {'speed': '${productSpeedMbps(product)}'},
                   ),

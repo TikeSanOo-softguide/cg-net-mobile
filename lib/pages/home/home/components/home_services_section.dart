@@ -154,8 +154,12 @@ class HomeServicesSection extends ConsumerWidget {
                     Expanded(
                       child: Text(
                         'home.services'.tr(),
-                        style: AppTheme.sectionTitle().copyWith(
-                          fontSize: 15,
+                        style: AppTheme.body(
+                          color: AppColors.textPrimary,
+                          weight: FontWeight.w600,
+                        ).copyWith(
+                          fontSize: 16,
+                          height: AppTheme.lineHeightMyanmarSafe,
                           letterSpacing: 0.2,
                         ),
                       ),
@@ -365,7 +369,7 @@ class _ServiceTile extends StatelessWidget {
               maxLines: 2,
               overflow: TextOverflow.ellipsis,
               style: AppTheme.english(
-                fontSize: 13,
+                fontSize: 14,
                 fontWeight: FontWeight.w500,
                 color: AppColors.textMuted,
                 letterSpacing: 0.2,

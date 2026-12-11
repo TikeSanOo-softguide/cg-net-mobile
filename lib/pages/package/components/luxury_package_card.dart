@@ -34,7 +34,7 @@ class LuxuryPackageCard extends StatelessWidget {
     'package.plan_premium',
   ];
 
-  static Color accentAt(int index) => PackageColor.fallbackAt(index);
+  static Color accentAt(int index) => AppColors.primary;
 
   static String planName(int index) => _planKeys[index % 3].tr();
 
@@ -58,7 +58,7 @@ class LuxuryPackageCard extends StatelessWidget {
   final String productId;
   final String lineLabel;
 
-  /// CMS template color. When null, [accentIndex] picks a fallback.
+  /// CMS template color. When null, brand primary is used.
   final Color? accent;
   final int accentIndex;
   final bool compact;

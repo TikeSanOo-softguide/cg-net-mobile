@@ -60,6 +60,22 @@ void main() {
     expect(notifier.state.serviceType, 'FTTH');
   });
 
+  test('new draft does not preselect a location source', () {
+    final notifier = InstallationRequestDraftNotifier()
+      ..begin(
+        profile: const UserProfileModel(
+          id: '8',
+          fullName: 'Profile Name',
+          phone: '95912345678',
+          accountNumber: '',
+          username: '',
+        ),
+      );
+
+    expect(notifier.state.locationSource, isNull);
+    expect(notifier.state.latitude, isNull);
+  });
+
   test('draft maps customer info into the request payload', () {
     final request = const InstallationRequestDraft(
       userId: 8,

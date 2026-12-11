@@ -184,17 +184,17 @@ void main() {
     });
   });
 
-  test('loads FTTH products from Laravel installation-application/products',
-      () async {
+  test('loads FTTH products from Laravel web-app/products/ftth', () async {
     final requests = <RequestOptions>[];
     final repository = InstallationApplicationRepository(
       _dio((options) {
         requests.add(options);
         return _jsonResponse(
-          '{"data":[{"productID":"249","productName":"办公移动网_100M_月",'
+          '{"ErrCode":0,"result":[{"productID":"249","productName":"办公移动网_100M_月",'
           '"productPrice":2000.0,"monthCycle":1,"monthCycleUnit":"月",'
-          '"productLine":"移动网_办公","productSpeed":"100M",'
-          '"installationFee":500}]}',
+          '"productLine":"移动网_办公","productLineEn":"Office mobile",'
+          '"productLineMy":"ရုံးမိုဘိုင်း","productLineZh":"移动网_办公",'
+          '"productSpeed":"100M","installationFee":500}]}',
         );
       }),
     );
@@ -205,10 +205,32 @@ void main() {
     expect(options.single.productName, '办公移动网_100M_月');
     expect(options.single.productSpeed, '100M');
     expect(options.single.productLine, '移动网_办公');
+    expect(options.single.lineLabelFor('my'), 'ရုံးမိုဘိုင်း');
     expect(options.single.productPrice, 2000);
     expect(options.single.installationFee, 500);
-    expect(requests.single.path, ApiEndpoints.installationProducts);
-    expect(requests.single.queryParameters['service_type'], 'FTTH');
+    expect(requests.single.path, ApiEndpoints.ftthProducts);
+    expect(requests.single.queryParameters, isEmpty);
+  });
+
+  test('loads CG products from Laravel web-app/products/cg', () async {
+    final requests = <RequestOptions>[];
+    final repository = InstallationApplicationRepository(
+      _dio((options) {
+        requests.add(options);
+        return _jsonResponse(
+          '{"ErrCode":0,"result":[{"productID":"12","productName":"CG-Router",'
+          '"productLine":"CG-Router","productSpeed":"100M",'
+          '"productPrice":100,"monthCycle":1,"monthCycleUnit":"月",'
+          '"installationFee":0}]}',
+        );
+      }),
+    );
+
+    final options = await repository.fetchProducts('CG');
+
+    expect(options.single.productId, '12');
+    expect(options.single.productLine, 'CG-Router');
+    expect(requests.single.path, ApiEndpoints.cgRouterProducts);
   });
 
   test('loads a reverse-geocoded address from Laravel', () async {

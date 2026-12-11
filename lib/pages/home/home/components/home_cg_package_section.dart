@@ -10,6 +10,7 @@ import '../../../../core/theme/app_colors/app_colors.dart';
 import '../../../../core/theme/app_style/app_style.dart';
 import '../../../../core/theme/app_theme/app_theme.dart';
 import '../../../../models/package_model/package_model.dart';
+import 'home_section_header.dart';
 import '../../../package/package_allowance.dart';
 import '../../../package/package_list/package_catalog.dart';
 import '../../../package/package_color.dart';
@@ -46,43 +47,10 @@ class _HomePackageStrip extends ConsumerWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Row(
-            children: [
-              Expanded(
-                child: Text(
-                  'home.cg_package'.tr(),
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: AppTheme.english(
-                    fontSize: 15,
-                    fontWeight: FontWeight.w700,
-                    color: AppColors.textPrimary,
-                    height: 1.2,
-                  ),
-                ),
-              ),
-              InkWell(
-                onTap: () => context.goNamed(RouteNames.packageList),
-                borderRadius: BorderRadius.circular(8),
-                splashColor: Colors.transparent,
-                highlightColor: Colors.transparent,
-                child: Padding(
-                  padding: const EdgeInsets.only(left: 4),
-                  child: Text(
-                    'home.see_all'.tr(),
-                    style: AppTheme.caption(
-                      color: AppColors.primary,
-                      weight: FontWeight.w500,
-                    ).copyWith(
-                      fontSize: 11,
-                      height: AppTheme.lineHeightMyanmarSafe,
-                    ),
-                  ),
-                ),
-              ),
-            ],
+          HomeSectionHeader(
+            title: 'home.cg_package'.tr(),
+            onSeeAll: () => context.goNamed(RouteNames.packageList),
           ),
-          const SizedBox(height: 12),
           SizedBox(
             height: _cardHeight,
             child: ListView.separated(
@@ -117,10 +85,7 @@ class _WidePlanCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final accent = PackageColor.resolve(
-      hex: model.displayColor,
-      fallbackIndex: index,
-    );
+    final accent = PackageColor.resolve(hex: model.displayColor);
     final allowance = PackageAllowance.forProduct(
       totalData: model.dataLimit,
       speed: model.speed,
@@ -131,8 +96,9 @@ class _WidePlanCard extends StatelessWidget {
     ].join();
     final period =
         cycle.isEmpty ? '' : (cycle.startsWith('/') ? cycle : '/$cycle');
-    final line = model.currency.trim();
-    final productLine = line.isNotEmpty ? line : model.name.trim();
+    final locale = context.locale.languageCode;
+    final line = model.lineFor(locale).trim();
+    final productLine = line.isNotEmpty ? line : model.nameFor(locale).trim();
     void open() {
       context.pushNamed(
         RouteNames.packageDetail,

@@ -54,6 +54,34 @@ void main() {
     ]);
   });
 
+  test('shows localized line labels without changing match keys', () {
+    const fiber = InstallationApplicationOption(
+      productId: '1',
+      productName: 'fiber_100M',
+      productLine: 'fiber',
+      localizedLine: {
+        'en': 'Fiber',
+        'my': 'ဖိုင်ဘာ',
+        'zh': '光纤',
+      },
+      productSpeed: '100M',
+      productPrice: 100,
+      monthCycle: 1,
+    );
+
+    expect(availableProviderLines([fiber]), ['fiber']);
+    expect(providerLineLabel([fiber], 'fiber', 'my'), 'ဖိုင်ဘာ');
+    expect(
+      matchedProduct(
+        products: [fiber],
+        productLine: 'fiber',
+        speedMbps: 100,
+        monthCycle: 1,
+      )?.productId,
+      '1',
+    );
+  });
+
   test('speeds and cycles are unique and filtered by prior choices', () {
     expect(availableSpeeds(products, '缅甸网'), [10, 100]);
     expect(availableCycles(products, '缅甸网', 100), [1]);

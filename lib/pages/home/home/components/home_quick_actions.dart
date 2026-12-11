@@ -119,7 +119,7 @@ class HomeQuickActions extends ConsumerWidget {
                                 style: AppTheme.captionSm(
                                   color: AppColors.textMuted,
                                 ).copyWith(
-                                  fontSize: 12,
+                                  fontSize: 13,
                                   fontWeight: FontWeight.w600,
                                   height: 1.2,
                                   leadingDistribution:

@@ -22,8 +22,7 @@ class InstallationApplicationRepository {
   ) async {
     try {
       final response = await _dio.get<dynamic>(
-        ApiEndpoints.installationProducts,
-        queryParameters: {'service_type': serviceType},
+        _productsPath(serviceType),
       );
       return _optionsFromResponse(response.data);
     } on DioException catch (error) {
@@ -142,10 +141,22 @@ class InstallationApplicationRepository {
     }
   }
 
+  String _productsPath(String serviceType) {
+    final type = serviceType.trim().toUpperCase();
+    if (type.contains('CG') && !type.contains('FTTH')) {
+      return ApiEndpoints.cgRouterProducts;
+    }
+    return ApiEndpoints.ftthProducts;
+  }
+
   List<InstallationApplicationOption> _optionsFromResponse(Object? response) {
     Object? raw = response;
-    if (response is Map && response['data'] is List) {
-      raw = response['data'];
+    if (response is Map) {
+      if (response['result'] is List) {
+        raw = response['result'];
+      } else if (response['data'] is List) {
+        raw = response['data'];
+      }
     }
     if (raw is! List) return const [];
     return raw

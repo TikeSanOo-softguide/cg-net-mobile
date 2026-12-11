@@ -35,7 +35,7 @@ class HomeSectionHeader extends StatelessWidget {
                   color: AppColors.textPrimary,
                   weight: FontWeight.w600,
                 ).copyWith(
-                  fontSize: 15,
+                  fontSize: 16,
                   height: AppTheme.lineHeightMyanmarSafe,
                   letterSpacing: 0.2,
                 ),
@@ -54,7 +54,10 @@ class HomeSectionHeader extends StatelessWidget {
                     style: AppTheme.caption(
                       color: AppColors.primary,
                       weight: FontWeight.w500,
-                    ).copyWith(fontSize: 11, height: AppTheme.lineHeightMyanmarSafe),
+                    ).copyWith(
+                      fontSize: 12,
+                      height: AppTheme.lineHeightMyanmarSafe,
+                    ),
                   ),
                 ),
               ),

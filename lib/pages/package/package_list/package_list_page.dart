@@ -263,14 +263,16 @@ class _PackageCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final line = model.currency.trim();
+    final locale = context.locale.languageCode;
+    final line = model.lineFor(locale).trim();
+    final name = model.nameFor(locale).trim();
     final cycle = [
       if (model.termMonths != null) '${model.termMonths}',
       model.billingCycle.trim(),
     ].join();
 
     return LuxuryPackageCard(
-      title: line.isNotEmpty ? line : model.name,
+      title: line.isNotEmpty ? line : name,
       productId: model.id,
       lineLabel: line,
       priceLabel: '${model.price}',
@@ -278,10 +280,7 @@ class _PackageCard extends StatelessWidget {
       dataLabel: model.dataLimit.trim(),
       speedLabel: model.speed.trim(),
       popular: model.recommended,
-      accent: PackageColor.resolve(
-        hex: model.displayColor,
-        fallbackIndex: index,
-      ),
+      accent: PackageColor.resolve(hex: model.displayColor),
       compact: true,
       onTap: () => onOpen(model.id),
       onBuy: () => onBuy(model.id),
