@@ -8,6 +8,8 @@ void main() {
   Future<ProviderContainer> pumpHost(
     WidgetTester tester, {
     required ValueChanged<InAppNotice> onTap,
+    TargetPlatform platform = TargetPlatform.android,
+    ThemeData? theme,
   }) async {
     final container = ProviderContainer();
     addTearDown(container.dispose);
@@ -15,6 +17,9 @@ void main() {
       UncontrolledProviderScope(
         container: container,
         child: MaterialApp(
+          theme: (theme ?? ThemeData(useMaterial3: true)).copyWith(
+            platform: platform,
+          ),
           home: GlassNotificationHost(
             onTap: onTap,
             child: const Scaffold(body: SizedBox.expand()),
@@ -25,11 +30,17 @@ void main() {
     return container;
   }
 
-  InAppNotice notice(String id) => InAppNotice(
+  InAppNotice notice(
+    String id, {
+    String? actionType,
+    String body = 'Double data this weekend',
+  }) =>
+      InAppNotice(
         id: id,
         title: 'New promotion',
-        body: 'Double data this weekend',
+        body: body,
         receivedAt: DateTime(2026, 10, 2, 17, 5),
+        actionType: actionType,
       );
 
   testWidgets('shows the notice and opens it on tap', (tester) async {
@@ -61,5 +72,80 @@ void main() {
 
     expect(find.text('New promotion'), findsNothing);
     expect(container.read(inAppNoticeProvider), isNull);
+  });
+
+  testWidgets('uses the 40x40 rounded-square CG-NET logo', (tester) async {
+    final container = await pumpHost(tester, onTap: (_) {});
+    container.read(inAppNoticeProvider.notifier).state = notice('logo');
+    await tester.pumpAndSettle();
+
+    final clip = tester.widget<ClipRRect>(
+      find.byKey(const Key('notification_banner_logo')),
+    );
+    expect(clip.borderRadius, BorderRadius.circular(12));
+
+    final image = tester.widget<Image>(find.byType(Image));
+    expect(image.width, 40);
+    expect(image.height, 40);
+    expect(image.fit, BoxFit.contain);
+  });
+
+  testWidgets('iOS banner uses liquid glass blur', (tester) async {
+    final container = await pumpHost(
+      tester,
+      onTap: (_) {},
+      platform: TargetPlatform.iOS,
+    );
+    container.read(inAppNoticeProvider.notifier).state = notice('ios');
+    await tester.pumpAndSettle();
+
+    expect(find.byType(BackdropFilter), findsOneWidget);
+  });
+
+  testWidgets('Android banner uses Material 3 without glass blur',
+      (tester) async {
+    final container = await pumpHost(
+      tester,
+      onTap: (_) {},
+      platform: TargetPlatform.android,
+    );
+    container.read(inAppNoticeProvider.notifier).state = notice('android');
+    await tester.pumpAndSettle();
+
+    expect(find.byType(BackdropFilter), findsNothing);
+    expect(
+      tester
+          .widgetList<Material>(find.byType(Material))
+          .any((material) => material.elevation == 2),
+      isTrue,
+    );
+  });
+
+  testWidgets('ellipsizes long messages without overflowing', (tester) async {
+    final container = await pumpHost(tester, onTap: (_) {});
+    container.read(inAppNoticeProvider.notifier).state = notice(
+      'long',
+      body: List.filled(40, 'Very long notification message').join(' '),
+    );
+    await tester.pumpAndSettle();
+
+    expect(tester.takeException(), isNull);
+    expect(find.text('New promotion'), findsOneWidget);
+  });
+
+  testWidgets('renders in dark theme without overflow', (tester) async {
+    final container = await pumpHost(
+      tester,
+      onTap: (_) {},
+      theme: ThemeData(
+        useMaterial3: true,
+        brightness: Brightness.dark,
+      ),
+    );
+    container.read(inAppNoticeProvider.notifier).state = notice('dark');
+    await tester.pumpAndSettle();
+
+    expect(tester.takeException(), isNull);
+    expect(find.text('New promotion'), findsOneWidget);
   });
 }

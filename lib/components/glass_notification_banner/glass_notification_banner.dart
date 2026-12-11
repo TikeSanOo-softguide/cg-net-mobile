@@ -10,7 +10,7 @@ import '../../core/push/in_app_notice.dart';
 import '../../core/theme/app_colors/app_colors.dart';
 import '../../core/theme/app_theme/app_theme.dart';
 
-/// Compact in-app heads-up — small logo, clear card, one-line copy.
+/// In-app heads-up banner. iOS uses liquid glass; Android uses Material 3.
 class GlassNotificationHost extends ConsumerStatefulWidget {
   const GlassNotificationHost({
     super.key,
@@ -48,6 +48,16 @@ class _GlassNotificationHostState extends ConsumerState<GlassNotificationHost>
 
   InAppNotice? _notice;
   Timer? _hideTimer;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      final notice = ref.read(inAppNoticeProvider);
+      if (notice != null) _present(notice);
+    });
+  }
 
   @override
   void dispose() {
@@ -121,98 +131,208 @@ class _HeadsUpBanner extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final isIos = Theme.of(context).platform == TargetPlatform.iOS;
     final body = notice.body?.trim();
     final hasBody = body != null && body.isNotEmpty;
+    final content = _BannerBody(
+      notice: notice,
+      body: hasBody ? body : null,
+      timestamp: _bannerTimestamp(notice.receivedAt),
+    );
 
     return Semantics(
       liveRegion: true,
       button: true,
-      label: [notice.title, if (hasBody) body].join('. '),
-      child: DecoratedBox(
-        decoration: BoxDecoration(
-          borderRadius: BorderRadius.circular(16),
-          boxShadow: [
-            BoxShadow(
-              color: Colors.black.withValues(alpha: 0.08),
-              blurRadius: 12,
-              offset: const Offset(0, 4),
-            ),
-          ],
-        ),
-        child: ClipRRect(
-          borderRadius: BorderRadius.circular(16),
-          child: BackdropFilter(
-            filter: ImageFilter.blur(sigmaX: 20, sigmaY: 20),
-            child: ColoredBox(
-              color: Colors.white.withValues(alpha: 0.94),
-              child: Padding(
-                padding: const EdgeInsets.fromLTRB(8, 8, 12, 8),
-                child: Row(
-                  children: [
-                    ClipRRect(
-                      borderRadius: BorderRadius.circular(10),
-                      child: Image.asset(
-                        'assets/images/branding/app_icon.png',
-                        width: 32,
-                        height: 32,
-                        fit: BoxFit.cover,
-                        filterQuality: FilterQuality.high,
-                      ),
-                    ),
-                    const SizedBox(width: 10),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Text(
-                            'app_name'.tr(),
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: AppTheme.english(
-                              fontSize: 10,
-                              fontWeight: FontWeight.w600,
-                              color: AppColors.textMuted,
-                              height: 1.1,
-                              letterSpacing: 0.2,
-                            ),
-                          ),
-                          const SizedBox(height: 1),
-                          Text(
-                            notice.title,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: AppTheme.english(
-                              fontSize: 13,
-                              fontWeight: FontWeight.w600,
-                              color: AppColors.textPrimary,
-                              height: 1.2,
-                              letterSpacing: 0,
-                            ),
-                          ),
-                          if (hasBody)
-                            Text(
-                              body,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: AppTheme.english(
-                                fontSize: 12,
-                                fontWeight: FontWeight.w400,
-                                color: AppColors.textSecondary,
-                                height: 1.25,
-                                letterSpacing: 0,
-                              ),
-                            ),
-                        ],
-                      ),
-                    ),
-                  ],
-                ),
+      label: [
+        notice.title,
+        if (hasBody) body,
+        _bannerTimestamp(notice.receivedAt),
+      ].join('. '),
+      child:
+          isIos ? _IosGlassCard(child: content) : _AndroidCard(child: content),
+    );
+  }
+}
+
+class _IosGlassCard extends StatelessWidget {
+  const _IosGlassCard({required this.child});
+
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(12),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withValues(alpha: isDark ? 0.42 : 0.12),
+            blurRadius: 22,
+            offset: const Offset(0, 8),
+          ),
+        ],
+      ),
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(12),
+        child: BackdropFilter(
+          filter: ImageFilter.blur(sigmaX: 28, sigmaY: 28),
+          child: DecoratedBox(
+            decoration: BoxDecoration(
+              color: isDark
+                  ? const Color(0xCC1C1C22)
+                  : Colors.white.withValues(alpha: 0.88),
+              border: Border.all(
+                color: Colors.white.withValues(alpha: isDark ? 0.22 : 0.7),
               ),
             ),
+            child: child,
           ),
         ),
       ),
     );
   }
+}
+
+class _AndroidCard extends StatelessWidget {
+  const _AndroidCard({required this.child});
+
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final isDark = scheme.brightness == Brightness.dark;
+    final background = isDark ? scheme.surfaceContainerHigh : AppColors.surface;
+
+    return Material(
+      color: background,
+      elevation: 2,
+      shadowColor: Colors.black.withValues(alpha: isDark ? 0.45 : 0.12),
+      surfaceTintColor: Colors.transparent,
+      borderRadius: BorderRadius.circular(12),
+      child: child,
+    );
+  }
+}
+
+class _BannerBody extends StatelessWidget {
+  const _BannerBody({
+    required this.notice,
+    required this.body,
+    required this.timestamp,
+  });
+
+  final InAppNotice notice;
+  final String? body;
+  final String timestamp;
+
+  @override
+  Widget build(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final titleColor = isDark ? Colors.white : AppColors.textPrimary;
+    final bodyColor = isDark ? const Color(0xFFE4E6EB) : AppColors.textPrimary;
+    final timeColor = isDark ? const Color(0xFFB0B3B8) : AppColors.textMuted;
+
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const _BannerLogo(),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Expanded(
+                      child: Text(
+                        notice.title,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: AppTheme.english(
+                          fontSize: 16,
+                          fontWeight: FontWeight.w600,
+                          color: titleColor,
+                          height: 1.25,
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    Text(
+                      timestamp,
+                      style: AppTheme.english(
+                        fontSize: 12,
+                        fontWeight: FontWeight.w500,
+                        color: timeColor,
+                        height: 1.2,
+                      ),
+                    ),
+                  ],
+                ),
+                if (body != null) ...[
+                  const SizedBox(height: 4),
+                  Text(
+                    body!,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: AppTheme.english(
+                      fontSize: 15,
+                      fontWeight: FontWeight.w400,
+                      color: bodyColor,
+                      height: 1.35,
+                    ),
+                  ),
+                ],
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _BannerLogo extends StatelessWidget {
+  const _BannerLogo();
+
+  static const double size = 40;
+  static const double radius = 12;
+
+  @override
+  Widget build(BuildContext context) {
+    return ClipRRect(
+      key: const Key('notification_banner_logo'),
+      borderRadius: BorderRadius.circular(radius),
+      child: ColoredBox(
+        color: AppColors.surface,
+        child: Image.asset(
+          'assets/images/branding/app_icon.png',
+          width: size,
+          height: size,
+          fit: BoxFit.contain,
+          filterQuality: FilterQuality.high,
+        ),
+      ),
+    );
+  }
+}
+
+String _bannerTimestamp(DateTime receivedAt) {
+  final local = receivedAt.toLocal();
+  final now = DateTime.now();
+  if (now.difference(local).abs() < const Duration(minutes: 1)) {
+    return 'common.now'.tr();
+  }
+  final today = DateTime(now.year, now.month, now.day);
+  final day = DateTime(local.year, local.month, local.day);
+  if (day == today) {
+    return DateFormat('h:mm a').format(local);
+  }
+  return DateFormat('d MMM').format(local);
 }

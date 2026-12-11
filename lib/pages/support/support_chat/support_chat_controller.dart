@@ -1186,6 +1186,8 @@ class SupportChatController extends StateNotifier<SupportChatState> {
           );
         }
         break;
+      case ServiceRequestStatusRealtimeEvent():
+        break;
     }
   }
 

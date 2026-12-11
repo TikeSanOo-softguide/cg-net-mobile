@@ -58,6 +58,20 @@ class ChatRealtimeConversationStartedEvent extends ChatRealtimeEvent {
   final String? conversationId;
 }
 
+class ServiceRequestStatusRealtimeEvent extends ChatRealtimeEvent {
+  const ServiceRequestStatusRealtimeEvent({
+    required this.type,
+    required this.id,
+    required this.status,
+    this.ticketNumber,
+  });
+
+  final String type;
+  final String id;
+  final String status;
+  final String? ticketNumber;
+}
+
 abstract interface class ChatRealtimeClient {
   Stream<ChatRealtimeEvent> get events;
   Stream<ChatRealtimeConnectionState> get connectionStates;
@@ -95,6 +109,37 @@ class ChatRealtimeEventParser {
         return ChatRealtimeConversationStartedEvent(
           channel: channel,
           conversationId: conversationId.isEmpty ? null : conversationId,
+        );
+      } catch (error, stackTrace) {
+        if (kDebugMode) {
+          debugPrint(
+            '[Chat realtime] Could not parse $normalizedEventName: $error; payload=$data',
+          );
+          debugPrintStack(stackTrace: stackTrace);
+        }
+        return null;
+      }
+    }
+
+    if (normalizedEventName == 'service_request.status_changed') {
+      try {
+        final decoded = data is String ? jsonDecode(data) : data;
+        if (decoded is! Map) {
+          throw const FormatException('Expected an object event payload.');
+        }
+        final payload = Map<String, dynamic>.from(decoded);
+        final type = payload['type']?.toString() ?? '';
+        final id = _stringValue(payload['id']);
+        final status = payload['status']?.toString() ?? '';
+        if (type.isEmpty || id.isEmpty || status.isEmpty) {
+          return null;
+        }
+        final ticket = payload['ticket_number']?.toString();
+        return ServiceRequestStatusRealtimeEvent(
+          type: type,
+          id: id,
+          status: status,
+          ticketNumber: ticket == null || ticket.isEmpty ? null : ticket,
         );
       } catch (error, stackTrace) {
         if (kDebugMode) {
@@ -510,6 +555,10 @@ class ChatRealtimeService implements ChatRealtimeClient {
           ):
           debugPrint(
             '[Chat realtime] Parsed conversation start ${conversationId ?? 'unknown'} on ${channel.name}',
+          );
+        case ServiceRequestStatusRealtimeEvent(:final type, :final id, :final status):
+          debugPrint(
+            '[Chat realtime] Parsed service request $type $id status $status',
           );
       }
     }

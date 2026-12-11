@@ -57,6 +57,25 @@ class ChangePlanRequestModel {
     );
   }
 
+  ChangePlanRequestModel copyWith({String? status}) {
+    return ChangePlanRequestModel(
+      id: id,
+      userId: userId,
+      broadbandAccountNumber: broadbandAccountNumber,
+      serviceType: serviceType,
+      ticketNumber: ticketNumber,
+      currentPackageDetail: currentPackageDetail,
+      newPackageDetail: newPackageDetail,
+      preferredDate: preferredDate,
+      contactName: contactName,
+      contactPhone: contactPhone,
+      note: note,
+      status: status ?? this.status,
+      createdAt: createdAt,
+      updatedAt: updatedAt,
+    );
+  }
+
   Map<String, dynamic> toJson() {
     final payload = <String, dynamic>{
       'user_id': userId,
