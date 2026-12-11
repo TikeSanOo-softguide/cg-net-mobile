@@ -15,6 +15,7 @@ import '../../../components/app_choice_chip/app_choice_chip.dart';
 import '../../../components/app_input/app_input.dart';
 import '../../../components/app_select/app_select_dropdown.dart';
 import '../../../core/network/api_message_modal.dart';
+import '../../../core/router/slide_page.dart';
 import '../../../core/theme/app_colors/app_colors.dart';
 import '../../../core/theme/app_style/app_style.dart';
 import '../../../core/theme/app_theme/app_theme.dart';
@@ -24,6 +25,7 @@ import '../../../core/utils/max_length_limiter.dart';
 import '../../../data/requests/installation_application/installation_application_repository.dart';
 import '../../../models/requests/installation_application/installation_application_model.dart';
 import 'installation_application_controller.dart';
+import 'installation_location_picker_page.dart';
 import 'installation_plan_catalog.dart';
 import 'installation_request_draft.dart';
 import 'installation_wizard_scaffold.dart';
@@ -117,6 +119,20 @@ class _InstallationApplicationFormPageState
     final label = _locationController.text.trim();
     if (label.isEmpty) return false;
     return label != 'installationApplication.location_name_loading'.tr();
+  }
+
+  String? _locationFieldError(String? value) {
+    if (_locationError != null && _locationError!.trim().isNotEmpty) {
+      return _locationError;
+    }
+    if (_locationSource == null) {
+      return 'installationApplication.location_mode_required'.tr();
+    }
+    if (_loadingLocation || _resolvingLocationName) return null;
+    if (_selectedLocation == null || (value?.trim().isEmpty ?? true)) {
+      return 'installationApplication.location_required'.tr();
+    }
+    return null;
   }
 
   InstallationApplicationOption? get _matchedProduct => matchedProduct(
@@ -247,7 +263,7 @@ class _InstallationApplicationFormPageState
     }
     if (_step == 2) {
       final valid = _formKey.currentState?.validate() ?? false;
-      if (!valid || _locationSource == null || _selectedLocation == null) {
+      if (!valid || !_hasResolvedLocation) {
         setState(
           () => _customerAutovalidate = AutovalidateMode.onUserInteraction,
         );
@@ -331,9 +347,6 @@ class _InstallationApplicationFormPageState
           locationLabel: _locationController.text,
         );
     unawaited(_resolveLocationName(location));
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted) _locationFieldKey.currentState?.validate();
-    });
   }
 
   Future<void> _resolveLocationName(LatLng location) async {
@@ -407,28 +420,56 @@ class _InstallationApplicationFormPageState
       setState(() {
         _locationError = error.toString().replaceFirst('Exception: ', '');
       });
-      _locationFieldKey.currentState?.validate();
     } finally {
       if (mounted) setState(() => _loadingLocation = false);
     }
   }
 
-  void _onLocationFieldTap() {
-    unawaited(_selectCurrentLocation());
+  Future<void> _selectCustomLocation() async {
+    final wasCustom = _locationSource == InstallationLocationSource.custom;
+    setState(() {
+      _locationSource = InstallationLocationSource.custom;
+      _locationError = null;
+      if (!wasCustom) {
+        _selectedLocation = null;
+        _setLocationLabel('');
+      }
+    });
+    final draft = ref.read(installationRequestDraftProvider.notifier)
+      ..setLocationSource(InstallationLocationSource.custom);
+    if (!wasCustom) draft.clearLocation();
+    await _openCustomPicker();
   }
 
-  String? _locationFieldError(String? value) {
-    if (_locationError != null && _locationError!.trim().isNotEmpty) {
-      return _locationError;
+  Future<void> _openCustomPicker() async {
+    final picked = await Navigator.of(context).push<InstallationMapPick>(
+      SlidePageRoute(
+        builder: (_) => InstallationLocationPickerPage(
+          initialLatitude: _locationSource == InstallationLocationSource.custom
+              ? _selectedLocation?.latitude
+              : null,
+          initialLongitude: _locationSource == InstallationLocationSource.custom
+              ? _selectedLocation?.longitude
+              : null,
+        ),
+      ),
+    );
+    if (!mounted || picked == null) return;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      _applyPickedLocation(
+        LatLng(picked.latitude, picked.longitude),
+        source: InstallationLocationSource.custom,
+      );
+    });
+  }
+
+  void _onLocationFieldTap() {
+    if (_locationSource == InstallationLocationSource.custom) {
+      unawaited(_openCustomPicker());
+      return;
     }
-    if (_locationSource == null) {
-      return 'installationApplication.location_mode_required'.tr();
-    }
-    if (_loadingLocation || _resolvingLocationName) return null;
-    if (_selectedLocation == null || (value?.trim().isEmpty ?? true)) {
-      return 'installationApplication.location_required'.tr();
-    }
-    return null;
+    unawaited(_selectCurrentLocation());
   }
 
   String _requiredMessage(String fieldKey) {
@@ -735,10 +776,19 @@ class _InstallationApplicationFormPageState
           label: '${'installationApplication.installation_location'.tr()} *',
         ),
         const SizedBox(height: AppStyle.spaceSm),
-        _LocationSourceOption(
-          label: 'installationApplication.current_location'.tr(),
-          selected: _locationSource == InstallationLocationSource.current,
-          onTap: _selectCurrentLocation,
+        AppChoiceGrid(
+          children: [
+            _LocationSourceOption(
+              label: 'installationApplication.current_location'.tr(),
+              selected: _locationSource == InstallationLocationSource.current,
+              onTap: _selectCurrentLocation,
+            ),
+            _LocationSourceOption(
+              label: 'installationApplication.custom_location'.tr(),
+              selected: _locationSource == InstallationLocationSource.custom,
+              onTap: _selectCustomLocation,
+            ),
+          ],
         ),
         const SizedBox(height: AppStyle.spaceLg),
         AppInput(
@@ -958,12 +1008,13 @@ class _InstallationApplicationFormPageState
               label: 'requests.address'.tr(),
               value: draft.address,
             ),
-            _ReviewRow(
-              label: 'installationApplication.installation_location'.tr(),
-              value: draft.locationSource == null
-                  ? ''
-                  : 'installationApplication.current_location'.tr(),
-            ),
+            if (draft.locationSource != null)
+              _ReviewRow(
+                label: 'installationApplication.installation_location'.tr(),
+                value: draft.locationSource == InstallationLocationSource.current
+                    ? 'installationApplication.current_location'.tr()
+                    : 'installationApplication.custom_location'.tr(),
+              ),
             _ReviewRow(
               label: 'installationApplication.location'.tr(),
               value: draft.locationLabel,
@@ -1302,12 +1353,14 @@ class _LocationSourceOption extends StatelessWidget {
                   label,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: AppTheme.english(
-                    fontSize: 13,
-                    fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
+                  style: AppTheme.body(
+                    weight: selected ? FontWeight.w700 : FontWeight.w500,
                     color: selected
                         ? AppColors.primary
                         : AppColors.textSecondary,
+                  ).copyWith(
+                    fontSize: 13,
+                    height: AppTheme.lineHeightMyanmarSafe,
                   ),
                 ),
               ),

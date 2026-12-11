@@ -19,6 +19,7 @@ import '../../../core/utils/api_field_error.dart';
 import '../../../core/utils/loading_helper.dart';
 import '../../../core/utils/max_length_limiter.dart';
 import '../../../core/utils/phone_number.dart';
+import '../../../data/pay_bill/pay_bill_repository.dart';
 import '../../../models/requests/change_plan/change_plan_request_model.dart';
 import '../../../models/requests/installation_application/installation_application_model.dart';
 import '../../../models/user_model/user_model.dart';
@@ -61,6 +62,9 @@ class _ChangePlanFormPageState extends ConsumerState<ChangePlanFormPage>
   List<InstallationApplicationOption> _packages = const [];
   bool _loadingOptions = true;
   bool _optionsFailed = false;
+  bool _loadingAccountPlan = true;
+  PayBillQuote? _accountPlan;
+  int _accountPlanSequence = 0;
   int _productLoadSequence = 0;
   int _accountChangeSequence = 0;
 
@@ -152,6 +156,7 @@ class _ChangePlanFormPageState extends ConsumerState<ChangePlanFormPage>
         _serviceType = activeServiceType!;
       }
       await _loadProducts();
+      await _loadAccountPlan();
       if (mounted && initial != null) {
         setState(() => _restoreProductSelection(initial));
       }
@@ -186,8 +191,81 @@ class _ChangePlanFormPageState extends ConsumerState<ChangePlanFormPage>
       _packages = const [];
       _loadingOptions = true;
       _optionsFailed = false;
+      _accountPlan = null;
+      _loadingAccountPlan = true;
     });
     _loadProducts();
+    _loadAccountPlan();
+  }
+
+  Future<void> _loadAccountPlan() async {
+    final sequence = ++_accountPlanSequence;
+    final bound = ref.read(boundBroadbandProvider);
+    final profile = ref.read(profileControllerProvider);
+    final account = (bound?.account ?? profile.accountNumber).trim();
+    final rawType = (bound?.serviceType ?? profile.serviceType ?? '').trim();
+    final serviceType = rawType == 'CG' || rawType == 'CG Router'
+        ? 'CG'
+        : rawType == 'FTTH'
+            ? 'FTTH'
+            : '';
+    if (account.isEmpty || (serviceType != 'FTTH' && serviceType != 'CG')) {
+      if (!mounted || sequence != _accountPlanSequence) return;
+      setState(() {
+        _accountPlan = null;
+        _loadingAccountPlan = false;
+      });
+      return;
+    }
+    if (mounted) setState(() => _loadingAccountPlan = true);
+    try {
+      final quote = await ref.read(payBillRepositoryProvider).check(
+            accountNumber: account,
+            serviceType: serviceType,
+          );
+      if (!mounted || sequence != _accountPlanSequence) return;
+      setState(() {
+        _accountPlan = quote;
+        _loadingAccountPlan = false;
+      });
+    } catch (_) {
+      if (!mounted || sequence != _accountPlanSequence) return;
+      setState(() => _loadingAccountPlan = false);
+    }
+  }
+
+  Map<String, dynamic> _currentPackageDetail(UserProfileModel profile) {
+    final quote = _accountPlan;
+    if (quote == null) {
+      return _hasBroadbandPlan(profile)
+          ? ChangePlanRequestModel.currentDetailFrom(profile)
+          : (widget.initialRequest?.currentPackageDetail ??
+              ChangePlanRequestModel.currentDetailFrom(profile));
+    }
+    final detail = ChangePlanRequestModel.currentDetailFrom(
+      profile.copyWith(
+        productLine: quote.productLine.trim().isNotEmpty
+            ? quote.productLine
+            : profile.productLine,
+        productName: quote.productName.trim().isNotEmpty
+            ? quote.productName
+            : profile.productName,
+        productSpeed: quote.productSpeed.trim().isNotEmpty
+            ? quote.productSpeed
+            : profile.productSpeed,
+        productPrice: quote.productPrice > 0
+            ? quote.productPrice.toString()
+            : profile.productPrice,
+      ),
+    );
+    if (quote.monthCycle <= 0) return detail;
+    final unit = quote.monthCycleUnit.trim().isEmpty ? '月' : quote.monthCycleUnit;
+    detail['term'] = {
+      if (!unit.contains('天')) 'months': quote.monthCycle,
+      'cycle': quote.monthCycle,
+      'cycle_unit': unit,
+    };
+    return detail;
   }
 
   InstallationApplicationOption? get _matchedProduct => matchedProduct(
@@ -314,6 +392,12 @@ class _ChangePlanFormPageState extends ConsumerState<ChangePlanFormPage>
     setState(() => _step -= 1);
   }
 
+  bool _hasBroadbandPlan(UserProfileModel profile) {
+    return profile.productLine.trim().isNotEmpty ||
+        profile.productName.trim().isNotEmpty ||
+        profile.productSpeed.trim().isNotEmpty;
+  }
+
   Future<void> _continue() async {
     if (_step == 1) {
       if (_matchedProduct == null) return;
@@ -342,8 +426,7 @@ class _ChangePlanFormPageState extends ConsumerState<ChangePlanFormPage>
           ref.read(boundBroadbandProvider)?.account ??
           profile.accountNumber,
       serviceType: _serviceType,
-      currentPackageDetail: initial?.currentPackageDetail ??
-          ChangePlanRequestModel.currentDetailFrom(profile),
+      currentPackageDetail: _currentPackageDetail(profile),
       newPackageDetail: ChangePlanRequestModel.newDetailFrom(product),
       preferredDate: _preferredDate,
       contactName: _nameController.text.trim(),
@@ -463,7 +546,11 @@ class _ChangePlanFormPageState extends ConsumerState<ChangePlanFormPage>
             children: [
               _SectionLabel(label: 'changePlan.current_plan'.tr()),
               const SizedBox(height: AppStyle.spaceSm),
-              _CurrentPackageSummary(profile: profile),
+              _CurrentPackageSummary(
+                profile: profile,
+                accountPlan: _accountPlan,
+                loading: _loadingAccountPlan,
+              ),
             ],
           ),
         ),
@@ -741,35 +828,62 @@ class _ChangePlanFormPageState extends ConsumerState<ChangePlanFormPage>
 }
 
 class _CurrentPackageSummary extends StatelessWidget {
-  const _CurrentPackageSummary({required this.profile});
+  const _CurrentPackageSummary({
+    required this.profile,
+    required this.accountPlan,
+    required this.loading,
+  });
 
   final UserProfileModel profile;
+  final PayBillQuote? accountPlan;
+  final bool loading;
 
   @override
   Widget build(BuildContext context) {
-    final locale = context.locale.languageCode;
-    final snapshot = profile.currentPackage;
-    final network = snapshot?.networkLabel(locale).trim().isNotEmpty == true
-        ? snapshot!.networkLabel(locale)
-        : (profile.productLine.isNotEmpty
-            ? profile.productLine
-            : profile.productName);
-    final speedRaw = snapshot?.speedMbps ?? profile.productSpeed;
-    final speed = RegExp(r'\d+').firstMatch(speedRaw)?.group(0) ?? '';
-    final price = snapshot?.price ?? num.tryParse(profile.productPrice);
-    final term = profile.currentPackageTermMonths;
-    final hasPlan = profile.productName.trim().isNotEmpty ||
-        network.isNotEmpty ||
-        speed.isNotEmpty ||
-        price != null ||
-        term != null;
+    final quote = accountPlan;
+    final line = (quote?.productLine ?? profile.productLine).trim();
+    final name = (quote?.productName ?? profile.productName).trim();
+    final network = line.isNotEmpty ? line : name;
+    final speedSource = (quote?.productSpeed ?? profile.productSpeed).trim();
+    final speed = RegExp(r'\d+').firstMatch(speedSource)?.group(0) ?? '';
+    final price = quote != null && quote.productPrice > 0
+        ? quote.productPrice
+        : num.tryParse(profile.productPrice.trim());
+    final cycle = quote != null && quote.monthCycle > 0
+        ? quote.monthCycle
+        : ChangePlanRequestModel.accountTermMonths(name);
+    final unit = quote != null && quote.monthCycle > 0
+        ? (quote.monthCycleUnit.trim().isEmpty ? '月' : quote.monthCycleUnit)
+        : '月';
+    final hasPlan = network.isNotEmpty || speed.isNotEmpty || price != null;
 
     if (!hasPlan) {
+      if (loading) {
+        return const Padding(
+          padding: EdgeInsets.symmetric(vertical: 8),
+          child: Center(child: AppSpinner(size: 28, color: AppColors.primary)),
+        );
+      }
       return Text(
         'changePlan.no_current_plan'.tr(),
         style: AppTheme.body(color: AppColors.textMuted),
       );
     }
+
+    final isDay = unit.contains('天');
+    final period = cycle == null
+        ? '—'
+        : isDay
+            ? (cycle == 1
+                ? 'installationApplication.period_day_1'.tr()
+                : 'installationApplication.period_day_n'.tr(
+                    namedArgs: {'count': '$cycle'},
+                  ))
+            : (cycle == 1
+                ? 'installationApplication.period_1'.tr()
+                : 'installationApplication.period_n'.tr(
+                    namedArgs: {'count': '$cycle'},
+                  ));
 
     return _SelectedPackageSummary(
       provider: network.isEmpty ? '—' : network,
@@ -781,13 +895,7 @@ class _CurrentPackageSummary extends StatelessWidget {
       price: price == null
           ? '—'
           : '${NumberFormat('#,##0').format(price)} ${'topup.pts'.tr()}',
-      period: term == null
-          ? '—'
-          : (term == 1
-              ? 'installationApplication.period_1'.tr()
-              : 'installationApplication.period_n'.tr(
-                  namedArgs: {'count': '$term'},
-                )),
+      period: period,
     );
   }
 }

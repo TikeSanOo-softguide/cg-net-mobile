@@ -136,6 +136,9 @@ class InstallationRequestDraft {
               'month_cycle': monthCycle ?? 1,
               'month_cycle_unit': monthCycleUnit ?? '',
               'quantity': quantity,
+              if (locationSource != null) 'location_source': locationSource!.name,
+              if (locationLabel.trim().isNotEmpty)
+                'location_description': locationLabel.trim(),
             },
       name: fullName.trim(),
       address: address.trim(),
@@ -201,9 +204,13 @@ class InstallationRequestDraftNotifier
       ticketNumber: request?.ticketNumber,
       latitude: request?.latitude,
       longitude: request?.longitude,
-      locationSource: request?.latitude != null && request?.longitude != null
-          ? InstallationLocationSource.current
-          : null,
+      locationSource: _locationSourceFrom(
+            detail?['location_source']?.toString(),
+          ) ??
+          (request?.latitude != null && request?.longitude != null
+              ? InstallationLocationSource.custom
+              : null),
+      locationLabel: detail?['location_description']?.toString() ?? '',
       quantity: request?.quantity ?? 1,
     );
   }
@@ -291,6 +298,17 @@ final installationRequestDraftProvider = StateNotifierProvider<
 );
 
 enum InstallationLocationSource { current, custom }
+
+InstallationLocationSource? _locationSourceFrom(String? value) {
+  switch (value?.trim()) {
+    case 'current':
+      return InstallationLocationSource.current;
+    case 'custom':
+      return InstallationLocationSource.custom;
+    default:
+      return null;
+  }
+}
 
 double? _detailDouble(Object? value) {
   if (value is num) return value.toDouble();

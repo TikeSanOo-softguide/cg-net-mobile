@@ -1,5 +1,6 @@
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../components/app_card/app_card.dart';
 import '../../core/router/slide_page.dart';
@@ -7,6 +8,7 @@ import '../../components/app_curved_scaffold/app_curved_scaffold.dart';
 import '../../core/theme/app_colors/app_colors.dart';
 import '../../core/theme/app_style/app_style.dart';
 import '../../core/theme/app_theme/app_theme.dart';
+import '../../data/requests/installation_application/installation_application_repository.dart';
 
 void openRequestDetail(
   BuildContext context, {
@@ -16,6 +18,7 @@ void openRequestDetail(
   required String? ticketNumber,
   required String? createdAt,
   required List<RequestDetailLine> lines,
+  String? nearestLocation,
   double? latitude,
   double? longitude,
 }) {
@@ -28,6 +31,7 @@ void openRequestDetail(
         ticketNumber: ticketNumber,
         createdAt: createdAt,
         lines: lines,
+        nearestLocation: nearestLocation,
         latitude: latitude,
         longitude: longitude,
       ),
@@ -55,6 +59,7 @@ class RequestDetailPage extends StatelessWidget {
     required this.ticketNumber,
     this.createdAt,
     required this.lines,
+    this.nearestLocation,
     this.latitude,
     this.longitude,
   });
@@ -65,6 +70,7 @@ class RequestDetailPage extends StatelessWidget {
   final String? ticketNumber;
   final String? createdAt;
   final List<RequestDetailLine> lines;
+  final String? nearestLocation;
   final double? latitude;
   final double? longitude;
 
@@ -76,6 +82,9 @@ class RequestDetailPage extends StatelessWidget {
       'requests.address'.tr(),
       'relocation.current_address'.tr(),
       'relocation.new_address'.tr(),
+      'installationApplication.installation_location'.tr(),
+      'installationApplication.location'.tr(),
+      'installationApplication.nearest_location'.tr(),
     };
     RequestDetailLine? note;
     final visibleLines = <RequestDetailLine>[];
@@ -174,13 +183,13 @@ class RequestDetailPage extends StatelessWidget {
                           value: line.value,
                         ),
                       ],
-                      if (latitude != null && longitude != null) ...[
+                      if ((latitude != null && longitude != null) ||
+                          (nearestLocation?.trim().isNotEmpty ?? false)) ...[
                         const SizedBox(height: 12),
-                        _DetailRow(
-                          label: 'installationApplication.installation_location'
-                              .tr(),
-                          value:
-                              '${latitude!.toStringAsFixed(6)}, ${longitude!.toStringAsFixed(6)}',
+                        _NearestLocationRow(
+                          name: nearestLocation,
+                          latitude: latitude,
+                          longitude: longitude,
                         ),
                       ],
                       if (note != null) ...[
@@ -206,6 +215,65 @@ class RequestDetailPage extends StatelessWidget {
           ),
         ],
       ),
+    );
+  }
+}
+
+class _NearestLocationRow extends ConsumerStatefulWidget {
+  const _NearestLocationRow({
+    this.name,
+    this.latitude,
+    this.longitude,
+  });
+
+  final String? name;
+  final double? latitude;
+  final double? longitude;
+
+  @override
+  ConsumerState<_NearestLocationRow> createState() =>
+      _NearestLocationRowState();
+}
+
+class _NearestLocationRowState extends ConsumerState<_NearestLocationRow> {
+  late String _value;
+
+  @override
+  void initState() {
+    super.initState();
+    final stored = widget.name?.trim() ?? '';
+    if (stored.isNotEmpty) {
+      _value = stored;
+      return;
+    }
+    if (widget.latitude != null && widget.longitude != null) {
+      _value = 'installationApplication.location_name_loading'.tr();
+      _lookup();
+      return;
+    }
+    _value = 'installationApplication.location_lookup_error'.tr();
+  }
+
+  Future<void> _lookup() async {
+    final latitude = widget.latitude;
+    final longitude = widget.longitude;
+    if (latitude == null || longitude == null) return;
+    final name = await ref
+        .read(installationApplicationRepositoryProvider)
+        .reverseGeocode(latitude: latitude, longitude: longitude);
+    if (!mounted) return;
+    setState(() {
+      _value = name?.trim().isNotEmpty == true
+          ? name!.trim()
+          : 'installationApplication.location_lookup_error'.tr();
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return _DetailRow(
+      label: 'installationApplication.nearest_location'.tr(),
+      value: _value,
     );
   }
 }

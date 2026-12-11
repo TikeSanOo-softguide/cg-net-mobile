@@ -21,25 +21,40 @@ void main() {
     );
   });
 
-  test('current package details preserve non-month cycle units', () {
+  test('current package details come from the broadband account', () {
     final profile = UserProfileModel.fromJson({
       'data': {
-        'account': {'productName': 'CG-NET_20M'},
+        'account': {
+          'productName': '村_缅甸网_10M_月',
+          'productLine': '缅甸网_村',
+          'productSpeed': '10M',
+          'productPrice': 128,
+        },
         'packages': [
           {
             'package_id': 3,
             'details': {
-              'term': {'cycle': 7, 'cycle_unit': '天'},
+              'price': 999,
+              'network_name': {'en': 'Myanmar Network'},
+              'speed': {'mbps': 100},
+              'term': {'months': 12, 'cycle': 7, 'cycle_unit': '天'},
             },
           },
         ],
       },
     });
 
-    expect(
-      ChangePlanRequestModel.currentDetailFrom(profile)['term'],
-      {'cycle': 7, 'cycle_unit': '天'},
-    );
+    final detail = ChangePlanRequestModel.currentDetailFrom(profile);
+
+    expect(detail.containsKey('package_id'), isFalse);
+    expect(detail['network_name'], {
+      'en': '缅甸网_村',
+      'my': '缅甸网_村',
+      'zh': '缅甸网_村',
+    });
+    expect(detail['speed'], {'mbps': 10});
+    expect(detail['price'], 128);
+    expect(detail['term'], {'months': 1, 'cycle': 1, 'cycle_unit': '月'});
   });
 
   test('fetchRequests preserves paginated API order across statuses',

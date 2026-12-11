@@ -978,7 +978,7 @@ class __NewRequestFormSheetState extends ConsumerState<_NewRequestFormSheet>
                                 final password = v?.trim() ?? '';
                                 if (password.isEmpty) {
                                   return _requiredMessage(
-                                    'change_wifi.new_password_hint',
+                                    'change_wifi.req_new_password',
                                   );
                                 }
                                 if (password.isNotEmpty &&
@@ -1049,7 +1049,7 @@ class __NewRequestFormSheetState extends ConsumerState<_NewRequestFormSheet>
                                   if (_isChangingWifiName &&
                                       (v == null || v.trim().isEmpty)) {
                                     return _requiredMessage(
-                                      'change_wifi.new_wifi_name_hint',
+                                      'change_wifi.req_new_wifi_name',
                                     );
                                   }
                                   return apiFieldError('new_wifi_name');
