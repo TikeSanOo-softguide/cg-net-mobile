@@ -69,7 +69,7 @@ class _HomePackageStrip extends ConsumerWidget {
                 child: Padding(
                   padding: const EdgeInsets.only(left: 4),
                   child: Text(
-                    'home.see_all'.tr(),
+                    'home.package_see_all'.tr(),
                     style: AppTheme.caption(
                       color: AppColors.primary,
                       weight: FontWeight.w500,
