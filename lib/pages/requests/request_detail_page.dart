@@ -177,9 +177,8 @@ class RequestDetailPage extends StatelessWidget {
                       if (latitude != null && longitude != null) ...[
                         const SizedBox(height: 12),
                         _DetailRow(
-                          label:
-                              'installationApplication.installation_location'
-                                  .tr(),
+                          label: 'installationApplication.installation_location'
+                              .tr(),
                           value:
                               '${latitude!.toStringAsFixed(6)}, ${longitude!.toStringAsFixed(6)}',
                         ),

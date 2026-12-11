@@ -25,7 +25,7 @@ class SplashPage extends ConsumerStatefulWidget {
 
 class _SplashPageState extends ConsumerState<SplashPage>
     with SingleTickerProviderStateMixin {
-  static const _titleZhWords = ['晨光', '产电'];
+  static const _titleZhWords = ['晨光广电'];
   static const _titleMyWords = ['မိုင်းလား', 'ရောင်နီဦး', 'ကုမ္ပဏီ'];
 
   /// logo ~1.4s + titles ~2.4s
