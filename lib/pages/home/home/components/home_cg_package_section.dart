@@ -49,6 +49,7 @@ class _HomePackageStrip extends ConsumerWidget {
         children: [
           HomeSectionHeader(
             title: 'home.cg_package'.tr(),
+            contentGap: HomeSectionHeader.titleToCard,
             onSeeAll: () => context.goNamed(RouteNames.packageList),
           ),
           SizedBox(

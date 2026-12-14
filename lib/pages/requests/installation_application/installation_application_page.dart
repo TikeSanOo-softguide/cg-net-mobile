@@ -380,7 +380,7 @@ List<Widget> _requestCards(
   return [
     for (var i = 0; i < requests.length; i++) ...[
       cardFor(requests[i]),
-      if (i != requests.length - 1) const SizedBox(height: 2),
+      if (i != requests.length - 1) const SizedBox(height: 8),
     ],
   ];
 }
@@ -503,6 +503,7 @@ class _InstallationApplicationCardState
       statusLabel: _statusLabel,
       statusColor: _statusColor,
       ticketNumber: request.ticketNumber,
+      subject: 'home.service_packages'.tr(),
       createdAt: createdAt,
       onEdit: canManage ? widget.onEdit : null,
       onCancel: canManage ? widget.onCancel : null,

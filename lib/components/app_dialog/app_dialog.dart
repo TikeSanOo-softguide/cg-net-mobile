@@ -4,9 +4,7 @@ import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
-import '../../core/network/api_error_text.dart';
 import '../../core/theme/app_colors/app_colors.dart';
-import '../../core/theme/app_style/app_style.dart';
 import '../../core/theme/app_theme/app_theme.dart';
 import '../offline_status_content/offline_status_content.dart';
 
@@ -537,14 +535,12 @@ Future<bool> showAppConfirmModal(
 
 /// Shared password dialog — amount + close + 6-digit boxes.
 ///
-/// When [onSubmit] is set, filling 6 digits keeps the dialog open and runs
-/// [onSubmit] with a loading state. The dialog pops after [onSubmit] returns.
+/// [body] is the same 6-digit instruction on every screen.
 Future<String?> showAppPasswordModal(
   BuildContext context, {
   required String title,
   required String body,
   int? amountPoints,
-  Future<void> Function(String password)? onSubmit,
 }) {
   return _showAppDialog<String>(
     context: context,
@@ -554,7 +550,6 @@ Future<String?> showAppPasswordModal(
         title: title,
         body: body,
         amountPoints: amountPoints,
-        onSubmit: onSubmit,
       );
     },
   );
@@ -719,46 +714,29 @@ class _AppPasswordDialog extends StatefulWidget {
     required this.title,
     required this.body,
     this.amountPoints,
-    this.onSubmit,
   });
 
   final String title;
   final String body;
   final int? amountPoints;
-  final Future<void> Function(String password)? onSubmit;
 
   @override
   State<_AppPasswordDialog> createState() => _AppPasswordDialogState();
 }
 
-class _AppPasswordDialogState extends State<_AppPasswordDialog>
-    with SingleTickerProviderStateMixin {
+class _AppPasswordDialogState extends State<_AppPasswordDialog> {
   static const _pinLength = 6;
 
   late final List<TextEditingController> _controllers;
   late final List<FocusNode> _focusNodes;
-  late final AnimationController _shake;
-  late final Animation<double> _shakeX;
-  var _busy = false;
-  String? _inlineError;
+  var _handlingPin = false;
+  var _submitted = false;
 
   @override
   void initState() {
     super.initState();
     _controllers = List.generate(_pinLength, (_) => TextEditingController());
     _focusNodes = List.generate(_pinLength, (_) => FocusNode());
-    _shake = AnimationController(
-      vsync: this,
-      duration: const Duration(milliseconds: 420),
-    );
-    _shakeX = TweenSequence<double>([
-      TweenSequenceItem(tween: Tween(begin: 0, end: -7), weight: 1),
-      TweenSequenceItem(tween: Tween(begin: -7, end: 7), weight: 2),
-      TweenSequenceItem(tween: Tween(begin: 7, end: -5), weight: 2),
-      TweenSequenceItem(tween: Tween(begin: -5, end: 5), weight: 2),
-      TweenSequenceItem(tween: Tween(begin: 5, end: -3), weight: 2),
-      TweenSequenceItem(tween: Tween(begin: -3, end: 0), weight: 1),
-    ]).animate(CurvedAnimation(parent: _shake, curve: Curves.easeOut));
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) _focusNodes.first.requestFocus();
     });
@@ -766,7 +744,6 @@ class _AppPasswordDialogState extends State<_AppPasswordDialog>
 
   @override
   void dispose() {
-    _shake.dispose();
     for (final c in _controllers) {
       c.dispose();
     }
@@ -776,68 +753,81 @@ class _AppPasswordDialogState extends State<_AppPasswordDialog>
     super.dispose();
   }
 
-  void _playErrorFeedback() {
-    HapticFeedback.mediumImpact();
-    HapticFeedback.vibrate();
-    _shake.forward(from: 0);
-  }
-
-  void _clearInlineError() {
-    if (_inlineError == null) return;
-    setState(() => _inlineError = null);
-  }
-
   String get _pin => _controllers.map((c) => c.text).join();
 
-  void _onDigitChanged(int index, String value) {
-    final digits = value.replaceAll(RegExp(r'\D'), '');
-    _clearInlineError();
-    if (digits.length > 1) {
-      for (var i = 0; i < _pinLength; i++) {
-        _controllers[i].text = i < digits.length ? digits[i] : '';
-      }
-      final focusIndex = digits.length.clamp(0, _pinLength) - 1;
-      if (focusIndex >= 0) {
-        _focusNodes[focusIndex.clamp(0, _pinLength - 1)].requestFocus();
-      }
-      if (digits.length >= _pinLength) _submit();
-      return;
+  void _writeBox(int index, String digit) {
+    final value = TextEditingValue(
+      text: digit,
+      selection: TextSelection.collapsed(offset: digit.length),
+    );
+    if (_controllers[index].value != value) {
+      _controllers[index].value = value;
     }
-
-    if (digits.isNotEmpty && index < _pinLength - 1) {
-      _focusNodes[index + 1].requestFocus();
-    }
-    if (digits.isEmpty && index > 0) {
-      _focusNodes[index - 1].requestFocus();
-    }
-    if (_pin.length == _pinLength) _submit();
   }
 
-  Future<void> _submit() async {
-    final pin = _pin;
-    if (pin.length != _pinLength || _busy) return;
-    final onSubmit = widget.onSubmit;
-    if (onSubmit == null) {
-      Navigator.of(context).pop(pin);
-      return;
+  void _focusBox(int index) {
+    final node = _focusNodes[index];
+    if (!node.hasFocus) node.requestFocus();
+    final text = _controllers[index].text;
+    _controllers[index].selection = TextSelection.collapsed(offset: text.length);
+  }
+
+  bool get _filled =>
+      _controllers.every((controller) => controller.text.length == 1);
+
+  void _onDigitChanged(int index, String value) {
+    if (_handlingPin || _submitted) return;
+    final digits = value.replaceAll(RegExp(r'\D'), '');
+
+    _handlingPin = true;
+    try {
+      if (digits.isEmpty) {
+        _writeBox(index, '');
+        if (index > 0) _focusBox(index - 1);
+      } else if (digits.length == 1) {
+        _writeBox(index, digits);
+        if (!_filled && index < _pinLength - 1) _focusBox(index + 1);
+      } else {
+        final take = digits.length.clamp(0, _pinLength - index);
+        var last = index;
+        for (var i = 0; i < take; i++) {
+          last = index + i;
+          _writeBox(last, digits[i]);
+        }
+        if (!_filled) _focusBox(last);
+      }
+    } finally {
+      _handlingPin = false;
     }
 
-    setState(() {
-      _busy = true;
-      _inlineError = null;
-    });
-    FocusManager.instance.primaryFocus?.unfocus();
-    try {
-      await onSubmit(pin);
-      if (mounted) Navigator.of(context).pop(pin);
-    } catch (error) {
-      if (!mounted) return;
-      setState(() {
-        _busy = false;
-        _inlineError = apiErrorText(error);
-      });
-      _playErrorFeedback();
+    if (_filled) _submit();
+  }
+
+  KeyEventResult _onKey(int index, KeyEvent event) {
+    if (_handlingPin || _submitted) return KeyEventResult.ignored;
+    if (event is! KeyDownEvent) return KeyEventResult.ignored;
+    if (event.logicalKey != LogicalKeyboardKey.backspace) {
+      return KeyEventResult.ignored;
     }
+    if (_controllers[index].text.isEmpty && index > 0) {
+      _handlingPin = true;
+      _writeBox(index - 1, '');
+      _focusBox(index - 1);
+      _handlingPin = false;
+      return KeyEventResult.handled;
+    }
+    return KeyEventResult.ignored;
+  }
+
+  void _submit() {
+    if (_submitted || !_filled) return;
+    final pin = _pin;
+    _submitted = true;
+    FocusManager.instance.primaryFocus?.unfocus();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      Navigator.of(context).pop(pin);
+    });
   }
 
   @override
@@ -879,23 +869,22 @@ class _AppPasswordDialogState extends State<_AppPasswordDialog>
                         ),
                       ),
                     ),
-                    if (!_busy)
-                      Align(
-                        alignment: Alignment.centerRight,
-                        child: GestureDetector(
-                          behavior: HitTestBehavior.opaque,
-                          onTap: () => Navigator.of(context).pop(),
-                          child: const SizedBox(
-                            width: 32,
-                            height: 32,
-                            child: Icon(
-                              Icons.close_rounded,
-                              size: 20,
-                              color: AppColors.textPrimary,
-                            ),
+                    Align(
+                      alignment: Alignment.centerRight,
+                      child: GestureDetector(
+                        behavior: HitTestBehavior.opaque,
+                        onTap: () => Navigator.of(context).pop(),
+                        child: const SizedBox(
+                          width: 32,
+                          height: 32,
+                          child: Icon(
+                            Icons.close_rounded,
+                            size: 20,
+                            color: AppColors.textPrimary,
                           ),
                         ),
                       ),
+                    ),
                   ],
                 ),
               ),
@@ -923,62 +912,30 @@ class _AppPasswordDialogState extends State<_AppPasswordDialog>
                 ),
               ],
               const SizedBox(height: 16),
-              IgnorePointer(
-                ignoring: _busy,
-                child: AnimatedBuilder(
-                  animation: _shakeX,
-                  builder: (context, child) {
-                    return Transform.translate(
-                      offset: Offset(_shakeX.value, 0),
-                      child: child,
-                    );
-                  },
-                  child: LayoutBuilder(
-                    builder: (context, constraints) {
-                      const gap = 8.0;
-                      final box =
-                          ((constraints.maxWidth - gap * (_pinLength - 1)) /
-                                  _pinLength)
-                              .clamp(0.0, 56.0);
-                      return Row(
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        children: [
-                          for (var i = 0; i < _pinLength; i++) ...[
-                            if (i > 0) const SizedBox(width: gap),
-                            _AppPinBox(
-                              size: box,
-                              hasError: _inlineError != null,
-                              controller: _controllers[i],
-                              focusNode: _focusNodes[i],
-                              onChanged: (v) => _onDigitChanged(i, v),
-                            ),
-                          ],
-                        ],
-                      );
-                    },
-                  ),
-                ),
-              ),
-              SizedBox(
-                height: AppStyle.errorSlotHeight,
-                child: _inlineError == null
-                    ? null
-                    : Align(
-                        alignment: Alignment.center,
-                        child: Text(
-                          _inlineError!,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          textAlign: TextAlign.center,
-                          style: AppTheme.english(
-                            fontSize: AppStyle.fontError,
-                            fontWeight: FontWeight.w500,
-                            color: AppColors.error,
-                            height: 1.2,
-                          ),
+              LayoutBuilder(
+                builder: (context, constraints) {
+                  const gap = 8.0;
+                  final box = ((constraints.maxWidth - gap * (_pinLength - 1)) /
+                          _pinLength)
+                      .clamp(0.0, 56.0);
+                  return Row(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      for (var i = 0; i < _pinLength; i++) ...[
+                        if (i > 0) const SizedBox(width: gap),
+                        _AppPinBox(
+                          size: box,
+                          controller: _controllers[i],
+                          focusNode: _focusNodes[i],
+                          onChanged: (value) => _onDigitChanged(i, value),
+                          onKeyEvent: (event) => _onKey(i, event),
                         ),
-                      ),
+                      ],
+                    ],
+                  );
+                },
               ),
+              const SizedBox(height: 8),
               Text(
                 widget.body,
                 textAlign: TextAlign.center,
@@ -1003,14 +960,14 @@ class _AppPinBox extends StatefulWidget {
     required this.controller,
     required this.focusNode,
     required this.onChanged,
-    this.hasError = false,
+    required this.onKeyEvent,
   });
 
   final double size;
-  final bool hasError;
   final TextEditingController controller;
   final FocusNode focusNode;
   final ValueChanged<String> onChanged;
+  final KeyEventResult Function(KeyEvent event) onKeyEvent;
 
   @override
   State<_AppPinBox> createState() => _AppPinBoxState();
@@ -1037,11 +994,6 @@ class _AppPinBoxState extends State<_AppPinBox> {
   Widget build(BuildContext context) {
     final focused = widget.focusNode.hasFocus;
     final fontSize = widget.size >= 48 ? 22.0 : 18.0;
-    final borderColor = widget.hasError
-        ? AppColors.error
-        : focused
-            ? AppColors.primary
-            : AppColors.paperBorder;
 
     return SizedBox(
       width: widget.size,
@@ -1053,52 +1005,68 @@ class _AppPinBoxState extends State<_AppPinBox> {
           color: AppColors.surface,
           borderRadius: BorderRadius.circular(8),
           border: Border.all(
-            color: borderColor,
-            width: widget.hasError || focused ? 1.5 : 1,
+            color: focused ? AppColors.primary : AppColors.paperBorder,
+            width: focused ? 1.5 : 1,
           ),
         ),
-        child: TextField(
-          controller: widget.controller,
-          focusNode: widget.focusNode,
-          textAlign: TextAlign.center,
-          textAlignVertical: TextAlignVertical.center,
-          keyboardType: TextInputType.number,
-          textInputAction: TextInputAction.next,
-          obscureText: true,
-          obscuringCharacter: '•',
-          maxLength: 1,
-          showCursor: true,
-          cursorColor: AppColors.primary,
-          cursorWidth: 2,
-          cursorHeight: fontSize,
-          style: AppTheme.english(
-            fontSize: fontSize,
-            fontWeight: FontWeight.w700,
-            color: AppColors.textPrimary,
-            height: 1.2,
-          ),
-          inputFormatters: [FilteringTextInputFormatter.digitsOnly],
-          decoration: const InputDecoration(
-            isCollapsed: true,
-            filled: true,
-            fillColor: AppColors.surface,
-            border: InputBorder.none,
-            enabledBorder: InputBorder.none,
-            focusedBorder: InputBorder.none,
-            counterText: '',
-            contentPadding: EdgeInsets.zero,
-          ),
-          onChanged: (value) {
-            final digits = value.replaceAll(RegExp(r'\D'), '');
-            final digit = digits.isEmpty ? '' : digits[digits.length - 1];
-            if (widget.controller.text != digit) {
-              widget.controller.value = TextEditingValue(
-                text: digit,
-                selection: TextSelection.collapsed(offset: digit.length),
+        child: Focus(
+          canRequestFocus: false,
+          skipTraversal: true,
+          onKeyEvent: (node, event) => widget.onKeyEvent(event),
+          child: TextField(
+            controller: widget.controller,
+            focusNode: widget.focusNode,
+            textAlign: TextAlign.center,
+            textAlignVertical: TextAlignVertical.center,
+            keyboardType: TextInputType.number,
+            textInputAction: TextInputAction.next,
+            obscureText: true,
+            obscuringCharacter: '•',
+            maxLength: 6,
+            showCursor: true,
+            cursorColor: AppColors.primary,
+            cursorWidth: 2,
+            cursorHeight: fontSize,
+            style: AppTheme.english(
+              fontSize: fontSize,
+              fontWeight: FontWeight.w700,
+              color: AppColors.textPrimary,
+              height: 1.2,
+            ),
+            inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+            decoration: const InputDecoration(
+              isCollapsed: true,
+              filled: true,
+              fillColor: AppColors.surface,
+              border: InputBorder.none,
+              enabledBorder: InputBorder.none,
+              focusedBorder: InputBorder.none,
+              counterText: '',
+              contentPadding: EdgeInsets.zero,
+            ),
+            onTap: () {
+              final text = widget.controller.text;
+              widget.controller.selection = TextSelection(
+                baseOffset: 0,
+                extentOffset: text.length,
               );
-            }
-            widget.onChanged(digit);
-          },
+            },
+            onChanged: (value) {
+              final digits = value.replaceAll(RegExp(r'\D'), '');
+              if (digits.length > 1) {
+                widget.onChanged(digits);
+                return;
+              }
+              final digit = digits.isEmpty ? '' : digits;
+              if (widget.controller.text != digit) {
+                widget.controller.value = TextEditingValue(
+                  text: digit,
+                  selection: TextSelection.collapsed(offset: digit.length),
+                );
+              }
+              widget.onChanged(digit);
+            },
+          ),
         ),
       ),
     );

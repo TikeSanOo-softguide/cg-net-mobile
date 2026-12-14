@@ -382,7 +382,7 @@ List<Widget> _relocationCards(
   return [
     for (var index = 0; index < requests.length; index++) ...[
       cardFor(requests[index]),
-      if (index != requests.length - 1) const SizedBox(height: 2),
+      if (index != requests.length - 1) const SizedBox(height: 8),
     ],
   ];
 }
@@ -454,6 +454,7 @@ class _RelocationRequestCardState extends State<_RelocationRequestCard> {
       statusLabel: _statusLabel,
       statusColor: _statusColor,
       ticketNumber: request.ticketNumber,
+      subject: 'relocation.title'.tr(),
       createdAt: createdAt,
       onEdit: _canManage ? widget.onEdit : null,
       onCancel: _canManage ? widget.onCancel : null,

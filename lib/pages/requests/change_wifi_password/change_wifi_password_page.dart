@@ -391,7 +391,7 @@ class _ChangeWifiPasswordPageState extends ConsumerState<ChangeWifiPasswordPage>
         AppStyle.listPaddingAboveFab,
       ),
       itemCount: requests.length + (hasError ? 1 : 0),
-      separatorBuilder: (_, __) => const SizedBox(height: 2),
+      separatorBuilder: (_, __) => const SizedBox(height: 8),
       itemBuilder: (context, index) {
         if (hasError && index == 0) {
           return AppCard(
@@ -494,6 +494,7 @@ class _RequestItemCard extends StatelessWidget {
       statusLabel: _statusLabel(item.status),
       statusColor: statusColor,
       ticketNumber: item.ticketNumber,
+      subject: 'change_wifi.title'.tr(),
       createdAt: dateStr,
       onEdit: onEdit,
       onCancel: onCancel,

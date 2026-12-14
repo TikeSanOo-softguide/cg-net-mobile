@@ -66,8 +66,10 @@ void main() {
       },
       'address': 'Installation address',
       'contact_phone': '09123456789',
-      'latitude': 16.8661,
-      'longitude': 96.1951,
+      'latitude': '16.8661000',
+      'longitude': '96.1951000',
+      'accuracy': null,
+      'captured_at': null,
       'quantity': 3,
       'photos': [
         {'url': 'https://example.test/photo.jpg'},
@@ -178,8 +180,8 @@ void main() {
       },
       'address': 'Installation address',
       'contact_phone': '09123456789',
-      'latitude': 16.8661,
-      'longitude': 96.1951,
+      'latitude': '16.8661000',
+      'longitude': '96.1951000',
       'quantity': 3,
     });
   });

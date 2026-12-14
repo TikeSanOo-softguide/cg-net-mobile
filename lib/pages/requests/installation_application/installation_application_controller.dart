@@ -43,6 +43,7 @@ class InstallationApplicationController
 
   final InstallationApplicationRepository _repository;
   int _fetchSequence = 0;
+  Future<InstallationApplicationSaveResult>? _saveInFlight;
 
   Future<InstallationApplicationOptions> fetchProducts(String serviceType) =>
       _repository.fetchProducts(serviceType);
@@ -89,6 +90,19 @@ class InstallationApplicationController
   }
 
   Future<InstallationApplicationSaveResult> saveRequest(
+    InstallationApplicationModel request,
+  ) {
+    final inFlight = _saveInFlight;
+    if (inFlight != null) return inFlight;
+    late final Future<InstallationApplicationSaveResult> run;
+    run = _saveRequest(request).whenComplete(() {
+      if (identical(_saveInFlight, run)) _saveInFlight = null;
+    });
+    _saveInFlight = run;
+    return run;
+  }
+
+  Future<InstallationApplicationSaveResult> _saveRequest(
     InstallationApplicationModel request,
   ) async {
     state = state.copyWith(isSubmitting: true, clearError: true);

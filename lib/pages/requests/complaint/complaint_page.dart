@@ -408,7 +408,7 @@ class _ComplaintPageState extends ConsumerState<ComplaintPage>
         AppStyle.listPaddingAboveFab,
       ),
       itemCount: reports.length + (hasError ? 1 : 0),
-      separatorBuilder: (_, __) => const SizedBox(height: 2),
+      separatorBuilder: (_, __) => const SizedBox(height: 8),
       itemBuilder: (context, index) {
         if (hasError && index == 0) {
           return AppCard(
@@ -513,6 +513,7 @@ class _ComplaintCard extends StatelessWidget {
       statusLabel: _statusLabel,
       statusColor: _statusColor,
       ticketNumber: report.ticketNumber,
+      subject: 'complaint.title'.tr(),
       createdAt: createdAt,
       onEdit: onEdit,
       onCancel: onCancel,

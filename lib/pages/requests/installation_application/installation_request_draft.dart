@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/utils/phone_number.dart';
 import '../../../models/requests/installation_application/installation_application_model.dart';
 import '../../../models/user_model/user_model.dart';
+import 'installation_current_location.dart';
 
 class InstallationRequestDraft {
   const InstallationRequestDraft({
@@ -26,6 +27,8 @@ class InstallationRequestDraft {
     this.ticketNumber,
     this.latitude,
     this.longitude,
+    this.accuracyMeters,
+    this.capturedAt,
     this.locationSource,
     this.locationLabel = '',
     this.quantity = 1,
@@ -51,6 +54,8 @@ class InstallationRequestDraft {
   final String? ticketNumber;
   final double? latitude;
   final double? longitude;
+  final double? accuracyMeters;
+  final DateTime? capturedAt;
   final InstallationLocationSource? locationSource;
   final String locationLabel;
   final int quantity;
@@ -80,6 +85,10 @@ class InstallationRequestDraft {
     double? latitude,
     bool clearLocation = false,
     double? longitude,
+    double? accuracyMeters,
+    bool clearAccuracy = false,
+    DateTime? capturedAt,
+    bool clearCapturedAt = false,
     InstallationLocationSource? locationSource,
     bool clearLocationSource = false,
     String? locationLabel,
@@ -108,6 +117,12 @@ class InstallationRequestDraft {
       ticketNumber: ticketNumber ?? this.ticketNumber,
       latitude: clearLocation ? null : latitude ?? this.latitude,
       longitude: clearLocation ? null : longitude ?? this.longitude,
+      accuracyMeters: clearLocation || clearAccuracy
+          ? null
+          : accuracyMeters ?? this.accuracyMeters,
+      capturedAt: clearLocation || clearCapturedAt
+          ? null
+          : capturedAt ?? this.capturedAt,
       locationSource: clearLocationSource
           ? null
           : locationSource ?? this.locationSource,
@@ -137,8 +152,9 @@ class InstallationRequestDraft {
               'month_cycle_unit': monthCycleUnit ?? '',
               'quantity': quantity,
               if (locationSource != null) 'location_source': locationSource!.name,
-              if (locationLabel.trim().isNotEmpty)
-                'location_description': locationLabel.trim(),
+              if (installationLocationLabelForSubmit(locationLabel) != null)
+                'location_description':
+                    installationLocationLabelForSubmit(locationLabel),
             },
       name: fullName.trim(),
       address: address.trim(),
@@ -148,6 +164,8 @@ class InstallationRequestDraft {
       status: status,
       latitude: latitude,
       longitude: longitude,
+      accuracyMeters: accuracyMeters,
+      capturedAt: capturedAt,
       quantity: quantity,
     );
   }
@@ -204,6 +222,8 @@ class InstallationRequestDraftNotifier
       ticketNumber: request?.ticketNumber,
       latitude: request?.latitude,
       longitude: request?.longitude,
+      accuracyMeters: request?.accuracyMeters,
+      capturedAt: request?.capturedAt,
       locationSource: _locationSourceFrom(
             detail?['location_source']?.toString(),
           ) ??
@@ -269,12 +289,27 @@ class InstallationRequestDraftNotifier
     required double longitude,
     required InstallationLocationSource source,
     String locationLabel = '',
+    double? accuracyMeters,
+    DateTime? capturedAt,
+    bool clearAccuracy = false,
+    bool clearCapturedAt = false,
   }) {
     state = state.copyWith(
-      latitude: latitude,
-      longitude: longitude,
+      latitude: roundInstallationCoordinate(latitude),
+      longitude: roundInstallationCoordinate(longitude),
+      accuracyMeters: accuracyMeters == null ||
+              !accuracyMeters.isFinite ||
+              accuracyMeters < 0
+          ? null
+          : roundInstallationAccuracy(accuracyMeters),
+      clearAccuracy: clearAccuracy ||
+          accuracyMeters == null ||
+          !accuracyMeters.isFinite ||
+          accuracyMeters < 0,
+      capturedAt: capturedAt,
+      clearCapturedAt: clearCapturedAt || capturedAt == null,
       locationSource: source,
-      locationLabel: locationLabel,
+      locationLabel: installationLocationLabelForSubmit(locationLabel) ?? '',
     );
   }
 

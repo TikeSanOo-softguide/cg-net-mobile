@@ -14,6 +14,8 @@ class InstallationApplicationModel {
     this.ticketNumber,
     this.latitude,
     this.longitude,
+    this.accuracyMeters,
+    this.capturedAt,
     this.quantity = 1,
     this.status = 'under_review',
     this.createdAt,
@@ -26,6 +28,8 @@ class InstallationApplicationModel {
   final String? ticketNumber;
   final double? latitude;
   final double? longitude;
+  final double? accuracyMeters;
+  final DateTime? capturedAt;
   final int quantity;
   final String? productId;
   final String? productName;
@@ -58,6 +62,8 @@ class InstallationApplicationModel {
       ticketNumber: data['ticket_number']?.toString(),
       latitude: _toNullableDouble(data['latitude']),
       longitude: _toNullableDouble(data['longitude']),
+      accuracyMeters: _toNullableDouble(data['accuracy']),
+      capturedAt: DateTime.tryParse(data['captured_at']?.toString() ?? ''),
       quantity: () {
         final parsed = _toInt(data['quantity'] ?? detail?['quantity']) ?? 1;
         return parsed.clamp(1, 20).toInt();
@@ -105,6 +111,8 @@ class InstallationApplicationModel {
       ticketNumber: ticketNumber,
       latitude: latitude,
       longitude: longitude,
+      accuracyMeters: accuracyMeters,
+      capturedAt: capturedAt,
       quantity: quantity,
       status: status ?? this.status,
       createdAt: createdAt,
@@ -121,11 +129,18 @@ class InstallationApplicationModel {
         'contact_phone': phone,
         'photos': photos,
         'note': note,
-        'latitude': latitude,
-        'longitude': longitude,
+        'latitude': _decimalString(latitude, 7),
+        'longitude': _decimalString(longitude, 7),
+        'accuracy': _decimalString(accuracyMeters, 2),
+        'captured_at': capturedAt?.toUtc().toIso8601String(),
         'quantity': quantity,
         'status': status,
       };
+
+  static String? _decimalString(double? value, int places) {
+    if (value == null) return null;
+    return value.toStringAsFixed(places);
+  }
 
   static int? _toInt(Object? value) {
     if (value is int) return value;

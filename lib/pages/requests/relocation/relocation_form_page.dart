@@ -332,7 +332,7 @@ class _RelocationFormPageState extends ConsumerState<RelocationFormPage>
                             AppInput(
                               controller: _contactNameController,
                               formFieldKey: _contactNameFieldKey,
-                              label: 'requests.contact_name'.tr(),
+                              label: '${'requests.contact_name'.tr()} *',
                               hint: 'requests.contact_name_hint'.tr(),
                               prefixIcon: LucideIcons.user,
                               maxLength: 30,
@@ -355,9 +355,8 @@ class _RelocationFormPageState extends ConsumerState<RelocationFormPage>
                               formFieldKey: _phoneFieldKey,
                               label: '${'requests.phone'.tr()} *',
                               hint: 'requests.phone_hint'.tr(),
-                              prefixIcon: LucideIcons.phone,
                               keyboardType: TextInputType.phone,
-                              textInputAction: TextInputAction.next,
+                              suffixIcon: LucideIcons.phone,
                               maxLength: 16,
                               inputFormatters: [
                                 FilteringTextInputFormatter.digitsOnly,
@@ -621,10 +620,13 @@ class _RelocationFormPageState extends ConsumerState<RelocationFormPage>
       apiFieldError('broadband_account_number');
 
   String? _phoneError(String? value) {
-    final trimmed = value?.trim() ?? '';
-    if (trimmed.isEmpty) return 'login.phone_required'.tr();
+    if (value == null || value.trim().isEmpty) {
+      return _requiredMessage('requests.phone');
+    }
+    final digits = value.replaceAll(RegExp(r'\D'), '');
+    if (digits.length < 8) return 'login.phone_invalid'.tr();
 
-    final normalized = PhoneNumber.normalize(trimmed);
+    final normalized = PhoneNumber.normalize(value);
     if (normalized == null || !PhoneNumber.isSupported(normalized)) {
       return 'login.phone_invalid'.tr();
     }

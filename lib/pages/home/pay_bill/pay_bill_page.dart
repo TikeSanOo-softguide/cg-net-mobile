@@ -88,6 +88,7 @@ class _PayBillPageState extends ConsumerState<PayBillPage> {
   List<InstallationApplicationOption> _packages = const [];
   bool _termLoading = false;
   bool _termFailed = false;
+  String? _remarkServerError;
 
   @override
   void initState() {
@@ -288,9 +289,29 @@ class _PayBillPageState extends ConsumerState<PayBillPage> {
     }
   }
 
+  bool _isRemarkLimitError(Object error) {
+    if (error is! ApiException || error.failure != ApiFailure.validation) {
+      return false;
+    }
+    final data = error.responseData;
+    if (data is! Map) return false;
+    final errors = data['errors'];
+    return errors is Map && errors.containsKey('remark');
+  }
+
+  void _showRemarkLimitError() {
+    setState(() {
+      _remarkServerError = 'home.pay_bill_remark_max_length'.tr();
+    });
+  }
+
   Future<void> _pay() async {
     final quote = _quote;
     if (quote == null || _paying) return;
+    if (_remark.text.runes.length > _RemarkCard.maxLength) {
+      _showRemarkLimitError();
+      return;
+    }
 
     String? password;
     while (mounted) {
@@ -309,6 +330,7 @@ class _PayBillPageState extends ConsumerState<PayBillPage> {
       var wrongPassword = false;
       var offline = false;
       var serverDown = false;
+      var remarkTooLong = false;
       PayBillReceipt? receipt;
       _paying = true;
       final key = _payKey ??= _newKey();
@@ -330,6 +352,8 @@ class _PayBillPageState extends ConsumerState<PayBillPage> {
             serverDown = true;
           } else if (isPayPasswordError(error)) {
             wrongPassword = true;
+          } else if (_isRemarkLimitError(error)) {
+            remarkTooLong = true;
           } else {
             payError = error;
           }
@@ -349,6 +373,10 @@ class _PayBillPageState extends ConsumerState<PayBillPage> {
         final retry = await showServerUnavailableModal(context);
         if (!mounted || !retry) return;
         continue;
+      }
+      if (remarkTooLong) {
+        _showRemarkLimitError();
+        return;
       }
 
       final paid = receipt;
@@ -572,7 +600,14 @@ class _PayBillPageState extends ConsumerState<PayBillPage> {
                   const SizedBox(height: 8),
                   const _PayConfirmWarning(),
                   const SizedBox(height: 8),
-                  _RemarkCard(controller: _remark),
+                  _RemarkCard(
+                    controller: _remark,
+                    serverError: _remarkServerError,
+                    onChanged: () {
+                      if (_remarkServerError == null) return;
+                      setState(() => _remarkServerError = null);
+                    },
+                  ),
                 ],
               ],
             ),
@@ -1196,11 +1231,26 @@ class _PayConfirmWarning extends StatelessWidget {
 }
 
 class _RemarkCard extends StatelessWidget {
-  const _RemarkCard({required this.controller});
+  const _RemarkCard({
+    required this.controller,
+    this.serverError,
+    this.onChanged,
+  });
 
-  static const _max = 100;
+  static const maxLength = 100;
 
   final TextEditingController controller;
+  final String? serverError;
+  final VoidCallback? onChanged;
+
+  String? _errorFor(String text) {
+    if (text.runes.length > maxLength) {
+      return 'home.pay_bill_remark_max_length'.tr();
+    }
+    final server = serverError?.trim();
+    if (server != null && server.isNotEmpty) return server;
+    return null;
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -1261,7 +1311,6 @@ class _RemarkCard extends StatelessWidget {
           ),
           TextField(
             controller: controller,
-            maxLength: _max,
             maxLines: 3,
             minLines: 2,
             textInputAction: TextInputAction.done,
@@ -1271,6 +1320,7 @@ class _RemarkCard extends StatelessWidget {
               fontWeight: FontWeight.w500,
               color: AppColors.textPrimary,
             ),
+            onChanged: (_) => onChanged?.call(),
             decoration: InputDecoration(
               isDense: true,
               border: InputBorder.none,
@@ -1290,18 +1340,36 @@ class _RemarkCard extends StatelessWidget {
           ValueListenableBuilder<TextEditingValue>(
             valueListenable: controller,
             builder: (context, value, _) {
-              final used = value.text.length;
-              if (used == 0) return const SizedBox.shrink();
-              return Align(
-                alignment: Alignment.centerRight,
-                child: Text(
-                  '$used/$_max',
-                  style: AppTheme.english(
-                    fontSize: 11,
-                    fontWeight: FontWeight.w500,
-                    color: AppColors.textMuted,
-                  ),
-                ),
+              final used = value.text.runes.length;
+              final error = _errorFor(value.text);
+              return Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  if (used > 0)
+                    Align(
+                      alignment: Alignment.centerRight,
+                      child: Text(
+                        '$used/$maxLength',
+                        style: AppTheme.english(
+                          fontSize: 11,
+                          fontWeight: FontWeight.w500,
+                          color: used > maxLength
+                              ? AppColors.error
+                              : AppColors.textMuted,
+                        ),
+                      ),
+                    ),
+                  if (error != null)
+                    Padding(
+                      padding: const EdgeInsets.only(top: 4),
+                      child: Text(
+                        error,
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: AppTheme.fieldError(),
+                      ),
+                    ),
+                ],
               );
             },
           ),

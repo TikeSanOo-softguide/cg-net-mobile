@@ -65,13 +65,37 @@ class PromotionAdsModal extends StatefulWidget {
 
 class _PromotionAdsModalState extends State<PromotionAdsModal> {
   int _currentIndex = 0;
+  bool _imageReady = false;
 
   void _showNextOrClose() {
     if (_currentIndex < widget.images.length - 1) {
-      setState(() => _currentIndex++);
+      setState(() {
+        _currentIndex++;
+        _imageReady = false;
+      });
     } else {
       widget.onClose();
     }
+  }
+
+  void _markImageReady() {
+    if (_imageReady) return;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted || _imageReady) return;
+      setState(() => _imageReady = true);
+    });
+  }
+
+  Widget _revealWhenPainted(
+    BuildContext context,
+    Widget child,
+    int? frame,
+    bool wasSynchronouslyLoaded,
+  ) {
+    if (wasSynchronouslyLoaded || frame != null) {
+      _markImageReady();
+    }
+    return child;
   }
 
   Widget _buildImage() {
@@ -84,6 +108,7 @@ class _PromotionAdsModalState extends State<PromotionAdsModal> {
         fit: BoxFit.cover,
         alignment: Alignment.center,
         filterQuality: FilterQuality.high,
+        frameBuilder: _revealWhenPainted,
         errorBuilder: (_, __, ___) => _buildRemoteImage(advertisement.image),
       );
     }
@@ -98,7 +123,11 @@ class _PromotionAdsModalState extends State<PromotionAdsModal> {
         fit: BoxFit.cover,
         alignment: Alignment.center,
         filterQuality: FilterQuality.high,
-        errorBuilder: (_, __, ___) => const _ImageFallback(),
+        frameBuilder: _revealWhenPainted,
+        errorBuilder: (_, __, ___) {
+          _markImageReady();
+          return const _ImageFallback();
+        },
       );
     }
 
@@ -108,7 +137,11 @@ class _PromotionAdsModalState extends State<PromotionAdsModal> {
       fit: BoxFit.cover,
       alignment: Alignment.center,
       filterQuality: FilterQuality.high,
-      errorBuilder: (_, __, ___) => const _ImageFallback(),
+      frameBuilder: _revealWhenPainted,
+      errorBuilder: (_, __, ___) {
+        _markImageReady();
+        return const _ImageFallback();
+      },
     );
   }
 
@@ -178,11 +211,12 @@ class _PromotionAdsModalState extends State<PromotionAdsModal> {
                             ),
                           ),
                         ),
-                      Positioned(
-                        top: 8,
-                        right: 8,
-                        child: _CloseButton(onPressed: _showNextOrClose),
-                      ),
+                      if (_imageReady)
+                        Positioned(
+                          top: 8,
+                          right: 8,
+                          child: _CloseButton(onPressed: _showNextOrClose),
+                        ),
                     ],
                   ),
                 ),
@@ -200,9 +234,7 @@ class _CloseButton extends StatelessWidget {
 
   final VoidCallback onPressed;
 
-  static const double _size = 30;
-  static const double _radius = 5;
-  static const Color _iconColor = Color(0xFF000000);
+  static const double _size = 32;
 
   @override
   Widget build(BuildContext context) {
@@ -210,30 +242,36 @@ class _CloseButton extends StatelessWidget {
       color: Colors.transparent,
       child: InkWell(
         onTap: onPressed,
-        borderRadius: BorderRadius.circular(_radius),
+        customBorder: const CircleBorder(),
         overlayColor: WidgetStateProperty.all(
-          Colors.white.withValues(alpha: 0.18),
+          Colors.white.withValues(alpha: 0.16),
         ),
-        child: ClipRRect(
-          borderRadius: BorderRadius.circular(_radius),
+        child: ClipOval(
           child: BackdropFilter(
-            filter: ImageFilter.blur(sigmaX: 8, sigmaY: 8),
+            filter: ImageFilter.blur(sigmaX: 22, sigmaY: 22),
             child: Container(
               width: _size,
               height: _size,
               decoration: BoxDecoration(
-                borderRadius: BorderRadius.circular(_radius),
-                color: AppColors.primaryLight.withValues(alpha: 0.42),
+                shape: BoxShape.circle,
+                gradient: LinearGradient(
+                  begin: Alignment.topLeft,
+                  end: Alignment.bottomRight,
+                  colors: [
+                    Colors.black.withValues(alpha: 0.62),
+                    Colors.black.withValues(alpha: 0.34),
+                  ],
+                ),
                 border: Border.all(
-                  color: Colors.white.withValues(alpha: 0.35),
-                  width: 0.5,
+                  color: Colors.white.withValues(alpha: 0.32),
+                  width: 0.8,
                 ),
               ),
               alignment: Alignment.center,
               child: const Icon(
                 LucideIcons.x,
-                size: 20,
-                color: _iconColor,
+                size: 16,
+                color: Colors.white,
               ),
             ),
           ),

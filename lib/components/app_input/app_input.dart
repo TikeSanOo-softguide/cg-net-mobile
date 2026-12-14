@@ -37,6 +37,8 @@ class AppInput extends StatefulWidget {
     this.autofillHints,
     this.reserveErrorSpace = true,
     this.compact = false,
+    this.fontSize = 14,
+    this.fontWeight = FontWeight.w500,
   });
 
   /// Key for the inner [TextFormField] (e.g. call `validate()`).
@@ -83,6 +85,9 @@ class AppInput extends StatefulWidget {
   /// Slightly shorter field (search bars). Label/hint still float like the
   /// default input.
   final bool compact;
+
+  final double fontSize;
+  final FontWeight fontWeight;
 
   /// Trailing field icon (no background).
   static Widget iconChip({
@@ -287,10 +292,8 @@ class _AppInputState extends State<AppInput> {
               autofocus: widget.autofocus,
               autofillHints: widget.autofillHints,
               style: AppTheme.english(
-                fontSize: widget.keyboardType == TextInputType.phone ? 15 : 14,
-                fontWeight: widget.keyboardType == TextInputType.phone
-                    ? FontWeight.w600
-                    : FontWeight.w500,
+                fontSize: widget.fontSize,
+                fontWeight: widget.fontWeight,
                 color: widget.textColor,
                 letterSpacing: 0.2,
               ),

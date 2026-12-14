@@ -237,140 +237,63 @@ class _HistoryFlowCard extends StatelessWidget {
         padding: EdgeInsets.zero,
         borderRadius: AppStyle.borderRadiusListCard,
         color: AppColors.surface,
-        child: Stack(
-          children: [
-            const Positioned.fill(child: _HistoryDotField()),
-            Padding(
-              padding: const EdgeInsets.fromLTRB(22, 22, 24, 48),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(22, 22, 24, 22),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Container(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 8,
+                  vertical: 3,
+                ),
+                decoration: BoxDecoration(
+                  color: AppColors.primaryLight,
+                  borderRadius: AppStyle.borderRadiusStatusChip,
+                ),
+                child: Text(
+                  monthLabel,
+                  style: AppTheme.english(
+                    fontSize: 10,
+                    fontWeight: FontWeight.w600,
+                    color: AppColors.primary,
+                  ),
+                ),
+              ),
+              const SizedBox(height: 10),
+              Row(
                 children: [
-                  Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 8,
-                      vertical: 3,
-                    ),
-                    decoration: BoxDecoration(
-                      color: AppColors.primaryLight,
-                      borderRadius: AppStyle.borderRadiusStatusChip,
-                    ),
-                    child: Text(
-                      monthLabel,
-                      style: AppTheme.english(
-                        fontSize: 10,
-                        fontWeight: FontWeight.w600,
-                        color: AppColors.primary,
-                      ),
+                  Expanded(
+                    child: _HistoryFlowSide(
+                      icon: LucideIcons.arrow_down_left,
+                      label: 'history.summary_in'.tr(),
+                      value: loading
+                          ? '—'
+                          : money(incomingValue, credit: true),
+                      color: QuickActionIconChip.successAccent,
+                      alignEnd: false,
                     ),
                   ),
-                  const SizedBox(height: 10),
-                  Row(
-                    children: [
-                      Expanded(
-                        child: _HistoryFlowSide(
-                          icon: LucideIcons.arrow_down_left,
-                          label: 'history.summary_in'.tr(),
-                          value: loading
-                              ? '—'
-                              : money(incomingValue, credit: true),
-                          color: QuickActionIconChip.successAccent,
-                          alignEnd: false,
-                        ),
-                      ),
-                      Container(
-                        width: 1,
-                        height: 42,
-                        margin: const EdgeInsets.symmetric(horizontal: 12),
-                        color: AppColors.borderLight,
-                      ),
-                      Expanded(
-                        child: _HistoryFlowSide(
-                          icon: LucideIcons.arrow_up_right,
-                          label: 'history.summary_out'.tr(),
-                          value: loading
-                              ? '—'
-                              : money(outgoingValue, credit: false),
-                          color: spentColor,
-                          alignEnd: true,
-                        ),
-                      ),
-                    ],
+                  Container(
+                    width: 1,
+                    height: 42,
+                    margin: const EdgeInsets.symmetric(horizontal: 12),
+                    color: AppColors.borderLight,
+                  ),
+                  Expanded(
+                    child: _HistoryFlowSide(
+                      icon: LucideIcons.arrow_up_right,
+                      label: 'history.summary_out'.tr(),
+                      value: loading
+                          ? '—'
+                          : money(outgoingValue, credit: false),
+                      color: spentColor,
+                      alignEnd: true,
+                    ),
                   ),
                 ],
               ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-class _HistoryDotField extends StatelessWidget {
-  const _HistoryDotField();
-
-  /// x, y in -1..1 (Align), size, fade toward primaryLight.
-  static const _dots = <(double x, double y, double size, double fade)>[
-    (0.96, -0.9, 9, 0.08),
-    (0.82, -0.96, 5, 0.42),
-    (0.96, -0.68, 3.5, 0.7),
-    (-0.96, 0.9, 9, 0.08),
-    (-0.82, 0.96, 5, 0.42),
-    (-0.96, 0.68, 3.5, 0.7),
-    (0.96, 0.9, 9, 0.08),
-    (0.82, 0.96, 5, 0.42),
-    (0.96, 0.68, 3.5, 0.7),
-  ];
-
-  @override
-  Widget build(BuildContext context) {
-    return IgnorePointer(
-      child: Stack(
-        children: [
-          for (final dot in _dots)
-            Align(
-              alignment: Alignment(dot.$1, dot.$2),
-              child: _HistoryDot(
-                size: dot.$3,
-                opacity: 0.9,
-                color: Color.lerp(
-                  AppColors.primary,
-                  AppColors.primaryLight,
-                  dot.$4,
-                )!,
-              ),
-            ),
-        ],
-      ),
-    );
-  }
-}
-
-class _HistoryDot extends StatelessWidget {
-  const _HistoryDot({
-    required this.size,
-    this.opacity = 1,
-    this.filled = true,
-    this.color = AppColors.primary,
-  });
-
-  final double size;
-  final double opacity;
-  final bool filled;
-  final Color color;
-
-  @override
-  Widget build(BuildContext context) {
-    return IgnorePointer(
-      ignoring: filled,
-      child: Opacity(
-        opacity: opacity,
-        child: Container(
-          width: size,
-          height: size,
-          decoration: BoxDecoration(
-            shape: BoxShape.circle,
-            color: color,
+            ],
           ),
         ),
       ),
@@ -395,9 +318,8 @@ class _HistoryFlowSide extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final cross = alignEnd
-        ? CrossAxisAlignment.end
-        : CrossAxisAlignment.start;
+    final cross =
+        alignEnd ? CrossAxisAlignment.end : CrossAxisAlignment.start;
 
     return Column(
       crossAxisAlignment: cross,

@@ -63,7 +63,10 @@ class HomeSpecialOfferSection extends ConsumerWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          HomeSectionHeader(title: 'home.special_offer'.tr()),
+          HomeSectionHeader(
+            title: 'home.special_offer'.tr(),
+            contentGap: HomeSectionHeader.titleToCard,
+          ),
           SizedBox(
             height: layout.listHeight,
             child: ListView.separated(

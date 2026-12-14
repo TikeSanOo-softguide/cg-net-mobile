@@ -226,6 +226,8 @@ class _LoginPageState extends ConsumerState<LoginPage> {
             controller: _phoneController,
             hint: 'login.phone_hint'.tr(),
             hintLetterSpacing: 1,
+            fontSize: 15,
+            fontWeight: FontWeight.w600,
             keyboardType: TextInputType.phone,
             autofillHints: const [AutofillHints.telephoneNumber],
             textInputAction: TextInputAction.done,

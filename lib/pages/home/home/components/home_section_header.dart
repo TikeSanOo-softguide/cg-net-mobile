@@ -10,14 +10,18 @@ class HomeSectionHeader extends StatelessWidget {
     super.key,
     required this.title,
     this.onSeeAll,
+    this.contentGap = titleToContent,
   });
 
   final String title;
   final VoidCallback? onSeeAll;
+  final double contentGap;
 
-  static const double sectionGap = 10;
-  /// Gap under title + See all → services / offer images (same on both cards).
+  static const double sectionGap = 5;
+  /// Gap under a title that sits inside its card (Services).
   static const double titleToContent = 12;
+  /// Gap under a title that sits above its cards.
+  static const double titleToCard = 5;
 
   @override
   Widget build(BuildContext context) {
@@ -63,7 +67,7 @@ class HomeSectionHeader extends StatelessWidget {
               ),
           ],
         ),
-        const SizedBox(height: titleToContent),
+        SizedBox(height: contentGap),
       ],
     );
   }

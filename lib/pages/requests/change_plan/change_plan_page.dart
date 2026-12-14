@@ -366,7 +366,7 @@ class _ChangePlanPageState extends ConsumerState<ChangePlanPage>
                 ? () => _confirmCancel(items[i])
                 : null,
           ),
-          if (i != items.length - 1) const SizedBox(height: 2),
+          if (i != items.length - 1) const SizedBox(height: 8),
         ],
       ],
     );
@@ -445,6 +445,7 @@ class _ChangePlanCard extends StatelessWidget {
       statusLabel: _statusLabel,
       statusColor: _statusColor,
       ticketNumber: request.ticketNumber,
+      subject: 'home.service_change_plan'.tr(),
       createdAt: createdAt,
       onEdit: onEdit,
       onCancel: onCancel,

@@ -1,3 +1,6 @@
+import 'dart:async';
+import 'dart:ui' as ui;
+
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_lucide/flutter_lucide.dart';
@@ -7,6 +10,7 @@ import 'package:latlong2/latlong.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../../../components/app_button/app_button.dart';
+import 'installation_current_location.dart';
 import '../../../components/app_curved_scaffold/app_curved_scaffold.dart';
 import '../../../core/theme/app_colors/app_colors.dart';
 import '../../../core/theme/app_style/app_style.dart';
@@ -16,10 +20,14 @@ class InstallationMapPick {
   const InstallationMapPick({
     required this.latitude,
     required this.longitude,
+    this.accuracyMeters,
+    this.capturedAt,
   });
 
   final double latitude;
   final double longitude;
+  final double? accuracyMeters;
+  final DateTime? capturedAt;
 }
 
 class InstallationLocationPickerPage extends StatefulWidget {
@@ -38,13 +46,18 @@ class InstallationLocationPickerPage extends StatefulWidget {
 }
 
 class _InstallationLocationPickerPageState
-    extends State<InstallationLocationPickerPage> {
+    extends State<InstallationLocationPickerPage> with WidgetsBindingObserver {
   static const _yangon = LatLng(16.8661, 96.1951);
   static const _streetTiles =
       'https://tile.openstreetmap.org/{z}/{x}/{y}.png';
   static const _satelliteTiles =
       'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}';
+  static const _roadTiles =
+      'https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Transportation/MapServer/tile/{z}/{y}/{x}';
+  static const _placeTiles =
+      'https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}';
   static const _detailZoom = 18.0;
+  static const _streetZoom = 16.0;
 
   final MapController _mapController = MapController();
   late final LatLng _center;
@@ -53,11 +66,16 @@ class _InstallationLocationPickerPageState
   bool _dragging = false;
   bool _locating = false;
   bool _closing = false;
+  bool _pinMovedAfterGps = false;
+  bool _recoverLocationOnResume = false;
   String? _locationError;
+  InstallationLocationFailure? _locationFailure;
+  InstallationGpsFix? _gpsFix;
 
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     final lat = widget.initialLatitude;
     final lng = widget.initialLongitude;
     if (lat != null && lng != null) {
@@ -72,8 +90,18 @@ class _InstallationLocationPickerPageState
   @override
   void dispose() {
     _closing = true;
+    WidgetsBinding.instance.removeObserver(this);
     super.dispose();
     _mapController.dispose();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state != AppLifecycleState.resumed || !_recoverLocationOnResume) {
+      return;
+    }
+    _recoverLocationOnResume = false;
+    unawaited(_goToCurrentLocation());
   }
 
   bool get _mapActive => mounted && !_closing;
@@ -101,9 +129,11 @@ class _InstallationLocationPickerPageState
   void _onPositionChanged(MapCamera camera, bool hasGesture) {
     if (!_mapActive || !hasGesture || _dragging) return;
     _dragging = true;
+    _pinMovedAfterGps = true;
     _scheduleMapSetState(() {
       _canConfirm = true;
       _locationError = null;
+      _locationFailure = null;
     });
   }
 
@@ -112,43 +142,41 @@ class _InstallationLocationPickerPageState
     setState(() {
       _locating = true;
       _locationError = null;
+      _locationFailure = null;
     });
     try {
-      final serviceEnabled = await Geolocator.isLocationServiceEnabled();
-      if (!serviceEnabled) {
-        throw Exception(
-          'installationApplication.location_service_disabled'.tr(),
-        );
-      }
-      var permission = await Geolocator.checkPermission();
-      if (permission == LocationPermission.denied) {
-        permission = await Geolocator.requestPermission();
-      }
-      if (permission == LocationPermission.denied ||
-          permission == LocationPermission.deniedForever) {
-        throw Exception(
-          'installationApplication.location_permission_denied'.tr(),
-        );
-      }
-      final position = await Geolocator.getCurrentPosition(
-        locationSettings: const LocationSettings(
-          accuracy: LocationAccuracy.best,
-        ),
-      );
+      final fix = await readCurrentLocation();
       if (!_mapActive) return;
+      _gpsFix = fix;
+      _pinMovedAfterGps = false;
       _mapController.move(
-        LatLng(position.latitude, position.longitude),
+        LatLng(fix.latitude, fix.longitude),
         _detailZoom,
       );
       setState(() => _canConfirm = true);
-    } catch (error) {
+    } on InstallationLocationException catch (error) {
       if (!_mapActive) return;
+      if (error.failure == InstallationLocationFailure.serviceDisabled) {
+        await _openLocationSettings();
+        return;
+      }
       setState(() {
-        _locationError = error.toString().replaceFirst('Exception: ', '');
+        _locationFailure = error.failure;
+        _locationError = installationLocationFailureMessage(error.failure);
       });
     } finally {
       if (_mapActive) setState(() => _locating = false);
     }
+  }
+
+  Future<void> _openAppSettings() async {
+    _recoverLocationOnResume = true;
+    await Geolocator.openAppSettings();
+  }
+
+  Future<void> _openLocationSettings() async {
+    _recoverLocationOnResume = true;
+    await Geolocator.openLocationSettings();
   }
 
   void _closeMap([InstallationMapPick? result]) {
@@ -157,13 +185,22 @@ class _InstallationLocationPickerPageState
     Navigator.of(context).pop(result);
   }
 
+  bool get _gpsAccuracyBlocksConfirm {
+    final meters = _gpsFix?.accuracyMeters;
+    if (meters == null || _pinMovedAfterGps) return false;
+    return installationAccuracyBand(meters) == InstallationAccuracyBand.retry;
+  }
+
   void _confirm() {
-    if (!_canConfirm || _closing) return;
+    if (!_canConfirm || _closing || _gpsAccuracyBlocksConfirm) return;
     final center = _mapController.camera.center;
+    final keepGps = _gpsFix != null && !_pinMovedAfterGps;
     _closeMap(
       InstallationMapPick(
-        latitude: center.latitude,
-        longitude: center.longitude,
+        latitude: roundInstallationCoordinate(center.latitude),
+        longitude: roundInstallationCoordinate(center.longitude),
+        accuracyMeters: keepGps ? _gpsFix!.accuracyMeters : null,
+        capturedAt: keepGps ? _gpsFix!.capturedAt : DateTime.now().toUtc(),
       ),
     );
   }
@@ -190,7 +227,7 @@ class _InstallationLocationPickerPageState
                     mapController: _mapController,
                     options: MapOptions(
                       initialCenter: _center,
-                      initialZoom: _canConfirm ? _detailZoom : 12,
+                      initialZoom: _canConfirm ? _detailZoom : _streetZoom,
                       minZoom: 5,
                       maxZoom: 19,
                       onMapEvent: _onMapEvent,
@@ -203,6 +240,18 @@ class _InstallationLocationPickerPageState
                         userAgentPackageName: 'com.cgnet.cg_net_mobile',
                         maxZoom: 19,
                       ),
+                      if (_satellite) ...[
+                        TileLayer(
+                          urlTemplate: _roadTiles,
+                          userAgentPackageName: 'com.cgnet.cg_net_mobile',
+                          maxZoom: 19,
+                        ),
+                        TileLayer(
+                          urlTemplate: _placeTiles,
+                          userAgentPackageName: 'com.cgnet.cg_net_mobile',
+                          maxZoom: 19,
+                        ),
+                      ],
                       SimpleAttributionLayer.singleLink(
                         text: _satellite ? '© Esri' : '© OpenStreetMap',
                         alignment: Alignment.bottomLeft,
@@ -220,25 +269,7 @@ class _InstallationLocationPickerPageState
                       ),
                     ],
                   ),
-                  IgnorePointer(
-                    child: Center(
-                      child: AnimatedSlide(
-                        duration: const Duration(milliseconds: 140),
-                        curve: Curves.easeOut,
-                        offset: _dragging
-                            ? const Offset(0, -0.18)
-                            : Offset.zero,
-                        child: Transform.translate(
-                          offset: const Offset(0, -22),
-                          child: const Icon(
-                            Icons.location_pin,
-                            size: 44,
-                            color: AppColors.error,
-                          ),
-                        ),
-                      ),
-                    ),
-                  ),
+                  _MapCenterPin(lifted: _dragging),
                   Positioned(
                     top: 12,
                     right: 12,
@@ -288,6 +319,36 @@ class _InstallationLocationPickerPageState
                       textAlign: TextAlign.center,
                       style: AppTheme.caption(),
                     ),
+                    if (_gpsFix?.accuracyMeters != null && !_pinMovedAfterGps) ...[
+                      const SizedBox(height: 6),
+                      Text(
+                        switch (installationAccuracyBand(
+                          _gpsFix!.accuracyMeters!,
+                        )) {
+                          InstallationAccuracyBand.good =>
+                            'installationApplication.location_accuracy_good',
+                          InstallationAccuracyBand.warning =>
+                            'installationApplication.location_accuracy_warning',
+                          InstallationAccuracyBand.retry =>
+                            'installationApplication.location_accuracy_retry',
+                        }
+                            .tr(
+                          namedArgs: {
+                            'meters':
+                                _gpsFix!.accuracyMeters!.round().toString(),
+                          },
+                        ),
+                        textAlign: TextAlign.center,
+                        style: AppTheme.caption(
+                          color: installationAccuracyBand(
+                                    _gpsFix!.accuracyMeters!,
+                                  ) ==
+                                  InstallationAccuracyBand.retry
+                              ? AppColors.error
+                              : AppColors.textMuted,
+                        ),
+                      ),
+                    ],
                     if (_locationError != null) ...[
                       const SizedBox(height: 6),
                       Text(
@@ -296,11 +357,30 @@ class _InstallationLocationPickerPageState
                         style: AppTheme.fieldError(),
                       ),
                     ],
+                    if (_locationFailure ==
+                        InstallationLocationFailure.permissionDeniedForever)
+                      TextButton(
+                        onPressed: _locating ? null : _openAppSettings,
+                        child: Text(
+                          'installationApplication.location_open_app_settings'
+                              .tr(),
+                        ),
+                      ),
+                    if (_locationFailure == InstallationLocationFailure.timeout ||
+                        _gpsAccuracyBlocksConfirm)
+                      TextButton(
+                        onPressed: _locating ? null : _goToCurrentLocation,
+                        child: Text(
+                          'installationApplication.location_retry'.tr(),
+                        ),
+                      ),
                     const SizedBox(height: 10),
                     AppButton(
                       label: 'installationApplication.confirm_location'.tr(),
                       icon: LucideIcons.check,
-                      onPressed: _canConfirm ? _confirm : null,
+                      onPressed: _canConfirm && !_gpsAccuracyBlocksConfirm
+                          ? _confirm
+                          : null,
                     ),
                   ],
                 ),
@@ -349,6 +429,109 @@ class _MapTypeToggle extends StatelessWidget {
       ),
     );
   }
+}
+
+class _MapCenterPin extends StatelessWidget {
+  const _MapCenterPin({required this.lifted});
+
+  final bool lifted;
+
+  @override
+  Widget build(BuildContext context) {
+    return IgnorePointer(
+      child: Center(
+        child: FractionalTranslation(
+          translation: const Offset(0, -0.5),
+          child: SizedBox(
+            width: 44,
+            height: 72,
+            child: Stack(
+              alignment: Alignment.bottomCenter,
+              clipBehavior: Clip.none,
+              children: [
+                AnimatedScale(
+                  duration: const Duration(milliseconds: 180),
+                  curve: Curves.easeOut,
+                  scale: lifted ? 0.5 : 1,
+                  child: Container(
+                    width: 16,
+                    height: 6,
+                    decoration: BoxDecoration(
+                      color: const Color(0x73000000),
+                      borderRadius: BorderRadius.circular(8),
+                    ),
+                  ),
+                ),
+                AnimatedSlide(
+                  duration: const Duration(milliseconds: 200),
+                  curve: lifted ? Curves.easeOut : Curves.easeOutBack,
+                  offset: lifted ? const Offset(0, -0.42) : Offset.zero,
+                  child: const CustomPaint(
+                    size: Size(34, 48),
+                    painter: _LocationPinPainter(),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _LocationPinPainter extends CustomPainter {
+  const _LocationPinPainter();
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final width = size.width;
+    final height = size.height;
+    final headRadius = width / 2;
+    final path = ui.Path()
+      ..moveTo(width / 2, height - 1)
+      ..cubicTo(
+        width * 0.12,
+        height * 0.62,
+        0,
+        height * 0.36,
+        0,
+        headRadius,
+      )
+      ..arcToPoint(
+        Offset(width, headRadius),
+        radius: Radius.circular(headRadius),
+        clockwise: true,
+      )
+      ..cubicTo(
+        width,
+        height * 0.36,
+        width * 0.88,
+        height * 0.62,
+        width / 2,
+        height - 1,
+      )
+      ..close();
+
+    canvas.drawShadow(path, const Color(0xFF000000), 2, false);
+    canvas.drawPath(path, Paint()..color = AppColors.primary);
+    canvas.drawPath(
+      path,
+      Paint()
+        ..color = AppColors.surface
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 2
+        ..strokeJoin = StrokeJoin.round,
+    );
+    canvas.drawCircle(
+      Offset(width / 2, headRadius),
+      headRadius * 0.32,
+      Paint()..color = AppColors.surface,
+    );
+  }
+
+  @override
+  bool shouldRepaint(covariant _LocationPinPainter oldDelegate) => false;
 }
 
 class _MapTypeChip extends StatelessWidget {

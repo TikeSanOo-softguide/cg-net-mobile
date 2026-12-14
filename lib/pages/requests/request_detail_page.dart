@@ -176,13 +176,6 @@ class RequestDetailPage extends StatelessWidget {
                         valueColor: statusColor,
                         valueBackground: _statusFill(statusColor),
                       ),
-                      for (final line in addressLines) ...[
-                        const SizedBox(height: 12),
-                        _DetailRow(
-                          label: line.label,
-                          value: line.value,
-                        ),
-                      ],
                       if ((latitude != null && longitude != null) ||
                           (nearestLocation?.trim().isNotEmpty ?? false)) ...[
                         const SizedBox(height: 12),
@@ -190,6 +183,13 @@ class RequestDetailPage extends StatelessWidget {
                           name: nearestLocation,
                           latitude: latitude,
                           longitude: longitude,
+                        ),
+                      ],
+                      for (final line in addressLines) ...[
+                        const SizedBox(height: 12),
+                        _DetailRow(
+                          label: line.label,
+                          value: line.value,
                         ),
                       ],
                       if (note != null) ...[
@@ -272,7 +272,7 @@ class _NearestLocationRowState extends ConsumerState<_NearestLocationRow> {
   @override
   Widget build(BuildContext context) {
     return _DetailRow(
-      label: 'installationApplication.nearest_location'.tr(),
+      label: 'installationApplication.location_description'.tr(),
       value: _value,
     );
   }

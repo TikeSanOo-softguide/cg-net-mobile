@@ -202,7 +202,9 @@ class _HomePageState extends ConsumerState<HomePage> {
                   ),
                   const SliverToBoxAdapter(child: HomePromoBanner()),
                   const SliverToBoxAdapter(child: HomeSpecialOfferSection()),
-                  const SliverToBoxAdapter(child: SizedBox(height: 10)),
+                  const SliverToBoxAdapter(
+                    child: SizedBox(height: HomeSectionHeader.sectionGap),
+                  ),
                 ],
                 ),
               ),
