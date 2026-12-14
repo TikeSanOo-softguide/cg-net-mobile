@@ -72,6 +72,11 @@ class _ChangePlanFormPageState extends ConsumerState<ChangePlanFormPage>
     return 'requests.required_field'.tr(namedArgs: {'field': fieldKey.tr()});
   }
 
+  String _normalizedServiceType(String? serviceType) {
+    final normalized = serviceType?.trim().toUpperCase();
+    return normalized == 'CG' || normalized == 'CG ROUTER' ? 'CG' : 'FTTH';
+  }
+
   String? _validateContactPhone(String? value) {
     if (value == null || value.trim().isEmpty) {
       return _requiredMessage('requests.phone');
@@ -112,7 +117,7 @@ class _ChangePlanFormPageState extends ConsumerState<ChangePlanFormPage>
     );
     final serviceType =
         initial?.serviceType ?? bound?.serviceType ?? profile.serviceType;
-    _serviceType = serviceType == 'CG' ? 'CG' : 'FTTH';
+    _serviceType = _normalizedServiceType(serviceType);
     _accountSubscription = ref.listenManual(
       boundBroadbandProvider,
       (_, next) {
@@ -152,8 +157,10 @@ class _ChangePlanFormPageState extends ConsumerState<ChangePlanFormPage>
           ref.read(boundBroadbandProvider)?.serviceType ?? profile.serviceType;
       if (initial == null &&
           accountChangeSequence == _accountChangeSequence &&
-          (activeServiceType == 'CG' || activeServiceType == 'FTTH')) {
-        _serviceType = activeServiceType!;
+          (activeServiceType == 'CG' ||
+              activeServiceType == 'CG Router' ||
+              activeServiceType == 'FTTH')) {
+        _serviceType = _normalizedServiceType(activeServiceType);
       }
       await _loadProducts();
       await _loadAccountPlan();
@@ -184,7 +191,7 @@ class _ChangePlanFormPageState extends ConsumerState<ChangePlanFormPage>
       _preferredDate = null;
       _step = 1;
       _contactAutovalidate = AutovalidateMode.disabled;
-      _serviceType = serviceType == 'CG' ? 'CG' : 'FTTH';
+      _serviceType = _normalizedServiceType(serviceType);
       _productLine = null;
       _speedMbps = null;
       _monthCycle = null;
