@@ -609,6 +609,7 @@ class _InstallationApplicationFormPageState
     return AppCard(
       elevated: false,
       bordered: false,
+      borderRadius: AppStyle.borderRadiusListCard,
       padding: const EdgeInsets.fromLTRB(
         AppStyle.spaceLg,
         AppStyle.spaceLg,
@@ -812,6 +813,7 @@ class _InstallationApplicationFormPageState
     return AppCard(
       elevated: false,
       bordered: false,
+      borderRadius: AppStyle.borderRadiusListCard,
       padding: const EdgeInsets.fromLTRB(20, 20, 20, 16),
       child: Form(
         key: _formKey,
@@ -1050,6 +1052,7 @@ class _ReviewGroup extends StatelessWidget {
     return AppCard(
       elevated: false,
       bordered: false,
+      borderRadius: AppStyle.borderRadiusListCard,
       padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,

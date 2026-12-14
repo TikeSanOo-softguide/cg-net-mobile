@@ -277,11 +277,6 @@ class _AppInputState extends State<AppInput> {
                 field.didChange(value);
                 widget.onChanged?.call(value);
               },
-              onTapOutside: (_) {
-                if (_effectiveFocus.hasFocus) {
-                  _effectiveFocus.unfocus();
-                }
-              },
               onTap: widget.onTap,
               onSubmitted: widget.onSubmitted,
               maxLength: widget.maxLength,

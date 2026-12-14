@@ -136,10 +136,12 @@ class _PayBillPageState extends ConsumerState<PayBillPage> {
   String get _myServiceType {
     final bound = ref.read(boundBroadbandProvider);
     if (bound != null && bound.serviceType.trim().isNotEmpty) {
-      return bound.serviceType.trim();
+      return payBillServiceType(bound.serviceType);
     }
-    final service = ref.read(profileControllerProvider).serviceType?.trim();
-    if (service == 'FTTH' || service == 'CG') return service!;
+    final service = payBillServiceType(
+      ref.read(profileControllerProvider).serviceType,
+    );
+    if (service == 'FTTH' || service == 'CG') return service;
     return 'FTTH';
   }
 
@@ -1263,8 +1265,6 @@ class _RemarkCard extends StatelessWidget {
             maxLines: 3,
             minLines: 2,
             textInputAction: TextInputAction.done,
-            onTapOutside: (event) =>
-                FocusManager.instance.primaryFocus?.unfocus(),
             cursorColor: AppColors.primary,
             style: AppTheme.english(
               fontSize: 14,

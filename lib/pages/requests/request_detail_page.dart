@@ -111,7 +111,7 @@ class RequestDetailPage extends StatelessWidget {
           AppCard(
             elevated: false,
             bordered: false,
-            borderRadius: AppStyle.borderRadiusMd,
+            borderRadius: AppStyle.borderRadiusListCard,
             padding: EdgeInsets.zero,
             child: Column(
               children: [

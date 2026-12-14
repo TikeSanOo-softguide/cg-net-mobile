@@ -75,7 +75,11 @@ void main() {
   });
 
   testWidgets('uses the 40x40 rounded-square CG-NET logo', (tester) async {
-    final container = await pumpHost(tester, onTap: (_) {});
+    final container = await pumpHost(
+      tester,
+      onTap: (_) {},
+      platform: TargetPlatform.iOS,
+    );
     container.read(inAppNoticeProvider.notifier).state = notice('logo');
     await tester.pumpAndSettle();
 
@@ -100,6 +104,31 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.byType(BackdropFilter), findsOneWidget);
+  });
+
+  testWidgets('Android banner shows the compact notification header', (
+    tester,
+  ) async {
+    final container = await pumpHost(tester, onTap: (_) {});
+    container.read(inAppNoticeProvider.notifier).state = notice('android-header');
+    await tester.pumpAndSettle();
+
+    final logo = tester.widget<ClipRRect>(
+      find.byKey(const Key('notification_banner_logo')),
+    );
+    final statusIcon = tester.widget<ClipRRect>(
+      find.byKey(const Key('notification_banner_status_icon')),
+    );
+    expect(logo.borderRadius, BorderRadius.circular(4));
+    expect(statusIcon.borderRadius, BorderRadius.circular(4));
+
+    final images = tester.widgetList<Image>(find.byType(Image)).toList();
+    expect(images.map((image) => image.width), [18, 16]);
+    expect(find.text('CG-NET'), findsOneWidget);
+    expect(find.text('New promotion'), findsOneWidget);
+    expect(find.text('Double data this weekend'), findsOneWidget);
+    expect(find.text('2 Oct'), findsOneWidget);
+    expect(find.byType(BackdropFilter), findsNothing);
   });
 
   testWidgets('Android banner uses Material 3 without glass blur',

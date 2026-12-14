@@ -540,6 +540,7 @@ class _ChangePlanFormPageState extends ConsumerState<ChangePlanFormPage>
         AppCard(
           elevated: false,
           bordered: false,
+          borderRadius: AppStyle.borderRadiusListCard,
           padding: cardPadding,
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -560,6 +561,7 @@ class _ChangePlanFormPageState extends ConsumerState<ChangePlanFormPage>
         AppCard(
           elevated: false,
           bordered: false,
+          borderRadius: AppStyle.borderRadiusListCard,
           padding: cardPadding,
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -710,6 +712,7 @@ class _ChangePlanFormPageState extends ConsumerState<ChangePlanFormPage>
         AppCard(
           elevated: false,
           bordered: false,
+          borderRadius: AppStyle.borderRadiusListCard,
           padding: const EdgeInsets.fromLTRB(20, 20, 20, 24),
           child: Form(
             key: _formKey,
@@ -799,6 +802,7 @@ class _ChangePlanFormPageState extends ConsumerState<ChangePlanFormPage>
         AppCard(
           elevated: false,
           bordered: false,
+          borderRadius: AppStyle.borderRadiusListCard,
           padding: const EdgeInsets.fromLTRB(
             AppStyle.spaceLg,
             AppStyle.spaceLg,

@@ -235,6 +235,7 @@ class _InstallationApplicationPageState
         padding: const EdgeInsets.all(AppStyle.spaceLg),
         children: [
           AppCard(
+            borderRadius: AppStyle.borderRadiusListCard,
             child: Column(
               children: [
                 Text(
@@ -261,6 +262,7 @@ class _InstallationApplicationPageState
           AppCard(
             elevated: false,
             bordered: false,
+            borderRadius: AppStyle.borderRadiusListCard,
             padding: const EdgeInsets.all(AppStyle.spaceXxl),
             child: Column(
               children: [
@@ -341,6 +343,7 @@ class _InstallationApplicationPageState
           Padding(
             padding: const EdgeInsets.only(bottom: AppStyle.spaceMd),
             child: AppCard(
+              borderRadius: AppStyle.borderRadiusListCard,
               child: Row(
                 children: [
                   Expanded(

@@ -15,6 +15,7 @@ const _alert = Color(0xFFF97A00);
 const _successSoft = Color(0xFFE8F5DC); // light of #3D7A12
 const _alertSoft = Color(0xFFFFF0E5); // light of #F97A00
 const double _dialogRadius = 16;
+const double _passwordDialogRadius = 8;
 const double _modalBtnHeight = 38;
 const double _modalBtnRadius = 6;
 const double _modalBtnFontSize = 13;
@@ -170,6 +171,7 @@ Widget _appDialogShell({
   return Dialog(
     backgroundColor: AppColors.surface,
     elevation: 0,
+    clipBehavior: Clip.antiAlias,
     shape: RoundedRectangleBorder(
       borderRadius: BorderRadius.circular(_dialogRadius),
     ),
@@ -546,7 +548,7 @@ Future<String?> showAppPasswordModal(
 }) {
   return _showAppDialog<String>(
     context: context,
-    barrierDismissible: true,
+    barrierDismissible: false,
     builder: (dialogContext) {
       return _AppPasswordDialog(
         title: title,
@@ -843,13 +845,14 @@ class _AppPasswordDialogState extends State<_AppPasswordDialog>
     final amount = widget.amountPoints;
 
     return PopScope(
-      canPop: !_busy,
+      canPop: false,
       child: Dialog(
         backgroundColor: AppColors.surface,
         elevation: 0,
+        clipBehavior: Clip.antiAlias,
         insetPadding: const EdgeInsets.symmetric(horizontal: 20, vertical: 24),
         shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(_dialogRadius),
+          borderRadius: BorderRadius.circular(_passwordDialogRadius),
         ),
         child: Padding(
           padding: const EdgeInsets.fromLTRB(20, 12, 20, 12),
@@ -857,18 +860,23 @@ class _AppPasswordDialogState extends State<_AppPasswordDialog>
             mainAxisSize: MainAxisSize.min,
             children: [
               SizedBox(
-                height: 22,
+                height: 32,
                 child: Stack(
                   alignment: Alignment.center,
                   children: [
-                    Text(
-                      widget.title,
-                      textAlign: TextAlign.center,
-                      style: AppTheme.english(
-                        fontSize: 13,
-                        fontWeight: FontWeight.w500,
-                        height: 1.4,
-                        color: AppColors.textSecondary,
+                    Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 32),
+                      child: Text(
+                        widget.title,
+                        textAlign: TextAlign.center,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: AppTheme.english(
+                          fontSize: 16,
+                          fontWeight: FontWeight.w500,
+                          height: 1.4,
+                          color: AppColors.textSecondary,
+                        ),
                       ),
                     ),
                     if (!_busy)
@@ -877,10 +885,14 @@ class _AppPasswordDialogState extends State<_AppPasswordDialog>
                         child: GestureDetector(
                           behavior: HitTestBehavior.opaque,
                           onTap: () => Navigator.of(context).pop(),
-                          child: const Icon(
-                            Icons.close_rounded,
-                            size: 18,
-                            color: AppColors.textMuted,
+                          child: const SizedBox(
+                            width: 32,
+                            height: 32,
+                            child: Icon(
+                              Icons.close_rounded,
+                              size: 20,
+                              color: AppColors.textPrimary,
+                            ),
                           ),
                         ),
                       ),
@@ -888,14 +900,14 @@ class _AppPasswordDialogState extends State<_AppPasswordDialog>
                 ),
               ),
               if (amount != null) ...[
-                const SizedBox(height: 8),
+                const SizedBox(height: 4),
                 Row(
                   mainAxisAlignment: MainAxisAlignment.center,
                   crossAxisAlignment: CrossAxisAlignment.baseline,
                   textBaseline: TextBaseline.alphabetic,
                   children: [
                     Text(
-                      NumberFormat('#,##0').format(amount),
+                      NumberFormat('#,##0.0', 'en').format(amount),
                       style: AppTheme.amount(color: AppColors.primary),
                     ),
                     const SizedBox(width: 6),

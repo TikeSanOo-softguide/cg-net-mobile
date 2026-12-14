@@ -316,6 +316,7 @@ class _ChangeWifiPasswordPageState extends ConsumerState<ChangeWifiPasswordPage>
         padding: const EdgeInsets.all(AppStyle.spaceLg),
         children: [
           AppCard(
+            borderRadius: AppStyle.borderRadiusListCard,
             child: Column(
               children: [
                 Text(
@@ -342,6 +343,7 @@ class _ChangeWifiPasswordPageState extends ConsumerState<ChangeWifiPasswordPage>
           AppCard(
             elevated: false,
             bordered: false,
+            borderRadius: AppStyle.borderRadiusListCard,
             padding: const EdgeInsets.all(AppStyle.spaceXxl),
             child: Column(
               children: [
@@ -393,6 +395,7 @@ class _ChangeWifiPasswordPageState extends ConsumerState<ChangeWifiPasswordPage>
       itemBuilder: (context, index) {
         if (hasError && index == 0) {
           return AppCard(
+            borderRadius: AppStyle.borderRadiusListCard,
             child: Row(
               children: [
                 Expanded(
@@ -808,6 +811,7 @@ class __NewRequestFormSheetState extends ConsumerState<_NewRequestFormSheet>
                       AppCard(
                         elevated: false,
                         bordered: false,
+                        borderRadius: AppStyle.borderRadiusListCard,
                         padding: const EdgeInsets.fromLTRB(20, 20, 20, 16),
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -944,6 +948,7 @@ class __NewRequestFormSheetState extends ConsumerState<_NewRequestFormSheet>
                       AppCard(
                         elevated: false,
                         bordered: false,
+                        borderRadius: AppStyle.borderRadiusListCard,
                         padding: const EdgeInsets.fromLTRB(20, 20, 20, 16),
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.stretch,

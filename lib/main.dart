@@ -5,6 +5,7 @@ import 'package:flutter_easyloading/flutter_easyloading.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'components/form_keyboard_dismiss/form_keyboard_dismiss.dart';
 import 'components/glass_notification_banner/glass_notification_banner.dart';
 import 'components/network_status_host/network_status_host.dart';
 import 'core/device/device_identity.dart';
@@ -109,13 +110,15 @@ class _CgNetAppState extends ConsumerState<CgNetApp>
       supportedLocales: context.supportedLocales,
       locale: context.locale,
       builder: EasyLoading.init(
-        builder: (context, child) => NetworkStatusHost(
-          router: router,
-          child: GlassNotificationHost(
-            onTap: (notice) => ref
-                .read(pushNotificationServiceProvider)
-                .openNotification(actionType: notice.actionType),
-            child: child ?? const SizedBox.shrink(),
+        builder: (context, child) => FormKeyboardDismiss(
+          child: NetworkStatusHost(
+            router: router,
+            child: GlassNotificationHost(
+              onTap: (notice) => ref
+                  .read(pushNotificationServiceProvider)
+                  .openNotification(actionType: notice.actionType),
+              child: child ?? const SizedBox.shrink(),
+            ),
           ),
         ),
       ),

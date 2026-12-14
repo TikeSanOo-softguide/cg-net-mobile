@@ -231,6 +231,7 @@ class _RelocationPageState extends ConsumerState<RelocationPage> {
         padding: const EdgeInsets.all(AppStyle.spaceLg),
         children: [
           AppCard(
+            borderRadius: AppStyle.borderRadiusListCard,
             child: Column(
               children: [
                 Text(
@@ -257,6 +258,7 @@ class _RelocationPageState extends ConsumerState<RelocationPage> {
           AppCard(
             elevated: false,
             bordered: false,
+            borderRadius: AppStyle.borderRadiusListCard,
             padding: const EdgeInsets.all(AppStyle.spaceXxl),
             child: Column(
               children: [
@@ -332,6 +334,7 @@ class _RelocationPageState extends ConsumerState<RelocationPage> {
           Padding(
             padding: const EdgeInsets.only(bottom: AppStyle.spaceMd),
             child: AppCard(
+              borderRadius: AppStyle.borderRadiusListCard,
               child: Row(
                 children: [
                   Expanded(

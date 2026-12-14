@@ -283,6 +283,7 @@ class _ChangePlanPageState extends ConsumerState<ChangePlanPage>
         padding: const EdgeInsets.all(AppStyle.spaceLg),
         children: [
           AppCard(
+            borderRadius: AppStyle.borderRadiusListCard,
             child: Column(
               children: [
                 Text(
@@ -309,6 +310,7 @@ class _ChangePlanPageState extends ConsumerState<ChangePlanPage>
           AppCard(
             elevated: false,
             bordered: false,
+            borderRadius: AppStyle.borderRadiusListCard,
             padding: const EdgeInsets.all(AppStyle.spaceXxl),
             child: Column(
               children: [

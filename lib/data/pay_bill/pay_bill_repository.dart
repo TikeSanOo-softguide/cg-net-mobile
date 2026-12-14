@@ -226,6 +226,13 @@ class PayBillRepository {
   }
 }
 
+/// Linked accounts store CG Router as "CG Router". Bill APIs accept FTTH and CG.
+String payBillServiceType(String? raw) {
+  final value = raw?.trim() ?? '';
+  if (value == 'CG' || value == 'CG Router') return 'CG';
+  return value;
+}
+
 String _text(Object? value) {
   if (value == null) return '';
   final text = value.toString().trim();

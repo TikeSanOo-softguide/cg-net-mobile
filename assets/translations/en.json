@@ -38,7 +38,8 @@
     "filter_week": "7 days",
     "filter_month": "30 days",
     "filter_date": "Date",
-    "now": "now"
+    "now": "now",
+    "just_now": "Just now"
   },
   "api": {
     "offline": "No internet connection",

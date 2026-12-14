@@ -134,11 +134,17 @@ class _HeadsUpBanner extends StatelessWidget {
     final isIos = Theme.of(context).platform == TargetPlatform.iOS;
     final body = notice.body?.trim();
     final hasBody = body != null && body.isNotEmpty;
-    final content = _BannerBody(
-      notice: notice,
-      body: hasBody ? body : null,
-      timestamp: _bannerTimestamp(notice.receivedAt),
-    );
+    final content = isIos
+        ? _BannerBody(
+            notice: notice,
+            body: hasBody ? body : null,
+            timestamp: _bannerTimestamp(notice.receivedAt),
+          )
+        : _AndroidBannerBody(
+            notice: notice,
+            body: hasBody ? body : null,
+            timestamp: _androidBannerTimestamp(notice.receivedAt),
+          );
 
     return Semantics(
       liveRegion: true,
@@ -298,16 +304,114 @@ class _BannerBody extends StatelessWidget {
   }
 }
 
-class _BannerLogo extends StatelessWidget {
-  const _BannerLogo();
+class _AndroidBannerBody extends StatelessWidget {
+  const _AndroidBannerBody({
+    required this.notice,
+    required this.body,
+    required this.timestamp,
+  });
 
-  static const double size = 40;
-  static const double radius = 12;
+  final InAppNotice notice;
+  final String? body;
+  final String timestamp;
+
+  @override
+  Widget build(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final titleColor = isDark ? Colors.white : AppColors.textPrimary;
+    final bodyColor = isDark ? const Color(0xFFE4E6EB) : AppColors.textPrimary;
+    final metaColor = isDark ? const Color(0xFFB0B3B8) : AppColors.textMuted;
+
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Row(
+            children: [
+              const _BannerLogo(size: 18, radius: 4),
+              const SizedBox(width: 8),
+              Text(
+                'CG-NET',
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: AppTheme.english(
+                  fontSize: 12,
+                  fontWeight: FontWeight.w600,
+                  color: metaColor,
+                  height: 1.2,
+                ),
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text(
+                  timestamp,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: AppTheme.english(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w500,
+                    color: metaColor,
+                    height: 1.2,
+                  ),
+                ),
+              ),
+              const SizedBox(width: 8),
+              const _BannerLogo(
+                size: 16,
+                radius: 4,
+                logoKey: Key('notification_banner_status_icon'),
+              ),
+            ],
+          ),
+          const SizedBox(height: 6),
+          Text(
+            notice.title,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: AppTheme.english(
+              fontSize: 16,
+              fontWeight: FontWeight.w600,
+              color: titleColor,
+              height: 1.25,
+            ),
+          ),
+          if (body != null) ...[
+            const SizedBox(height: 2),
+            Text(
+              body!,
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
+              style: AppTheme.english(
+                fontSize: 14,
+                fontWeight: FontWeight.w400,
+                color: bodyColor,
+                height: 1.35,
+              ),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+class _BannerLogo extends StatelessWidget {
+  const _BannerLogo({
+    this.size = 40,
+    this.radius = 12,
+    this.logoKey = const Key('notification_banner_logo'),
+  });
+
+  final double size;
+  final double radius;
+  final Key logoKey;
 
   @override
   Widget build(BuildContext context) {
     return ClipRRect(
-      key: const Key('notification_banner_logo'),
+      key: logoKey,
       borderRadius: BorderRadius.circular(radius),
       child: ColoredBox(
         color: AppColors.surface,
@@ -321,6 +425,14 @@ class _BannerLogo extends StatelessWidget {
       ),
     );
   }
+}
+
+String _androidBannerTimestamp(DateTime receivedAt) {
+  final local = receivedAt.toLocal();
+  if (DateTime.now().difference(local).abs() < const Duration(minutes: 1)) {
+    return 'common.just_now'.tr();
+  }
+  return _bannerTimestamp(receivedAt);
 }
 
 String _bannerTimestamp(DateTime receivedAt) {

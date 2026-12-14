@@ -328,6 +328,7 @@ class _ComplaintPageState extends ConsumerState<ComplaintPage>
           AppCard(
             elevated: false,
             bordered: false,
+            borderRadius: AppStyle.borderRadiusListCard,
             padding: const EdgeInsets.all(AppStyle.spaceLg),
             child: Column(
               children: [
@@ -358,6 +359,7 @@ class _ComplaintPageState extends ConsumerState<ComplaintPage>
           AppCard(
             elevated: false,
             bordered: false,
+            borderRadius: AppStyle.borderRadiusListCard,
             padding: const EdgeInsets.all(AppStyle.spaceXxl),
             child: Column(
               children: [
@@ -412,6 +414,7 @@ class _ComplaintPageState extends ConsumerState<ComplaintPage>
           return AppCard(
             elevated: false,
             bordered: false,
+            borderRadius: AppStyle.borderRadiusListCard,
             child: Row(
               children: [
                 Expanded(
@@ -945,6 +948,7 @@ class __NewComplaintFormSheetState extends ConsumerState<_NewComplaintFormSheet>
                       AppCard(
                         elevated: false,
                         bordered: false,
+                        borderRadius: AppStyle.borderRadiusListCard,
                         padding: const EdgeInsets.fromLTRB(20, 20, 20, 16),
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -1054,6 +1058,7 @@ class __NewComplaintFormSheetState extends ConsumerState<_NewComplaintFormSheet>
                       AppCard(
                         elevated: false,
                         bordered: false,
+                        borderRadius: AppStyle.borderRadiusListCard,
                         padding: const EdgeInsets.fromLTRB(20, 20, 20, 16),
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.stretch,

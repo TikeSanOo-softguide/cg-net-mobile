@@ -259,6 +259,7 @@ class _RelocationFormPageState extends ConsumerState<RelocationFormPage>
                       AppCard(
                         elevated: false,
                         bordered: false,
+                        borderRadius: AppStyle.borderRadiusListCard,
                         padding: const EdgeInsets.fromLTRB(20, 20, 20, 16),
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -323,6 +324,7 @@ class _RelocationFormPageState extends ConsumerState<RelocationFormPage>
                       AppCard(
                         elevated: false,
                         bordered: false,
+                        borderRadius: AppStyle.borderRadiusListCard,
                         padding: const EdgeInsets.fromLTRB(20, 20, 20, 16),
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.stretch,

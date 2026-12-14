@@ -38,7 +38,8 @@
     "filter_week": "၇ ရက်",
     "filter_month": "၃၀ ရက်",
     "filter_date": "ရက်စွဲ",
-    "now": "ယခု"
+    "now": "ယခု",
+    "just_now": "ယခုလေးတင်"
   },
   "api": {
     "offline": "အင်တာနက် မရှိပါ",

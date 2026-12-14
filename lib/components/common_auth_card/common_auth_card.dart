@@ -372,8 +372,6 @@ class AuthBackgroundScaffold extends StatelessWidget {
                     children: [
                       Expanded(
                         child: SingleChildScrollView(
-                          keyboardDismissBehavior:
-                              ScrollViewKeyboardDismissBehavior.onDrag,
                           padding: EdgeInsets.fromLTRB(
                             24,
                             28,
@@ -567,7 +565,6 @@ class _AuthKeyboardOverlaySheetState extends State<_AuthKeyboardOverlaySheet>
 
     return CustomScrollView(
       controller: _scrollController,
-      keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
       physics: const ClampingScrollPhysics(),
       slivers: [
         SliverPadding(
