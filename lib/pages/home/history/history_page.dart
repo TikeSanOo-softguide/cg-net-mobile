@@ -6,7 +6,6 @@ import '../../../components/activity_list_card/activity_list_card.dart';
 import '../../../components/app_curved_scaffold/app_curved_scaffold.dart';
 import '../../../components/app_glass_tab_bar/app_glass_tab_bar.dart';
 import '../../../components/empty_state/empty_state.dart';
-import 'components/transaction_summary_card.dart';
 
 /// History — tabs: All / Top-Up / Transfer / Bill.
 class HistoryPage extends StatefulWidget {
@@ -150,45 +149,16 @@ class _HistoryList extends StatelessWidget {
       );
     }
 
-    var received = 0;
-    var spent = 0;
-    for (final item in items) {
-      if (item.isCredit) {
-        received += item.amount;
-      } else {
-        spent += item.amount;
-      }
-    }
-
-    return Column(
-      children: [
-        Padding(
-          padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
-          child: TransactionSummaryCard(
-            title: 'history.summary_title'.tr(),
-            receivedLabel: 'history.summary_received'.tr(),
-            spentLabel: 'history.summary_spent'.tr(),
-            countLabel: 'history.summary_count'.tr(
-              namedArgs: {'count': '${items.length}'},
-            ),
-            receivedAmount: received,
-            spentAmount: spent,
-          ),
-        ),
-        Expanded(
-          child: ListView.separated(
-            padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
-            itemCount: items.length,
-            separatorBuilder: (_, __) => const SizedBox(height: 5),
-            itemBuilder: (context, index) {
-              return ActivityListCard(
-                item: items[index],
-                index: index,
-              );
-            },
-          ),
-        ),
-      ],
+    return ListView.separated(
+      padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
+      itemCount: items.length,
+      separatorBuilder: (_, __) => const SizedBox(height: 5),
+      itemBuilder: (context, index) {
+        return ActivityListCard(
+          item: items[index],
+          index: index,
+        );
+      },
     );
   }
 }
