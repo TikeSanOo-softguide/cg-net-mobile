@@ -18,13 +18,10 @@ void main() {
       expect(PackageColor.parse('blue'), isNull);
     });
 
-    test('falls back by card index when the catalog has no color', () {
+    test('uses brand primary when the catalog has no color', () {
+      expect(PackageColor.resolve(hex: null), const Color(0xFF0100CA));
       expect(
-        PackageColor.resolve(hex: null, fallbackIndex: 1),
-        PackageColor.fallbacks[1],
-      );
-      expect(
-        PackageColor.resolve(hex: '#0100CA', fallbackIndex: 1),
+        PackageColor.resolve(hex: '#0100CA'),
         const Color(0xFF0100CA),
       );
     });
@@ -75,6 +72,9 @@ void main() {
         'productPrice': 15000,
         'productSpeed': '100',
         'productLine': 'Home',
+        'productLineEn': 'Wireless',
+        'productLineMy': 'ကြိုးမဲ့',
+        'productLineZh': '无线网',
         'monthCycle': 3,
         'monthCycleUnit': 'Month',
         'totalData': 'Unlimited',
@@ -85,8 +85,12 @@ void main() {
       expect(model.id, 'ftth-101');
       expect(model.name, 'Custom English');
       expect(model.localizedName?['my'], 'မြန်မာ');
+      expect(model.nameFor('zh'), '中文');
       expect(model.price, 15000);
       expect(model.currency, 'Home');
+      expect(model.lineFor('en'), 'Wireless');
+      expect(model.lineFor('my'), 'ကြိုးမဲ့');
+      expect(model.lineFor('zh'), '无线网');
       expect(model.termMonths, 3);
       expect(model.billingCycle, 'Month');
       expect(model.recommended, isTrue);

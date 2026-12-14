@@ -95,39 +95,41 @@ class ChangePlanRequestModel {
     return payload;
   }
 
+  /// Current plan on the linked broadband account, not an in-app purchase.
   static Map<String, dynamic> currentDetailFrom(UserProfileModel profile) {
-    final snapshot = profile.currentPackage;
-    final price = snapshot?.price ?? num.tryParse(profile.productPrice) ?? 0;
-    final fallbackNetwork = profile.productLine.trim().isNotEmpty
-        ? profile.productLine.trim()
-        : profile.productName.trim();
-    final networkName = snapshot != null && snapshot.networkName.isNotEmpty
-        ? Map<String, String>.from(snapshot.networkName)
-        : {
-            if (fallbackNetwork.isNotEmpty) 'en': fallbackNetwork,
-            if (fallbackNetwork.isNotEmpty) 'my': fallbackNetwork,
-            if (fallbackNetwork.isNotEmpty) 'zh': fallbackNetwork,
-          };
-    final speedRaw = snapshot?.speedMbps ??
-        RegExp(r'\d+').firstMatch(profile.productSpeed)?.group(0);
-    final speed = num.tryParse(speedRaw ?? '');
-    final termMonths = profile.currentPackageTermMonths;
-    final termCycle = snapshot?.termCycle ?? termMonths;
-    final termCycleUnit = snapshot?.termCycleUnit ??
-        (termMonths == null ? null : '月');
+    final line = profile.productLine.trim();
+    final name = profile.productName.trim();
+    final network = line.isNotEmpty ? line : name;
+    final speed = num.tryParse(
+      RegExp(r'\d+').firstMatch(profile.productSpeed)?.group(0) ?? '',
+    );
+    final price = num.tryParse(profile.productPrice.trim()) ?? 0;
+    final termMonths = accountTermMonths(profile.productName);
 
     return {
-      if (snapshot?.packageId != null) 'package_id': snapshot!.packageId,
       'price': price,
-      if (networkName.isNotEmpty) 'network_name': networkName,
+      if (network.isNotEmpty)
+        'network_name': {'en': network, 'my': network, 'zh': network},
       if (speed != null) 'speed': {'mbps': speed},
-      if (termMonths != null || termCycle != null || termCycleUnit != null)
+      if (termMonths != null)
         'term': {
-          if (termMonths != null) 'months': termMonths,
-          if (termCycle != null) 'cycle': termCycle,
-          if (termCycleUnit != null) 'cycle_unit': termCycleUnit,
+          'months': termMonths,
+          'cycle': termMonths,
+          'cycle_unit': '月',
         },
     };
+  }
+
+  static int? accountTermMonths(String productName) {
+    final name = productName.toLowerCase();
+    final numericMonths = RegExp(
+      r'(\d+)\s*(?:个月|月|months?|mos?|mo)',
+    ).firstMatch(name);
+    if (numericMonths != null) {
+      return int.tryParse(numericMonths.group(1)!);
+    }
+    if (name.contains('月') || name.contains('monthly')) return 1;
+    return null;
   }
 
   static Map<String, dynamic> newDetailFrom(

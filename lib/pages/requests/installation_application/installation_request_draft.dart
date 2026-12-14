@@ -26,6 +26,8 @@ class InstallationRequestDraft {
     this.ticketNumber,
     this.latitude,
     this.longitude,
+    this.locationSource,
+    this.locationLabel = '',
     this.quantity = 1,
   });
 
@@ -49,6 +51,8 @@ class InstallationRequestDraft {
   final String? ticketNumber;
   final double? latitude;
   final double? longitude;
+  final InstallationLocationSource? locationSource;
+  final String locationLabel;
   final int quantity;
 
   bool get isEditing => existingId.isNotEmpty;
@@ -76,6 +80,9 @@ class InstallationRequestDraft {
     double? latitude,
     bool clearLocation = false,
     double? longitude,
+    InstallationLocationSource? locationSource,
+    bool clearLocationSource = false,
+    String? locationLabel,
     int? quantity,
   }) {
     return InstallationRequestDraft(
@@ -101,6 +108,10 @@ class InstallationRequestDraft {
       ticketNumber: ticketNumber ?? this.ticketNumber,
       latitude: clearLocation ? null : latitude ?? this.latitude,
       longitude: clearLocation ? null : longitude ?? this.longitude,
+      locationSource: clearLocationSource
+          ? null
+          : locationSource ?? this.locationSource,
+      locationLabel: locationLabel ?? this.locationLabel,
       quantity: quantity ?? this.quantity,
     );
   }
@@ -125,6 +136,9 @@ class InstallationRequestDraft {
               'month_cycle': monthCycle ?? 1,
               'month_cycle_unit': monthCycleUnit ?? '',
               'quantity': quantity,
+              if (locationSource != null) 'location_source': locationSource!.name,
+              if (locationLabel.trim().isNotEmpty)
+                'location_description': locationLabel.trim(),
             },
       name: fullName.trim(),
       address: address.trim(),
@@ -190,6 +204,13 @@ class InstallationRequestDraftNotifier
       ticketNumber: request?.ticketNumber,
       latitude: request?.latitude,
       longitude: request?.longitude,
+      locationSource: _locationSourceFrom(
+            detail?['location_source']?.toString(),
+          ) ??
+          (request?.latitude != null && request?.longitude != null
+              ? InstallationLocationSource.custom
+              : null),
+      locationLabel: detail?['location_description']?.toString() ?? '',
       quantity: request?.quantity ?? 1,
     );
   }
@@ -236,11 +257,29 @@ class InstallationRequestDraftNotifier
     state = state.copyWith(note: value);
   }
 
-  void setLocation(double latitude, double longitude) {
+  void setLocationSource(InstallationLocationSource? source) {
+    state = state.copyWith(
+      locationSource: source,
+      clearLocationSource: source == null,
+    );
+  }
+
+  void setLocation({
+    required double latitude,
+    required double longitude,
+    required InstallationLocationSource source,
+    String locationLabel = '',
+  }) {
     state = state.copyWith(
       latitude: latitude,
       longitude: longitude,
+      locationSource: source,
+      locationLabel: locationLabel,
     );
+  }
+
+  void clearLocation() {
+    state = state.copyWith(clearLocation: true, locationLabel: '');
   }
 
   void setQuantity(int quantity) {
@@ -257,6 +296,19 @@ final installationRequestDraftProvider = StateNotifierProvider<
     InstallationRequestDraftNotifier, InstallationRequestDraft>(
   (ref) => InstallationRequestDraftNotifier(),
 );
+
+enum InstallationLocationSource { current, custom }
+
+InstallationLocationSource? _locationSourceFrom(String? value) {
+  switch (value?.trim()) {
+    case 'current':
+      return InstallationLocationSource.current;
+    case 'custom':
+      return InstallationLocationSource.custom;
+    default:
+      return null;
+  }
+}
 
 double? _detailDouble(Object? value) {
   if (value is num) return value.toDouble();

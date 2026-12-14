@@ -698,7 +698,9 @@ extension _SupportChatPageView on _SupportChatPageState {
                         fileName: message.fileName,
                         showStatusIcon:
                             message.id?.startsWith('flow-user-') != true,
-                        onRetry: message.status == ChatMessageStatus.failed
+                        onRetry: message.status == ChatMessageStatus.failed &&
+                                !state.isSendingMessage &&
+                                !_retryingMessageIds.contains(message.id)
                             ? () => _retryMessage(message)
                             : null,
                       )

@@ -155,6 +155,7 @@ class InstallationApplicationOption {
     required this.productName,
     this.productSpeed,
     this.productLine = '',
+    this.localizedLine,
     this.productPrice = 0,
     this.monthCycle = 1,
     this.monthCycleUnit = '',
@@ -165,6 +166,7 @@ class InstallationApplicationOption {
   final String productName;
   final String? productSpeed;
   final String productLine;
+  final Map<String, String>? localizedLine;
   final double productPrice;
   final int monthCycle;
   final String monthCycleUnit;
@@ -196,14 +198,21 @@ class InstallationApplicationOption {
     }
 
     final trimmedSpeed = productSpeed?.trim();
+    final productLine =
+        (json['productLine'] ?? json['product_line'] ?? '').toString().trim();
 
     return InstallationApplicationOption(
       productId: productId,
       productName: productName,
       productSpeed:
           trimmedSpeed == null || trimmedSpeed.isEmpty ? null : trimmedSpeed,
-      productLine:
-          (json['productLine'] ?? json['product_line'] ?? '').toString().trim(),
+      productLine: productLine,
+      localizedLine: _localizedCatalogMap(
+        en: json['productLineEn'],
+        my: json['productLineMy'],
+        zh: json['productLineZh'],
+        fallback: productLine,
+      ),
       productPrice: InstallationApplicationModel._toDouble(
         json['productPrice'] ?? json['product_price'],
       ),
@@ -219,6 +228,41 @@ class InstallationApplicationOption {
   }
 
   double get totalInitialPayment => productPrice + installationFee;
+
+  String lineLabelFor(String locale) {
+    final values = localizedLine;
+    if (values == null || values.isEmpty) return productLine;
+    final code = locale.trim().toLowerCase();
+    final direct = values[code]?.trim();
+    if (direct != null && direct.isNotEmpty) return direct;
+    for (final key in ['en', 'zh', 'my']) {
+      final value = values[key]?.trim();
+      if (value != null && value.isNotEmpty) return value;
+    }
+    return productLine;
+  }
+}
+
+Map<String, String>? _localizedCatalogMap({
+  required Object? en,
+  required Object? my,
+  required Object? zh,
+  required String fallback,
+}) {
+  String? text(Object? value) {
+    final trimmed = value?.toString().trim() ?? '';
+    return trimmed.isEmpty ? null : trimmed;
+  }
+
+  final english = text(en) ?? fallback;
+  final myanmar = text(my) ?? fallback;
+  final chinese = text(zh) ?? fallback;
+  if (english.isEmpty && myanmar.isEmpty && chinese.isEmpty) return null;
+  return {
+    'en': english,
+    'my': myanmar,
+    'zh': chinese,
+  };
 }
 
 String? _normalizeServiceType(Object? value) {

@@ -101,6 +101,7 @@ class _PackageDetailPageState extends ConsumerState<PackageDetailPage> {
     final match = state.find(widget.packageId, catalog: widget.catalog);
     if (match == null) return null;
     final model = match.model;
+    final locale = context.locale.languageCode;
 
     final cycle = [
       if (model.termMonths != null) '${model.termMonths}',
@@ -109,7 +110,7 @@ class _PackageDetailPageState extends ConsumerState<PackageDetailPage> {
 
     return _PackageDetailViewData(
       id: widget.packageId,
-      title: model.name,
+      title: model.nameFor(locale),
       pricePoints: model.price.toInt(),
       priceLabel: '${model.price}',
       totalData: model.dataLimit.trim(),
@@ -117,11 +118,8 @@ class _PackageDetailPageState extends ConsumerState<PackageDetailPage> {
       periodLabel: cycle,
       popular: model.recommended,
       features: model.features,
-      lineLabel: model.currency,
-      accent: PackageColor.resolve(
-        hex: model.displayColor,
-        fallbackIndex: match.index,
-      ),
+      lineLabel: model.lineFor(locale),
+      accent: PackageColor.resolve(hex: model.displayColor),
     );
   }
 

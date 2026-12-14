@@ -22,7 +22,8 @@ class SupportConversationTile extends StatelessWidget {
   Widget build(BuildContext context) {
     final isBot = conversation.type == SupportChatType.bot;
     final title = context.tr(conversation.title);
-    final preview = context.tr(conversation.preview);
+    final preview =
+        context.tr(conversation.preview).replaceAll(RegExp(r'\s+'), ' ').trim();
 
     return AppCard(
       onTap: onTap,
@@ -102,7 +103,7 @@ class SupportConversationTile extends StatelessWidget {
                 Text(
                   preview,
                   maxLines: 2,
-                  overflow: TextOverflow.clip,
+                  overflow: TextOverflow.ellipsis,
                   style: AppTheme.english(
                     fontSize: 12,
                     fontWeight: FontWeight.w500,

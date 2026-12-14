@@ -512,6 +512,7 @@ class _InstallationApplicationCardState
         ticketNumber: request.ticketNumber,
         createdAt: createdAt,
         lines: lines,
+        nearestLocation: detail?['location_description']?.toString(),
         latitude: request.latitude,
         longitude: request.longitude,
       ),

@@ -461,7 +461,9 @@ class _UserMessageCard extends StatelessWidget {
     if (url == null || url.isEmpty) return const SizedBox.shrink();
 
     return GestureDetector(
-      onTap: () => _showImageUrlPreview(context, url),
+      onTap: status == ChatMessageStatus.failed
+          ? onRetry
+          : () => _showImageUrlPreview(context, url),
       child: ClipRRect(
         borderRadius: BorderRadius.circular(8),
         child: _chatNetworkImage(url),
@@ -508,7 +510,9 @@ class _UserMessageCard extends StatelessWidget {
     // One image: normal chat image layout.
     if (imageBytes.length == 1) {
       return GestureDetector(
-        onTap: () => _showImagePreview(context, 0),
+        onTap: status == ChatMessageStatus.failed
+            ? onRetry
+            : () => _showImagePreview(context, 0),
         child: ClipRRect(
           borderRadius: BorderRadius.circular(8),
           child: Image.memory(
@@ -535,7 +539,9 @@ class _UserMessageCard extends StatelessWidget {
         ),
         itemBuilder: (context, index) {
           return GestureDetector(
-            onTap: () => _showImagePreview(context, index),
+            onTap: status == ChatMessageStatus.failed
+                ? onRetry
+                : () => _showImagePreview(context, index),
             child: ClipRRect(
               borderRadius: BorderRadius.circular(7),
               child: Image.memory(
@@ -619,7 +625,10 @@ class _UserMessageCard extends StatelessWidget {
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.end,
           children: [
-            content,
+            GestureDetector(
+              onTap: status == ChatMessageStatus.failed ? onRetry : null,
+              child: content,
+            ),
             const SizedBox(height: 4),
             _buildTimestamp(),
           ],
@@ -694,7 +703,7 @@ class _MessageStatusIcon extends StatelessWidget {
         );
       case ChatMessageStatus.sent:
         icon = const Icon(
-          Icons.done_all,
+          Icons.done,
           size: 15,
           color: AppColors.primary,
         );

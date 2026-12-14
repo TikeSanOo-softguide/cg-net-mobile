@@ -853,9 +853,9 @@ void main() {
       await tester.pump();
 
       expect(find.byIcon(Icons.access_time), findsNothing);
-      expect(find.byIcon(Icons.done_all), findsOneWidget);
+      expect(find.byIcon(Icons.done), findsOneWidget);
       expect(
-        tester.widget<Icon>(find.byIcon(Icons.done_all)).color,
+        tester.widget<Icon>(find.byIcon(Icons.done)).color,
         AppColors.primary,
       );
       expect(
@@ -2067,7 +2067,13 @@ void main() {
         ChatMessageStatus.failed,
       );
 
-      expect(await controller.sendText('Hello'), isTrue);
+      expect(
+        await controller.sendText(
+          'Hello',
+          retryMessageId: controller.state.messages.single.id,
+        ),
+        isTrue,
+      );
       expect(repository.lastClientMessageId, failedClientMessageId);
       expect(controller.state.isSendingMessage, isFalse);
       expect(controller.state.messages, hasLength(1));

@@ -17,6 +17,19 @@ List<String> availableProviderLines(
       .toList(growable: false);
 }
 
+String providerLineLabel(
+  List<InstallationApplicationOption> products,
+  String productLine,
+  String locale,
+) {
+  for (final product in products) {
+    if (providerLineOf(product) == productLine) {
+      return product.lineLabelFor(locale);
+    }
+  }
+  return productLine;
+}
+
 List<int> availableSpeeds(
   List<InstallationApplicationOption> products,
   String productLine,
