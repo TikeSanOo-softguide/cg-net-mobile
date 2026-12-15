@@ -13,6 +13,7 @@ import '../../../pages/auth/otp_verification/otp_verification_page.dart';
 import '../../../pages/auth/password_login/password_login_page.dart';
 import '../../../pages/auth/set_username_password/set_username_password_page.dart';
 import '../../../pages/auth/splash/splash_page.dart';
+import '../../../pages/auth/privacy/privacy_page.dart';
 import '../../../pages/auth/terms/terms_page.dart';
 import '../../../pages/home/activity_detail/activity_detail_page.dart';
 import '../../../pages/home/history/history_page.dart';
@@ -119,6 +120,11 @@ final appRouterProvider = Provider<GoRouter>((ref) {
         path: RoutePaths.terms,
         name: RouteNames.terms,
         builder: (context, state) => const TermsPage(),
+      ),
+      GoRoute(
+        path: RoutePaths.privacy,
+        name: RouteNames.privacy,
+        builder: (context, state) => const PrivacyPage(),
       ),
       GoRoute(
         path: RoutePaths.otpVerification,

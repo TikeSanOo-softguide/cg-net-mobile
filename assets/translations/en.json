@@ -97,6 +97,8 @@
     "terms_suffix": "",
     "continue_prefix": "By continuing, you agree to our ",
     "continue_terms": "Terms & Conditions",
+    "continue_and": " and ",
+    "continue_privacy": "Privacy Policy",
     "continue_suffix": ".",
     "country_restricted": "Available for Myanmar, Thailand, and China numbers.",
     "help_prefix": "Need help? Ask ",
@@ -120,7 +122,11 @@
   },
   "terms": {
     "title": "Terms & Conditions",
-    "body": "By using the CG-NET mobile app, you agree to use our internet services lawfully and keep your account credentials secure.\n\nYou are responsible for activity under your account. CG-NET may update these terms to improve service quality, security, and compliance.\n\nWe collect only the information needed to provide connectivity, billing, and support. Your data is handled according to our privacy practices.\n\nService availability depends on network coverage and package status. For support, contact CG-NET Help from the app anytime."
+    "body": "By using Chen Guang, the CG-NET customer app, you agree to use CG-NET internet services lawfully and keep your account credentials secure.\n\nYou are responsible for activity under your account. CG-NET may update these terms to improve service quality, security, and compliance.\n\nWe collect only the information needed to provide connectivity, billing, and support. Your data is handled according to the in-app Privacy Policy. A company-hosted policy URL, if required by Google Play, must be provided by CG-NET.\n\nService availability depends on network coverage and package status. For support, use in-app chat or the help contacts shown at sign-in."
+  },
+  "privacy": {
+    "title": "Privacy Policy",
+    "body": "Chen Guang is the CG-NET customer app. The in-app Privacy Policy page lists data this app actually sends, stores, and displays."
   },
   "otp": {
     "title": "Verify With OTP",
@@ -643,9 +649,9 @@
     "account_settings": "Account Setting",
     "deactivate_account": "Deactivate Account",
     "deactivate_account_title": "Deactivate Account",
-    "deactivate_account_description": "Sign out and stop using this account. Your password is required to confirm.",
-    "deactivate_account_message": "Deactivation happens immediately after you confirm your password. You will be signed out and will no longer be able to use this account.",
-    "deactivate_account_confirm_message": "Are you sure you want to deactivate your account?",
+    "deactivate_account_description": "Request deactivation of this login. Your password is required. This app cannot confirm whether CG-NET permanently deletes all server-side personal data.",
+    "deactivate_account_message": "After you confirm your password, the app sends a deactivation request to CG-NET, signs you out, and clears local session data. You will not be able to use this login unless CG-NET restores it. Permanent deletion of all personal data on CG-NET servers is not verified by this app.",
+    "deactivate_account_confirm_message": "Send a deactivation request for this account?",
     "confirm_password": "Confirm your password",
     "enter_password": "Enter your current password",
     "password_required": "Please enter your password",
@@ -654,7 +660,11 @@
     "change_password": "Change password",
     "notifications": "Notification Preferences",
     "about": "About App",
+    "terms": "Terms & Conditions",
+    "privacy_policy": "Privacy Policy",
     "share_app": "Share App",
+    "share_subject": "Chen Guang",
+    "share_message": "Chen Guang is the CG-NET customer app.",
     "edit_title": "Edit profile",
     "full_name": "Full name",
     "full_name_required": "Full name is required.",

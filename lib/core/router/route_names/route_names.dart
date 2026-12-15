@@ -6,6 +6,7 @@ class RouteNames {
   static const login = 'login';
   static const loginQa = 'loginQa';
   static const terms = 'terms';
+  static const privacy = 'privacy';
   static const otpVerification = 'otpVerification';
   static const otpSuccess = 'otpSuccess';
   static const setUsernamePassword = 'setUsernamePassword';
@@ -58,6 +59,7 @@ class RoutePaths {
   static const login = '/login';
   static const loginQa = '/login/qa';
   static const terms = '/terms';
+  static const privacy = '/privacy';
   static const otpVerification = '/otp-verification';
   static const otpSuccess = '/otp-success';
   static const setUsernamePassword = '/set-username-password';

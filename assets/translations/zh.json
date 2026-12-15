@@ -97,6 +97,8 @@
     "terms_suffix": "",
     "continue_prefix": "继续即表示您同意我们的",
     "continue_terms": "服务条款",
+    "continue_and": "和",
+    "continue_privacy": "隐私政策",
     "continue_suffix": "。",
     "country_restricted": "仅支持缅甸、泰国和中国号码。",
     "help_prefix": "需要帮助？请查看 ",
@@ -120,7 +122,11 @@
   },
   "terms": {
     "title": "服务条款",
-    "body": "使用 CG-NET 移动应用，即表示您同意合法使用我们的互联网服务，并妥善保管账户凭证。\n\n您对账户下的所有活动负责。CG-NET 可能会更新本条款，以提升服务质量、安全与合规。\n\n我们仅收集提供连接、账单与支持所需的信息，并按隐私规范处理您的数据。\n\n服务可用性取决于网络覆盖与套餐状态。如需帮助，请随时通过应用内 CG-NET Help 联系我们。"
+    "body": "使用 Chen Guang（CG-NET 客户应用），即表示您同意合法使用 CG-NET 互联网服务，并妥善保管账户凭证。\n\n您对账户下的所有活动负责。CG-NET 可能会更新本条款，以提升服务质量、安全与合规。\n\n我们仅收集提供连接、账单与支持所需的信息，并按应用内隐私政策处理。如 Google Play 需要公司托管的政策网址，须由 CG-NET 提供。\n\n服务可用性取决于网络覆盖与套餐状态。如需帮助，请使用应用内聊天或登录页显示的联系方式。"
+  },
+  "privacy": {
+    "title": "隐私政策",
+    "body": "Chen Guang 是 CG-NET 客户应用。应用内隐私政策页面列出本应用实际发送、存储和展示的数据。"
   },
   "otp": {
     "title": "通过验证码验证",
@@ -641,9 +647,9 @@
     "account_settings": "账户设置",
     "deactivate_account": "注销",
     "deactivate_account_title": "注销账户",
-    "deactivate_account_description": "账户注销后将无法恢复，您将无法再登录或使用该账号。请输入登录密码以确认注销。",
-    "deactivate_account_message": "确认密码后，账户将立即停用。您将退出登录，并且无法继续使用此账户。",
-    "deactivate_account_confirm_message": "确定要停用您的账户吗？",
+    "deactivate_account_description": "申请停用此登录。需输入密码确认。本应用无法确认 CG-NET 是否永久删除服务器上的全部个人数据。",
+    "deactivate_account_message": "确认密码后，应用会向 CG-NET 发送停用请求，然后退出并清除本地会话。除非 CG-NET 恢复该登录，否则您将无法继续使用。本应用无法核实服务器端个人数据是否被永久删除。",
+    "deactivate_account_confirm_message": "确定要发送账户停用请求吗？",
     "confirm_password": "确认密码",
     "enter_password": "请输入当前密码",
     "password_required": "请输入密码。",
@@ -652,7 +658,11 @@
     "change_password": "修改密码",
     "notifications": "通知设置",
     "about": "关于应用",
+    "terms": "服务条款",
+    "privacy_policy": "隐私政策",
     "share_app": "分享应用",
+    "share_subject": "Chen Guang",
+    "share_message": "Chen Guang 是 CG-NET 客户应用。",
     "edit_title": "编辑资料",
     "full_name": "姓名",
     "full_name_required": "请输入姓名。",
