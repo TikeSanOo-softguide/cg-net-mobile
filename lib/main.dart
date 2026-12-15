@@ -1,4 +1,5 @@
 import 'package:easy_localization/easy_localization.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_easyloading/flutter_easyloading.dart';
@@ -23,6 +24,9 @@ import 'core/storage/local_prefs/local_prefs.dart';
 import 'core/theme/app_theme/app_theme.dart';
 
 Future<void> main() async {
+  if (kReleaseMode) {
+    debugPrint = (String? message, {int? wrapWidth}) {};
+  }
   WidgetsFlutterBinding.ensureInitialized();
   SystemChrome.setSystemUIOverlayStyle(AppTheme.systemOverlayPrimary);
   await EasyLocalization.ensureInitialized();
@@ -102,7 +106,7 @@ class _CgNetAppState extends ConsumerState<CgNetApp>
     final router = ref.watch(appRouterProvider);
 
     return MaterialApp.router(
-      title: 'YNO',
+      title: 'Chen Guang',
       debugShowCheckedModeBanner: false,
       theme: AppTheme.light,
       routerConfig: router,

@@ -38,6 +38,12 @@ app.*.map.json
 /android/app/profile
 /android/app/release
 
+# Android upload signing — never commit
+android/key.properties
+**/*.keystore
+**/*.jks
+**/*.p12
+
 # iOS
 **/ios/Flutter/.last_build_id
 **/ios/Pods/

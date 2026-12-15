@@ -209,8 +209,15 @@ class ProfileController extends StateNotifier<UserProfileModel> {
     await _secureStorage.clearToken();
     final preferences = _ref.read(sharedPreferencesProvider);
     await preferences.remove(LocalPrefs.sessionUserIdKey);
+    await preferences.remove(LocalPrefs.inboxCacheKey);
+    await preferences.remove(LocalPrefs.inboxUnreadCountKey);
+    await preferences.remove(LocalPrefs.chatCacheKey);
+    await preferences.remove(LocalPrefs.botChatCacheKey);
+    await preferences.remove(LocalPrefs.staffChatCacheKey);
+    await ListSnapshotStore(preferences).clear();
     _ref.read(currentUserIdProvider.notifier).state = null;
     _ref.read(sessionClockProvider).clearAuthentication();
+    _ref.read(boundBroadbandProvider.notifier).state = null;
     await _ref.read(inboxRepositoryProvider).clearCache();
     _ref.read(inboxUnreadCountProvider.notifier).clear();
     clearProfile();

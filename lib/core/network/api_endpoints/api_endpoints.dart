@@ -1,3 +1,7 @@
+import 'package:flutter/foundation.dart';
+
+import '../app_environment.dart';
+
 class ApiEndpoints {
   ApiEndpoints._();
 
@@ -11,7 +15,7 @@ class ApiEndpoints {
   /// `--dart-define=API_BASE_URL=http://127.0.0.1:8080/api`.
   static const _devBaseUrl = String.fromEnvironment(
     'DEV_API_BASE_URL',
-    defaultValue: 'http://192.168.10.148:8080/api',
+    defaultValue: 'https://cg-wallet-backend.chocobot.site:48443/api',
   );
   static const _healthOverride =
       String.fromEnvironment('API_HEALTHCHECK_PATH', defaultValue: '');
@@ -24,13 +28,12 @@ class ApiEndpoints {
   /// Example:
   /// `flutter run --dart-define=API_BASE_URL=https://api.example.com/api`
   static String get baseUrl {
-    if (_override.isNotEmpty) return _override;
-    return switch (_env) {
-      'dev' => _devBaseUrl,
-      _ => throw StateError(
-          'Set --dart-define=API_BASE_URL=https://.../api for APP_ENV=$_env',
-        ),
-    };
+    return AppEnvironment.resolveBaseUrl(
+      isRelease: kReleaseMode,
+      apiBaseUrlOverride: _override,
+      appEnv: _env,
+      devBaseUrl: _devBaseUrl,
+    );
   }
 
   static const String requestOtp = '/auth/otp/request';
@@ -128,33 +131,39 @@ class ApiEndpoints {
   static const String chatNavigate = '/chat/navigate';
   static const String chatSendMessage = '/chat/messages';
   static const String chatClose = '/chat/close';
-  static const String reverbHost = String.fromEnvironment('REVERB_HOST');
-  static const int reverbPort = int.fromEnvironment(
+  static const _reverbHostOverride = String.fromEnvironment('REVERB_HOST');
+  static const _reverbPortOverride = int.fromEnvironment(
     'REVERB_PORT',
-    defaultValue: 8081,
+    defaultValue: 0,
   );
-  static const String reverbAppKey = String.fromEnvironment(
-    'REVERB_APP_KEY',
-    defaultValue: 'cgnet-reverb-key',
-  );
-  static const String reverbScheme = String.fromEnvironment(
-    'REVERB_SCHEME',
-    defaultValue: 'http',
-  );
+  static const _reverbAppKeyOverride = String.fromEnvironment('REVERB_APP_KEY');
+  static const _reverbSchemeOverride =
+      String.fromEnvironment('REVERB_SCHEME');
+  static const _devReverbAppKey = 'cgnet-reverb-key';
 
-//production
-//    static const int reverbPort = int.fromEnvironment(
-//     'REVERB_PORT',
-//     defaultValue: 443,
-//   );
-//   static const String reverbAppKey = String.fromEnvironment(
-//     'REVERB_APP_KEY',
-//     defaultValue: 'cgnet-reverb-key',
-//   );
-//   static const String reverbScheme = String.fromEnvironment(
-//     'REVERB_SCHEME',
-//     defaultValue: 'https',
-//   );
+  static String get reverbHost => AppEnvironment.resolveReverbHost(
+        isRelease: kReleaseMode,
+        hostOverride: _reverbHostOverride,
+        apiBaseUrl: baseUrl,
+      );
+
+  static int get reverbPort => AppEnvironment.resolveReverbPort(
+        isRelease: kReleaseMode,
+        portOverride: _reverbPortOverride,
+      );
+
+  static String get reverbAppKey => AppEnvironment.resolveReverbAppKey(
+        isRelease: kReleaseMode,
+        keyOverride: _reverbAppKeyOverride,
+        devDefault: _devReverbAppKey,
+      );
+
+  static String get reverbScheme => AppEnvironment.resolveReverbScheme(
+        isRelease: kReleaseMode,
+        schemeOverride: _reverbSchemeOverride,
+      );
+
+  static bool get reverbUsesTls => reverbScheme == 'https';
 
   /// Override with:
   /// --dart-define=API_HEALTHCHECK_PATH=/health

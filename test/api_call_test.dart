@@ -264,7 +264,7 @@ void main() {
     for (final path in [
       '/auth/otp/request',
       '/web-app/banners',
-      '/inbox',
+      '/app-version',
       '/regions/3/areas',
     ]) {
       final adapter = _AuthGuardAdapter();
@@ -306,6 +306,7 @@ void main() {
     for (final path in [
       '/auth/logout',
       '/areas',
+      '/inbox',
       '/notifications',
       '/customer/profile',
     ]) {
