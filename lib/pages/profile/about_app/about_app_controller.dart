@@ -150,7 +150,9 @@ final aboutAppVersionProvider = FutureProvider<AppVersionInfo>((ref) {
   final platform =
       defaultTargetPlatform == TargetPlatform.iOS ? 'ios' : 'android';
 
-  debugPrint('[app-version] Provider initialized: $platform');
+  if (kDebugMode) {
+    debugPrint('[app-version] Provider initialized: $platform');
+  }
 
   return ref.watch(aboutAppRepositoryProvider).fetchForPlatform(platform);
 });

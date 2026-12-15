@@ -101,6 +101,8 @@ class ProfileRepository {
                     'address': profile.address,
                     'area': profile.area,
                     'onlineStatus': profile.onlineStatus,
+                    if (profile.wifiPassword.isNotEmpty)
+                      'password': profile.wifiPassword,
                   }
                 : {},
             'broadbandAccount': hasBroadbandAccount

@@ -13,8 +13,9 @@ class DioClient {
     required String Function() languageCode,
   }) {
     final baseUrl = ApiEndpoints.baseUrl;
-    // Helps confirm real-phone builds are not still pointing at 127.0.0.1.
-    debugPrint('[api] baseUrl=$baseUrl');
+    if (kDebugMode) {
+      debugPrint('[api] baseUrl=$baseUrl');
+    }
     _dio = Dio(
       BaseOptions(
         baseUrl: baseUrl,

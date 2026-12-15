@@ -1,4 +1,5 @@
 import 'package:easy_localization/easy_localization.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_lucide/flutter_lucide.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -555,7 +556,9 @@ class __NewReportFormSheetState extends ConsumerState<_NewReportFormSheet> {
         if (field.hasError) field.validate();
       }
     } catch (e) {
-      debugPrint('Error picking image: $e');
+      if (kDebugMode) {
+        debugPrint('Error picking image: $e');
+      }
     }
   }
 

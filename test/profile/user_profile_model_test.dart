@@ -47,6 +47,7 @@ void main() {
     expect(profile.startTime, '2026-10-01 16:29:45');
     expect(profile.endTime, '2030-09-09 10:35:11');
     expect(profile.onlineStatus, '离线');
+    expect(profile.wifiPassword, '456789');
   });
 
   test('reads broadband account details separately from user profile', () {

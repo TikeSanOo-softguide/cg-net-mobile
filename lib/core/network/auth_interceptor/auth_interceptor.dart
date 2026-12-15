@@ -1,6 +1,7 @@
 import 'package:dio/dio.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../session/session_cleanup.dart';
 import '../../storage/local_prefs/local_prefs.dart';
 import '../../storage/secure_storage/secure_storage.dart';
 import '../session_clock.dart';
@@ -42,7 +43,10 @@ class AuthInterceptor extends Interceptor {
 final authInterceptorProvider = Provider<AuthInterceptor>((ref) {
   return AuthInterceptor(
     ref.watch(secureStorageProvider),
-    () => ref.read(sessionClockProvider).expire(),
+    () {
+      clearBoundBroadband(ref);
+      ref.read(sessionClockProvider).expire();
+    },
   );
 });
 

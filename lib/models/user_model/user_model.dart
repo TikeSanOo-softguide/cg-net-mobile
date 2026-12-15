@@ -89,6 +89,7 @@ class UserProfileModel {
     this.onlineStatus = '',
     this.productLine = '',
     this.productSpeed = '',
+    this.wifiPassword = '',
   });
 
   final String id;
@@ -111,6 +112,7 @@ class UserProfileModel {
   final String area;
   final String productLine;
   final String productSpeed;
+  final String wifiPassword;
 
   String get displayPhone => formatLocalPhone(phone);
 
@@ -196,6 +198,7 @@ class UserProfileModel {
       productLine: accountData['productLine']?.toString() ?? '',
       productSpeed: accountData['productSpeed']?.toString() ?? '',
       productPrice: accountData['productPrice']?.toString() ?? '',
+      wifiPassword: accountData['password']?.toString() ?? '',
     );
   }
 
@@ -220,6 +223,7 @@ class UserProfileModel {
     String? productLine,
     String? productSpeed,
     String? productPrice,
+    String? wifiPassword,
   }) {
     return UserProfileModel(
       id: id ?? this.id,
@@ -242,6 +246,7 @@ class UserProfileModel {
       productPrice: productPrice ?? this.productPrice,
       address: address ?? this.address,
       area: area ?? this.area,
+      wifiPassword: wifiPassword ?? this.wifiPassword,
     );
   }
 }

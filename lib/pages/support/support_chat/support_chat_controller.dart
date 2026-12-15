@@ -195,7 +195,9 @@ class SupportChatController extends StateNotifier<SupportChatState> {
     String? conversationId,
     String language = 'en',
   }) async {
-    debugPrint('[ChatInit] 1. loadCurrentConversation entered');
+    if (kDebugMode) {
+      debugPrint('[ChatInit] 1. loadCurrentConversation entered');
+    }
     final initializationTimer = Stopwatch()..start();
     final requestId = ++_activeRequestId;
     final previousState = state;
@@ -206,12 +208,16 @@ class SupportChatController extends StateNotifier<SupportChatState> {
       debugPrint('[Chat] loading conversations started');
     }
     try {
-      debugPrint('[ChatInit] 2. calling fetchCurrentConversation');
+      if (kDebugMode) {
+        debugPrint('[ChatInit] 2. calling fetchCurrentConversation');
+      }
       var conversation = await _repository.fetchCurrentConversation(
         conversationId: targetConversationId,
         language: language,
       );
-      debugPrint('[ChatInit] 3. fetchCurrentConversation completed');
+      if (kDebugMode) {
+        debugPrint('[ChatInit] 3. fetchCurrentConversation completed');
+      }
       if (kDebugMode) {
         debugPrint(
           '[Chat] loading conversations completed: ${conversationsTimer.elapsedMilliseconds} ms',

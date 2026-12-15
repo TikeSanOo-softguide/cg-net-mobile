@@ -21,7 +21,7 @@ void main() {
         appLocaleProvider.overrideWith((ref) => 'en'),
         packageInfoProvider.overrideWith(
           (ref) async => PackageInfo(
-            appName: 'YNO',
+            appName: 'Chen Guang',
             packageName: 'com.example.yno',
             version: '1.2.3',
             buildNumber: '4',
