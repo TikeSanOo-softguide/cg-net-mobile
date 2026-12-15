@@ -604,7 +604,9 @@ class ChatRepository {
     String language = 'en',
   }) async {
     try {
-      debugPrint('[ChatRepository] startConversation entered');
+      if (kDebugMode) {
+        debugPrint('[ChatRepository] startConversation entered');
+      }
       final response = await _dio.post<dynamic>(
         ApiEndpoints.chatStart,
         data: {'language': language},
@@ -620,7 +622,9 @@ class ChatRepository {
     String language = 'en',
   }) async {
     try {
-      debugPrint('[ChatRepository] fetchCurrentConversation entered');
+      if (kDebugMode) {
+        debugPrint('[ChatRepository] fetchCurrentConversation entered');
+      }
       final response = await _dio.get<dynamic>(
         ApiEndpoints.chatCurrent,
         queryParameters: {

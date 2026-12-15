@@ -1,4 +1,5 @@
 import 'package:easy_localization/easy_localization.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_lucide/flutter_lucide.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -92,7 +93,9 @@ class _BindBroadbandPageState extends ConsumerState<BindBroadbandPage> {
                 serviceType: bound.serviceType,
               );
 
-          debugPrint('BROADBAND CONNECT RESPONSE: $response');
+          if (kDebugMode) {
+            debugPrint('BROADBAND CONNECT RESPONSE: $response');
+          }
           break;
         } on ApiException catch (error) {
           if (!mounted) return;
@@ -110,8 +113,10 @@ class _BindBroadbandPageState extends ConsumerState<BindBroadbandPage> {
           );
           return;
         } catch (error, stackTrace) {
-          debugPrint('Broadband bind failed: $error');
-          debugPrintStack(stackTrace: stackTrace);
+          if (kDebugMode) {
+            debugPrint('Broadband bind failed: $error');
+            debugPrintStack(stackTrace: stackTrace);
+          }
 
           if (!mounted) return;
 
@@ -131,8 +136,10 @@ class _BindBroadbandPageState extends ConsumerState<BindBroadbandPage> {
       try {
         await ref.read(profileControllerProvider.notifier).fetchProfile();
       } catch (error, stackTrace) {
-        debugPrint('Profile refresh after broadband binding failed: $error');
-        debugPrintStack(stackTrace: stackTrace);
+        if (kDebugMode) {
+          debugPrint('Profile refresh after broadband binding failed: $error');
+          debugPrintStack(stackTrace: stackTrace);
+        }
       }
 
       if (!mounted) return;
@@ -182,8 +189,10 @@ class _BindBroadbandPageState extends ConsumerState<BindBroadbandPage> {
           try {
             await ref.read(profileControllerProvider.notifier).fetchProfile();
           } catch (error, stackTrace) {
-            debugPrint('Profile refresh after unbinding failed: $error');
-            debugPrintStack(stackTrace: stackTrace);
+            if (kDebugMode) {
+              debugPrint('Profile refresh after unbinding failed: $error');
+              debugPrintStack(stackTrace: stackTrace);
+            }
           }
 
           return;

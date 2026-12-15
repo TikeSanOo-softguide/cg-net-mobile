@@ -30,6 +30,18 @@ DateTime? _parseDate(String value) {
   }
 }
 
+/// Compact expiry used by the home plan card (`yyyy.MM.dd`).
+String formatPlanCardExpiry(String? value) {
+  if (value == null || value.trim().isEmpty) return '';
+
+  final trimmed = value.trim();
+  final date = _parseDate(trimmed);
+  if (date == null) return trimmed;
+
+  final displayDate = _isDateOnly(trimmed) ? date : date.toLocal();
+  return DateFormat('yyyy.MM.dd').format(displayDate);
+}
+
 String formatDate(String? value) {
   if (value == null || value.trim().isEmpty) return '—';
 

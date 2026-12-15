@@ -189,7 +189,7 @@ class _GlassBanner extends StatelessWidget {
                             children: [
                               Expanded(
                                 child: Text(
-                                  'YNO',
+                                  'Chen Guang',
                                   style: AppTheme.english(
                                     fontSize: 11,
                                     fontWeight: FontWeight.w700,

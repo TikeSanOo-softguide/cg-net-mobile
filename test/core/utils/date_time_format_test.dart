@@ -21,6 +21,17 @@ void main() {
     });
   });
 
+  group('formatPlanCardExpiry', () {
+    test('formats timestamps as yyyy.MM.dd', () {
+      expect(formatPlanCardExpiry('2030-09-09 10:35:11'), '2030.09.09');
+    });
+
+    test('returns empty for missing values', () {
+      expect(formatPlanCardExpiry(null), '');
+      expect(formatPlanCardExpiry(''), '');
+    });
+  });
+
   group('formatDateTime', () {
     test('formats timezone-less timestamps as UTC', () {
       expect(

@@ -103,7 +103,9 @@ class _TopUpPageState extends ConsumerState<TopUpPage> {
         );
       }
     } on ApiException catch (error) {
-      debugPrint('Top-up error: $error');
+      if (kDebugMode) {
+        debugPrint('Top-up error: $error');
+      }
       if (!mounted) return;
       if (isOfflineError(error)) {
         final shouldRetry = await openNoInternetPage(context);
@@ -392,7 +394,7 @@ class _TopUpPageState extends ConsumerState<TopUpPage> {
                   controller: _pin,
                   label: 'topup.pin_label'.tr(),
                   hint: 'topup.pin_hint'.tr(),
-                  obscureText: false,
+                  obscureText: true,
                   keyboardType: TextInputType.number,
                   maxLength: 16,
                   inputFormatters: [

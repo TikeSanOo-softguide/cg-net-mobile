@@ -15,7 +15,7 @@ class HomePlanCard extends StatefulWidget {
   const HomePlanCard({
     super.key,
     required this.packageId,
-    required this.titleKey,
+    required this.title,
     required this.expiry,
     required this.username,
     required this.password,
@@ -24,7 +24,7 @@ class HomePlanCard extends StatefulWidget {
   });
 
   final String packageId;
-  final String titleKey;
+  final String title;
   final String expiry;
   final String username;
   final String password;
@@ -61,6 +61,7 @@ class _HomePlanCardState extends State<HomePlanCard> {
       widget.onTap!();
       return;
     }
+    if (widget.packageId.isEmpty) return;
     context.pushNamed(
       RouteNames.packageDetail,
       pathParameters: {'id': widget.packageId},
@@ -98,7 +99,7 @@ class _HomePlanCardState extends State<HomePlanCard> {
                     children: [
                       Expanded(
                         child: Text(
-                          widget.titleKey.tr(),
+                          widget.title,
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                           style: AppTheme.english(
@@ -114,7 +115,8 @@ class _HomePlanCardState extends State<HomePlanCard> {
                       _StatusPill(active: active),
                     ],
                   ),
-                  const SizedBox(height: 6),
+                  if (widget.expiry.isNotEmpty) const SizedBox(height: 6),
+                  if (widget.expiry.isNotEmpty)
                   Text(
                     'home.plan_expires'.tr(
                       namedArgs: {'date': widget.expiry},
@@ -132,7 +134,9 @@ class _HomePlanCardState extends State<HomePlanCard> {
               ),
             ),
           ),
-          const Divider(height: 1, thickness: 0.5, color: AppColors.borderLight),
+          if (widget.username.isNotEmpty || widget.password.isNotEmpty)
+            const Divider(height: 1, thickness: 0.5, color: AppColors.borderLight),
+          if (widget.username.isNotEmpty || widget.password.isNotEmpty)
           InkWell(
             onTap: () => setState(() => _wifiOpen = !_wifiOpen),
             splashColor: Colors.transparent,
@@ -173,6 +177,7 @@ class _HomePlanCardState extends State<HomePlanCard> {
               ),
             ),
           ),
+          if (widget.username.isNotEmpty || widget.password.isNotEmpty)
           AnimatedSize(
             duration: const Duration(milliseconds: 200),
             curve: Curves.easeOut,
@@ -189,23 +194,27 @@ class _HomePlanCardState extends State<HomePlanCard> {
                       ),
                       child: Column(
                         children: [
-                          _CredentialRow(
-                            label: 'home.username'.tr(),
-                            value: widget.username,
-                            visible: _showUsername,
-                            onToggleVisibility: () => setState(
-                              () => _showUsername = !_showUsername,
+                          if (widget.username.isNotEmpty)
+                            _CredentialRow(
+                              label: 'home.username'.tr(),
+                              value: widget.username,
+                              visible: _showUsername,
+                              onToggleVisibility: () => setState(
+                                () => _showUsername = !_showUsername,
+                              ),
                             ),
-                          ),
-                          const SizedBox(height: 6),
-                          _CredentialRow(
-                            label: 'home.password'.tr(),
-                            value: widget.password,
-                            visible: _showPassword,
-                            onToggleVisibility: () => setState(
-                              () => _showPassword = !_showPassword,
+                          if (widget.username.isNotEmpty &&
+                              widget.password.isNotEmpty)
+                            const SizedBox(height: 6),
+                          if (widget.password.isNotEmpty)
+                            _CredentialRow(
+                              label: 'home.password'.tr(),
+                              value: widget.password,
+                              visible: _showPassword,
+                              onToggleVisibility: () => setState(
+                                () => _showPassword = !_showPassword,
+                              ),
                             ),
-                          ),
                         ],
                       ),
                     ),

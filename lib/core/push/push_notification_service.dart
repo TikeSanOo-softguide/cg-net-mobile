@@ -36,7 +36,9 @@ class PushNotificationService {
       await Firebase.initializeApp();
       return true;
     } catch (error) {
-      debugPrint('[push] Firebase unavailable: $error');
+      if (kDebugMode) {
+        debugPrint('[push] Firebase unavailable: $error');
+      }
       return false;
     }
   }
@@ -82,7 +84,9 @@ class PushNotificationService {
       final token = await FirebaseMessaging.instance.getToken();
       if (token != null) await _register(token);
     } catch (error) {
-      debugPrint('[push] token sync failed: $error');
+      if (kDebugMode) {
+        debugPrint('[push] token sync failed: $error');
+      }
     }
   }
 
@@ -95,7 +99,9 @@ class PushNotificationService {
         await _ref.read(deviceTokenRepositoryProvider).remove(token);
       }
     } catch (error) {
-      debugPrint('[push] token removal failed: $error');
+      if (kDebugMode) {
+        debugPrint('[push] token removal failed: $error');
+      }
     }
   }
 
@@ -104,7 +110,9 @@ class PushNotificationService {
     try {
       await _ref.read(deviceTokenRepositoryProvider).register(token);
     } catch (error) {
-      debugPrint('[push] token register failed: $error');
+      if (kDebugMode) {
+        debugPrint('[push] token register failed: $error');
+      }
     }
   }
 

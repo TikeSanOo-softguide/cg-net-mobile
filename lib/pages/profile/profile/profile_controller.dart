@@ -2,7 +2,9 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/network/auth_api/auth_api.dart';
+import '../../../core/network/session_clock.dart';
 import '../../../core/push/push_notification_service.dart';
+import '../../../core/session/session_cleanup.dart';
 import '../../../core/storage/secure_storage/secure_storage.dart';
 import '../../../data/profile/profile_repository.dart';
 import '../../../models/user_model/user_model.dart';
@@ -117,17 +119,31 @@ class ProfileController extends StateNotifier<UserProfileModel> {
       // Push token cleanup is non-blocking for user logout.
     }
     await _secureStorage.clearToken();
+    clearBoundBroadband(_ref);
+    _ref.invalidate(userProfileProvider);
+    _ref.invalidate(cachedUserProfileProvider);
     clearProfile();
   }
 }
 
 final profileControllerProvider =
     StateNotifierProvider<ProfileController, UserProfileModel>((ref) {
-  return ProfileController(
+  final controller = ProfileController(
     ref: ref,
     secureStorage: ref.watch(secureStorageProvider),
     push: ref.watch(pushNotificationServiceProvider),
     profileRepository: ref.watch(profileRepositoryProvider),
     authApi: ref.watch(authApiProvider),
   );
+  ref.listen<int>(
+    sessionClockProvider.select((clock) => clock.clearGeneration),
+    (previous, next) {
+      if (previous != null && previous != next) {
+        controller.clearProfile();
+        ref.invalidate(userProfileProvider);
+        ref.invalidate(cachedUserProfileProvider);
+      }
+    },
+  );
+  return controller;
 });

@@ -36,7 +36,9 @@ class _SupportChatPageState extends ConsumerState<SupportChatPage>
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
-    debugPrint('[ChatPage] initState entered');
+    if (kDebugMode) {
+      debugPrint('[ChatPage] initState entered');
+    }
     _inputFocus.addListener(() {
       if (mounted) setState(() {});
     });

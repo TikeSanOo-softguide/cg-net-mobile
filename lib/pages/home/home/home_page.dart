@@ -5,6 +5,7 @@ import '../../../components/promotion_ads_modal/promotion_ads_modal.dart';
 import '../../../core/locale/app_locale_provider.dart';
 import '../../../core/theme/app_colors/app_colors.dart';
 import '../../../core/ui/bottom_nav_visibility_provider.dart';
+import '../../../core/utils/date_time_format.dart';
 import '../../../data/launch_promo/launch_promo_repository.dart';
 import '../../../data/profile/profile_repository.dart';
 import 'components/home_cg_package_section.dart';
@@ -16,7 +17,6 @@ import 'components/home_promo_banner.dart';
 import 'components/home_quick_actions.dart';
 import 'components/home_section_header.dart';
 import 'components/home_services_section.dart';
-import 'home_controller.dart';
 
 class HomePage extends ConsumerStatefulWidget {
   const HomePage({super.key});
@@ -76,7 +76,9 @@ class _HomePageState extends ConsumerState<HomePage> {
     final displayProfile = profile.valueOrNull ?? cachedProfile.valueOrNull;
     final localeCode = ref.watch(appLocaleProvider);
     final showNav = ref.watch(bottomNavVisibleProvider);
-    final dashboard = ref.watch(homeControllerProvider);
+    final hasPlan = displayProfile != null &&
+        (displayProfile.productName.trim().isNotEmpty ||
+            displayProfile.accountNumber.trim().isNotEmpty);
 
     // Strip bottom inset only while shell bottom nav (with its SafeArea) is shown.
     final pinnedH = HomePinnedBar.heightOf(context);
@@ -128,16 +130,18 @@ class _HomePageState extends ConsumerState<HomePage> {
                 const SliverToBoxAdapter(
                   child: SizedBox(height: HomeSectionHeader.sectionGap),
                 ),
-                SliverToBoxAdapter(
-                  child: HomePlanCard(
-                    packageId: dashboard.packageId,
-                    titleKey: dashboard.planTitleKey,
-                    expiry: dashboard.planExpiry,
-                    username: dashboard.username,
-                    password: dashboard.password,
-                    validityDays: dashboard.validityDays,
+                if (hasPlan && displayProfile != null)
+                  SliverToBoxAdapter(
+                    child: HomePlanCard(
+                      packageId: '',
+                      title: displayProfile.productName.trim().isNotEmpty
+                          ? displayProfile.productName
+                          : displayProfile.accountNumber,
+                      expiry: formatPlanCardExpiry(displayProfile.endTime),
+                      username: displayProfile.accountNumber,
+                      password: displayProfile.wifiPassword,
+                    ),
                   ),
-                ),
                 const SliverToBoxAdapter(
                   child: SizedBox(height: HomeSectionHeader.sectionGap),
                 ),

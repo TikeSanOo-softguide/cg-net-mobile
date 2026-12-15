@@ -171,11 +171,11 @@ class FailureReportRepository {
 
       return report;
     } on DioException catch (error) {
-      debugPrint(
-        'FAILURE REPORT ERROR: '
-        '${error.response?.statusCode} - '
-        '${error.response?.data}',
-      );
+      if (kDebugMode) {
+        debugPrint(
+          'FAILURE REPORT ERROR: ${error.response?.statusCode}',
+        );
+      }
 
       throw ApiException.fromDio(error);
     }
