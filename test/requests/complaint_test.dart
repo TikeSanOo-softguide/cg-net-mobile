@@ -6,6 +6,7 @@ import 'package:cg_net_mobile/core/network/api_exception.dart';
 import 'package:cg_net_mobile/core/network/network_status.dart';
 import 'package:cg_net_mobile/data/requests/complaint/complaint_repository.dart';
 import 'package:cg_net_mobile/models/requests/complaint/complaint_model.dart';
+import 'package:cg_net_mobile/models/requests/complaint/failure_report_question.dart';
 import 'package:cg_net_mobile/pages/requests/complaint/complaint_controller.dart';
 import 'package:dio/dio.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -23,6 +24,126 @@ void main() {
   tearDown(() => dio.close());
 
   group('ComplaintRepository', () {
+    test('parses saved custom answers for editing a complaint', () {
+      final report = ComplaintModel.fromJson({
+        'id': 15,
+        'failure_type': 'no_internet',
+        'description': 'No connection',
+        'contact_name': 'Sophia',
+        'contact_phone': '09757943906',
+        'custom_answers': [
+          {'question_id': '42', 'answer': 'Blinking Red'},
+          {'question_id': 43, 'answer': 'Router serial number'},
+        ],
+      });
+
+      expect(
+        report.customAnswers
+            .map((answer) => [answer.questionId, answer.answer])
+            .toList(),
+        [
+          [42, 'Blinking Red'],
+          [43, 'Router serial number'],
+        ],
+      );
+    });
+
+    test('fetchQuestions requests selected type and sorts by API order',
+        () async {
+      _setResponse(
+        dio,
+        '''
+        {
+          "data": [
+            {
+              "id": 8,
+              "failure_type": null,
+              "question_en": "Account",
+              "question_my": "",
+              "question_zh": "账号",
+              "field_type": "text",
+              "is_required": true,
+              "sort_order": 2
+            },
+            {
+              "id": 4,
+              "failure_type": "no_internet",
+              "question_en": "Router light",
+              "question_my": "Router မီး",
+              "question_zh": "路由器指示灯",
+              "field_type": "dropdown",
+              "options": [
+                {"en": "Blinking Red", "my": "အနီရောင်", "zh": "红色闪烁"}
+              ],
+              "is_required": 1,
+              "sort_order": 1
+            }
+          ]
+        }
+        ''',
+      );
+
+      final questions = await repository.fetchQuestions('no_internet');
+
+      expect(
+        dio.httpClientAdapter is _JsonAdapter
+            ? (dio.httpClientAdapter as _JsonAdapter)
+                .lastRequestOptions
+                ?.queryParameters['failure_type']
+            : null,
+        'no_internet',
+      );
+      expect(questions.map((question) => question.id), [4, 8]);
+      expect(questions.first.isRequired, isTrue);
+      expect(questions.first.localizedOptions('zh'), ['红色闪烁']);
+    });
+
+    test('fetchQuestions surfaces request failures', () async {
+      dio.httpClientAdapter = _JsonAdapter(
+        errorType: DioExceptionType.connectionError,
+      );
+
+      await expectLater(
+        repository.fetchQuestions('no_internet'),
+        throwsA(isA<ApiException>()),
+      );
+    });
+
+    test('create serializes custom answers in Laravel multipart shape',
+        () async {
+      const report = ComplaintModel(
+        id: '',
+        userId: 7,
+        complaintType: 'no_internet',
+        description: 'No connection',
+        contactName: 'Aye Aye',
+        contactPhone: '09770000001',
+        customAnswers: [
+          FailureReportCustomAnswer(questionId: 12, answer: 'Blinking Red'),
+          FailureReportCustomAnswer(
+            questionId: 13,
+            answer: 'Serial number is ABC123',
+          ),
+        ],
+      );
+
+      await repository.submitComplaint(report);
+
+      final fields = (dio.httpClientAdapter as _JsonAdapter)
+          .lastRequestOptions!
+          .data as FormData;
+      final submittedFields = {
+        for (final field in fields.fields) field.key: field.value,
+      };
+      expect(submittedFields['custom_answers[0][question_id]'], '12');
+      expect(submittedFields['custom_answers[0][answer]'], 'Blinking Red');
+      expect(submittedFields['custom_answers[1][question_id]'], '13');
+      expect(
+        submittedFields['custom_answers[1][answer]'],
+        'Serial number is ABC123',
+      );
+    });
+
     test('fetchComplaints reads records from a paginated data envelope',
         () async {
       _setResponse(dio, '''
@@ -430,6 +551,27 @@ void main() {
       expect(controller.state.errorMessage, 'api.server');
     });
   });
+
+  group('FailureReportQuestion', () {
+    test('uses English when a translated question or option is empty', () {
+      final question = FailureReportQuestion.fromJson({
+        'id': 5,
+        'question_en': 'When did it start?',
+        'question_my': '',
+        'question_zh': '何时开始？',
+        'field_type': 'dropdown',
+        'options': [
+          {'en': 'Today', 'my': '', 'zh': '今天'},
+        ],
+        'is_required': false,
+        'sort_order': 0,
+      });
+
+      expect(question.localizedQuestion('my'), 'When did it start?');
+      expect(question.localizedQuestion('zh'), '何时开始？');
+      expect(question.localizedOptions('my'), ['Today']);
+    });
+  });
 }
 
 void _setResponse(
@@ -493,7 +635,7 @@ class _JsonAdapter implements HttpClientAdapter {
 }
 
 class _FailingRepository extends ComplaintRepository {
-  _FailingRepository(Dio dio) : super(dio);
+  _FailingRepository(super.dio);
 
   @override
   Future<ComplaintSaveResult> submitComplaint(ComplaintModel report) {

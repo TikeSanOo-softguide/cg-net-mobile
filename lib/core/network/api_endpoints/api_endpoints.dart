@@ -119,6 +119,7 @@ class ApiEndpoints {
       '${installationApplicationRequest(requestId)}/cancel';
   static const String complaintCreate = '/failure-reports/create';
   static const String complaints = '/failure-reports';
+  static const String complaintQuestions = '/failure-reports/questions';
   static String complaintDetail(String reportId) => '$complaints/$reportId';
   static String cancelComplaint(String reportId) =>
       '${complaintDetail(reportId)}/cancel';

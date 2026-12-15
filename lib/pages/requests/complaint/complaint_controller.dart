@@ -3,6 +3,7 @@ import '../../../core/network/api_exception.dart';
 import '../../../core/network/offline_navigation.dart';
 import '../../../data/requests/complaint/complaint_repository.dart';
 import '../../../models/requests/complaint/complaint_model.dart';
+import '../../../models/requests/complaint/failure_report_question.dart';
 
 enum ComplaintStatus { initial, loading, success, error }
 
@@ -81,9 +82,8 @@ class ComplaintController extends StateNotifier<ComplaintState> {
       if (sequence != _fetchSequence) return;
       state = state.copyWith(
         status: ComplaintStatus.error,
-        errorMessage: error is ApiException
-            ? storedApiMessage(error)
-            : error.toString(),
+        errorMessage:
+            error is ApiException ? storedApiMessage(error) : error.toString(),
       );
     }
   }
@@ -156,6 +156,7 @@ class ComplaintController extends StateNotifier<ComplaintState> {
     required String contactPhone,
     required int userId,
     List<ComplaintPhotoModel> photos = const [],
+    List<FailureReportCustomAnswer> customAnswers = const [],
     String? reportId,
   }) async {
     state = state.copyWith(
@@ -196,6 +197,7 @@ class ComplaintController extends StateNotifier<ComplaintState> {
       contactName: contactName,
       contactPhone: contactPhone,
       photos: photos,
+      customAnswers: customAnswers,
     );
 
     try {

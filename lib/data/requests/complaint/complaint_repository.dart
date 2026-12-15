@@ -6,6 +6,7 @@ import '../../../core/network/api_exception.dart';
 import '../../../core/network/dio_client/dio_client.dart';
 import '../../../core/storage/list_snapshot_store.dart';
 import '../../../models/requests/complaint/complaint_model.dart';
+import '../../../models/requests/complaint/failure_report_question.dart';
 
 List<dynamic> _complaintItemsFromResponse(Object? payload) {
   if (payload is List) return payload;
@@ -30,12 +31,64 @@ List<dynamic> _complaintItemsFromResponse(Object? payload) {
   return const [];
 }
 
+List<dynamic> _questionItemsFromResponse(Object? payload) {
+  if (payload is List) return payload;
+  if (payload is! Map) return const [];
+  for (final key in ['data', 'questions', 'items', 'results']) {
+    final value = payload[key];
+    if (value is List) return value;
+    if (value is Map) {
+      final nested = _questionItemsFromResponse(value);
+      if (nested.isNotEmpty) return nested;
+    }
+  }
+  return const [];
+}
+
+void _appendCustomAnswers(FormData formData, Object? answers) {
+  if (answers is! List) return;
+  for (var index = 0; index < answers.length; index++) {
+    final answer = answers[index];
+    if (answer is! Map) continue;
+    final questionId = answer['question_id'];
+    final value = answer['answer'];
+    if (questionId == null || value == null) continue;
+    formData.fields
+      ..add(MapEntry('custom_answers[$index][question_id]', '$questionId'))
+      ..add(MapEntry('custom_answers[$index][answer]', '$value'));
+  }
+}
+
 class ComplaintRepository {
   ComplaintRepository(this._dio, {ListSnapshotStore? snapshots})
       : _snapshots = snapshots;
 
   final Dio _dio;
   final ListSnapshotStore? _snapshots;
+
+  Future<List<FailureReportQuestion>> fetchQuestions(String failureType) async {
+    try {
+      final response = await _dio.get<dynamic>(
+        ApiEndpoints.complaintQuestions,
+        queryParameters: {'failure_type': failureType},
+      );
+      final payload = response.data;
+      final items = _questionItemsFromResponse(payload);
+      final questions = items
+          .whereType<Map>()
+          .map((item) => FailureReportQuestion.fromJson(
+                Map<String, dynamic>.from(item),
+              ))
+          .toList();
+      questions.sort((a, b) {
+        final byOrder = a.sortOrder.compareTo(b.sortOrder);
+        return byOrder != 0 ? byOrder : a.id.compareTo(b.id);
+      });
+      return questions;
+    } on DioException catch (error) {
+      throw ApiException.fromDio(error);
+    }
+  }
 
   String? _messageCode(Object? data) {
     if (data is! Map) return null;
@@ -125,6 +178,7 @@ class ComplaintRepository {
 
       // Remove photos from the normal JSON fields.
       payload.remove('photos');
+      final customAnswers = payload.remove('custom_answers');
 
       final formData = FormData();
 
@@ -136,6 +190,7 @@ class ComplaintRepository {
           );
         }
       });
+      _appendCustomAnswers(formData, customAnswers);
 
       // Add each image file with explicit image MIME type and extension for Laravel validation.
       for (int i = 0; i < report.photos.length; i++) {
@@ -190,6 +245,7 @@ class ComplaintRepository {
         ..remove('photos')
         ..remove('user_id')
         ..remove('status');
+      final customAnswers = payload.remove('custom_answers');
       final photos = report.photos
           .where((photo) => photo.imageUrl.trim().isNotEmpty)
           .toList();
@@ -198,7 +254,10 @@ class ComplaintRepository {
       if (photos.isEmpty) {
         response = await _dio.put<dynamic>(
           ApiEndpoints.complaintDetail(report.id),
-          data: payload,
+          data: {
+            ...payload,
+            if (customAnswers != null) 'custom_answers': customAnswers,
+          },
         );
       } else {
         final formData = FormData();
@@ -208,6 +267,7 @@ class ComplaintRepository {
             formData.fields.add(MapEntry(key, value.toString()));
           }
         });
+        _appendCustomAnswers(formData, customAnswers);
         for (var i = 0; i < photos.length; i++) {
           final path = photos[i].imageUrl.trim();
           final uri = Uri.tryParse(path);

@@ -2,6 +2,7 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_lucide/flutter_lucide.dart';
 
 import '../../../core/utils/image_url_helper.dart';
+import 'failure_report_question.dart';
 
 enum ComplaintType {
   noInternet('no_internet', 'type_no_internet', LucideIcons.wifi_off),
@@ -69,6 +70,7 @@ class ComplaintModel {
     this.ticketNumber,
     this.status = 'under_review',
     this.photos = const [],
+    this.customAnswers = const [],
     this.adminId,
     this.createdAt,
     this.updatedAt,
@@ -84,6 +86,7 @@ class ComplaintModel {
   final String? ticketNumber;
   final String status;
   final List<ComplaintPhotoModel> photos;
+  final List<FailureReportCustomAnswer> customAnswers;
   final int? adminId;
   final DateTime? createdAt;
   final DateTime? updatedAt;
@@ -100,6 +103,7 @@ class ComplaintModel {
       ticketNumber: ticketNumber,
       status: status ?? this.status,
       photos: photos,
+      customAnswers: customAnswers,
       adminId: adminId,
       createdAt: createdAt,
       updatedAt: updatedAt,
@@ -124,6 +128,16 @@ class ComplaintModel {
                 ComplaintPhotoModel.fromJson(Map<String, dynamic>.from(p)))
             .toList()
         : <ComplaintPhotoModel>[];
+    final rawCustomAnswers = rawData['custom_answers'];
+    final customAnswers = rawCustomAnswers is List
+        ? rawCustomAnswers.whereType<Map>().map((answer) {
+            final data = Map<String, dynamic>.from(answer);
+            return FailureReportCustomAnswer(
+              questionId: _toInt(data['question_id']) ?? 0,
+              answer: (data['answer'] ?? '').toString(),
+            );
+          }).toList()
+        : <FailureReportCustomAnswer>[];
 
     return ComplaintModel(
       id: (rawData['id'] ?? '').toString(),
@@ -136,6 +150,7 @@ class ComplaintModel {
       contactPhone: rawData['contact_phone']?.toString() ?? '',
       status: rawData['status']?.toString() ?? 'under_review',
       photos: photoList,
+      customAnswers: customAnswers,
       adminId: _toInt(rawData['admin_id']),
       createdAt: DateTime.tryParse(rawData['created_at']?.toString() ?? ''),
       updatedAt: DateTime.tryParse(rawData['updated_at']?.toString() ?? ''),
@@ -153,6 +168,9 @@ class ComplaintModel {
       'contact_phone': contactPhone,
       'status': status,
       if (photos.isNotEmpty) 'photos': photos.map((p) => p.toJson()).toList(),
+      if (customAnswers.isNotEmpty)
+        'custom_answers':
+            customAnswers.map((answer) => answer.toJson()).toList(),
     };
   }
 

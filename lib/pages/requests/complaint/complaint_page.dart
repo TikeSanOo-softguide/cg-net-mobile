@@ -34,11 +34,13 @@ import '../../../core/utils/max_length_limiter.dart';
 import '../../../core/utils/phone_number.dart';
 import '../../../data/requests/complaint/complaint_repository.dart';
 import '../../../models/requests/complaint/complaint_model.dart';
+import '../../../models/requests/complaint/failure_report_question.dart';
 import '../../../models/user_model/user_model.dart';
 import '../../home/home/bound_broadband.dart';
 import '../../home/home/bound_broadband_provider.dart';
 import '../../profile/profile/profile_controller.dart';
 import 'complaint_controller.dart';
+import 'dynamic_complaint_questions.dart';
 
 String _normalizedReportStatus(String status) =>
     status.toLowerCase().trim().replaceAll(' ', '_').replaceAll('-', '_');
@@ -644,6 +646,12 @@ class __NewComplaintFormSheetState extends ConsumerState<_NewComplaintFormSheet>
   bool _phoneEdited = false;
   final ImagePicker _picker = ImagePicker();
   final List<XFile> _selectedPhotos = [];
+  final Map<int, String> _customAnswers = {};
+  List<FailureReportQuestion> _questions = const [];
+  Set<int> _globalQuestionIds = const {};
+  bool _isLoadingQuestions = true;
+  String? _questionsError;
+  int _questionFetchSequence = 0;
 
   @override
   void initState() {
@@ -666,6 +674,11 @@ class __NewComplaintFormSheetState extends ConsumerState<_NewComplaintFormSheet>
       );
       _descriptionController = TextEditingController(text: initial.description);
       _selectedType = initial.complaintType;
+      _customAnswers.addEntries(
+        initial.customAnswers.map(
+          (answer) => MapEntry(answer.questionId, answer.answer),
+        ),
+      );
       _selectedPhotos.addAll(
         initial.photos
             .where((photo) => photo.imageUrl.trim().isNotEmpty)
@@ -681,6 +694,7 @@ class __NewComplaintFormSheetState extends ConsumerState<_NewComplaintFormSheet>
       _phoneController = TextEditingController(text: profile.displayPhone);
       _descriptionController = TextEditingController();
     }
+    _loadQuestions(_selectedType);
     _accountSubscription = ref.listenManual(
       boundBroadbandProvider,
       (_, next) {
@@ -706,11 +720,67 @@ class __NewComplaintFormSheetState extends ConsumerState<_NewComplaintFormSheet>
     _phoneController.clear();
     _descriptionController.clear();
     _selectedPhotos.clear();
+    _customAnswers.clear();
+    _globalQuestionIds = const {};
     _contactNameEdited = false;
     _phoneEdited = false;
     setState(() {
       _accountGapError = null;
       _selectedType = 'no_internet';
+      _questions = const [];
+    });
+    _loadQuestions(_selectedType);
+  }
+
+  Future<void> _loadQuestions(String failureType) async {
+    final sequence = ++_questionFetchSequence;
+    if (mounted) {
+      setState(() {
+        _isLoadingQuestions = true;
+        _questionsError = null;
+      });
+    }
+    try {
+      final questions = await ref
+          .read(complaintRepositoryProvider)
+          .fetchQuestions(failureType);
+      if (!mounted || sequence != _questionFetchSequence) return;
+      setState(() {
+        _questions = questions;
+        _globalQuestionIds = questions
+            .where((question) => question.failureType == null)
+            .map((question) => question.id)
+            .toSet();
+        _isLoadingQuestions = false;
+        _questionsError = null;
+      });
+    } catch (_) {
+      if (!mounted || sequence != _questionFetchSequence) return;
+      setState(() {
+        _questions = const [];
+        _isLoadingQuestions = false;
+        _questionsError = 'complaint.questions_error';
+      });
+    }
+  }
+
+  void _selectComplaintType(String failureType) {
+    if (_selectedType == failureType) return;
+    _customAnswers.removeWhere((id, _) => !_globalQuestionIds.contains(id));
+    setState(() {
+      _selectedType = failureType;
+      _questions = const [];
+    });
+    _loadQuestions(failureType);
+  }
+
+  void _setCustomAnswer(int questionId, String answer) {
+    setState(() {
+      if (answer.trim().isEmpty) {
+        _customAnswers.remove(questionId);
+      } else {
+        _customAnswers[questionId] = answer;
+      }
     });
   }
 
@@ -795,6 +865,7 @@ class __NewComplaintFormSheetState extends ConsumerState<_NewComplaintFormSheet>
 
   Future<void> _submitForm() async {
     clearAllApiFieldErrors();
+    if (_isLoadingQuestions || _questionsError != null) return;
     final profile = ref.read(profileControllerProvider);
     final activeAccount = _effectiveAccountNumber(
       profile,
@@ -829,6 +900,14 @@ class __NewComplaintFormSheetState extends ConsumerState<_NewComplaintFormSheet>
     final description = _descriptionController.text.trim();
     final contactName = _contactNameController.text.trim();
     final reportId = widget.initialReport?.id;
+    final customAnswers = [
+      for (final question in _questions)
+        if ((_customAnswers[question.id] ?? '').trim().isNotEmpty)
+          FailureReportCustomAnswer(
+            questionId: question.id,
+            answer: _customAnswers[question.id]!.trim(),
+          ),
+    ];
 
     final ComplaintSaveResult? savedResult;
     try {
@@ -840,6 +919,7 @@ class __NewComplaintFormSheetState extends ConsumerState<_NewComplaintFormSheet>
               contactName: contactName,
               contactPhone: contactPhone,
               photos: photos,
+              customAnswers: customAnswers,
               userId: userId,
               reportId: reportId,
             ),
@@ -1060,12 +1140,20 @@ class __NewComplaintFormSheetState extends ConsumerState<_NewComplaintFormSheet>
                         elevated: false,
                         bordered: false,
                         borderRadius: AppStyle.borderRadiusListCard,
-                        padding: const EdgeInsets.fromLTRB(20, 20, 20, 16),
+                        padding: const EdgeInsets.fromLTRB(18, 18, 18, 14),
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.stretch,
                           children: [
                             _buildComplaintTypeDropdown(context),
-                            const SizedBox(height: AppStyle.spaceXs),
+                            if (_isLoadingQuestions ||
+                                _questionsError != null ||
+                                _questions.isNotEmpty) ...[
+                              const SizedBox(height: 16),
+                              _buildDynamicQuestions(context),
+                              const SizedBox(height: 16),
+                            ] else ...[
+                              const SizedBox(height: 8),
+                            ],
                             AppInput(
                               controller: _descriptionController,
                               label: '${'requests.note'.tr()} *',
@@ -1169,24 +1257,64 @@ class __NewComplaintFormSheetState extends ConsumerState<_NewComplaintFormSheet>
 
   Widget _buildComplaintTypeDropdown(BuildContext context) {
     final options = ComplaintType.values.map((type) {
-      return AppSelectOption<ComplaintType>(
-        value: type,
+      return AppSelectOption<String>(
+        value: type.apiKey,
         label: context.tr('complaint.${type.localizationKey}'),
       );
     }).toList();
 
-    return AppSelectDropdown<ComplaintType>(
+    return AppSelectDropdown<String>(
       label: '${context.tr('complaint.complaint_type')} *',
-      value: ComplaintType.fromKey(_selectedType),
+      value: _selectedType,
       options: options,
       selectedLabelMaxLines: 2,
+      reserveErrorSpace: false,
       validator: (value) =>
           value == null ? _requiredMessage('complaint.complaint_type') : null,
       onChanged: (val) {
         if (val != null) {
-          setState(() => _selectedType = val.apiKey);
+          _selectComplaintType(val);
         }
       },
+    );
+  }
+
+  Widget _buildDynamicQuestions(BuildContext context) {
+    if (_isLoadingQuestions) {
+      return const Padding(
+        padding: EdgeInsets.symmetric(vertical: 12),
+        child: Center(
+          child: SizedBox(
+            width: 20,
+            height: 20,
+            child: CircularProgressIndicator(strokeWidth: 2),
+          ),
+        ),
+      );
+    }
+    if (_questionsError != null) {
+      return Padding(
+        padding: const EdgeInsets.symmetric(vertical: 8),
+        child: Row(
+          children: [
+            Expanded(child: Text(_questionsError!.tr())),
+            TextButton(
+              onPressed: () => _loadQuestions(_selectedType),
+              child: Text('complaint.questions_retry'.tr()),
+            ),
+          ],
+        ),
+      );
+    }
+    if (_questions.isEmpty) {
+      return const SizedBox.shrink();
+    }
+    return DynamicComplaintQuestions(
+      key: ValueKey('questions-$_selectedType'),
+      questions: _questions,
+      answers: _customAnswers,
+      locale: context.locale.languageCode,
+      onAnswerChanged: _setCustomAnswer,
     );
   }
 }
