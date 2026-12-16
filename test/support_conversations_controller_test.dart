@@ -14,6 +14,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'helpers/pump_localized.dart';
+
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
   setUpAll(() async {
@@ -210,6 +212,7 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
+    await pumpUntilFound(tester, find.byType(SupportConversationTile));
 
     final myanmarNow = DateTime.now().toUtc().add(
           const Duration(hours: 6, minutes: 30),

@@ -72,7 +72,6 @@ class ActivityListCard extends StatelessWidget {
 
   static const topUpAsset = QuickActionIconChip.topUpAsset;
   static const historyAsset = QuickActionIconChip.historyAsset;
-  static const paymentAsset = QuickActionIconChip.paymentAsset;
   static const bindAsset = QuickActionIconChip.bindAsset;
   static const packageAsset = QuickActionIconChip.packageAsset;
   static const billAsset = QuickActionIconChip.billAsset;

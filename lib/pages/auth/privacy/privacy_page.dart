@@ -36,12 +36,18 @@ class PrivacyPage extends StatelessWidget {
                 color: AppColors.primaryLight,
                 borderRadius: BorderRadius.circular(_iconRadius),
               ),
-              child: Image.asset(
-                _iconAsset,
-                width: _iconSize,
-                height: _iconSize,
-                fit: BoxFit.contain,
-                filterQuality: FilterQuality.high,
+              child: ColorFiltered(
+                colorFilter: const ColorFilter.mode(
+                  AppColors.primary,
+                  BlendMode.srcIn,
+                ),
+                child: Image.asset(
+                  _iconAsset,
+                  width: _iconSize,
+                  height: _iconSize,
+                  fit: BoxFit.contain,
+                  filterQuality: FilterQuality.high,
+                ),
               ),
             ),
           ),

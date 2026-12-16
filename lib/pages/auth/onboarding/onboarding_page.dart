@@ -20,17 +20,17 @@ class OnboardingPage extends ConsumerWidget {
       (
         title: 'onboarding.slide1_title'.tr(),
         body: 'onboarding.slide1_body'.tr(),
-        asset: 'assets/images/onboarding/fiber.png',
+        asset: 'assets/images/onboarding/fiber.webp',
       ),
       (
         title: 'onboarding.slide2_title'.tr(),
         body: 'onboarding.slide2_body'.tr(),
-        asset: 'assets/images/onboarding/plan.png',
+        asset: 'assets/images/onboarding/plan.webp',
       ),
       (
         title: 'onboarding.slide3_title'.tr(),
         body: 'onboarding.slide3_body'.tr(),
-        asset: 'assets/images/onboarding/support.png',
+        asset: 'assets/images/onboarding/support.webp',
       ),
     ];
 

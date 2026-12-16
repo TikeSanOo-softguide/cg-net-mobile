@@ -9,6 +9,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../helpers/pump_localized.dart';
+
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
@@ -65,15 +67,25 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
+    await pumpUntilFound(tester, find.text('2.0.0'));
 
     expect(find.text('2.0.0'), findsOneWidget);
     expect(find.textContaining('1.2.3'), findsOneWidget);
     expect(find.text('Test release notes'), findsOneWidget);
     expect(find.text('Icons from Flaticon'), findsOneWidget);
-    expect(find.text('Flaticon - Receipt icons'), findsOneWidget);
+    expect(find.text('Flaticon.com'), findsOneWidget);
+    expect(find.text('Onboarding illustrations from Storyset'), findsOneWidget);
+    expect(find.text('Storyset.com'), findsOneWidget);
     expect(
       find.ancestor(
-        of: find.text('Flaticon - Receipt icons'),
+        of: find.text('Flaticon.com'),
+        matching: find.byType(InkWell),
+      ),
+      findsOneWidget,
+    );
+    expect(
+      find.ancestor(
+        of: find.text('Storyset.com'),
         matching: find.byType(InkWell),
       ),
       findsOneWidget,
