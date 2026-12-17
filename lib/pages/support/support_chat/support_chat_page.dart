@@ -65,6 +65,7 @@ class _SupportChatPageState extends ConsumerState<SupportChatPage>
   String? _messageCountConversationId;
   final Map<String, GlobalKey> _messageKeys = {};
   GlobalKey _keyFor(String id) => _messageKeys.putIfAbsent(id, GlobalKey.new);
+  bool _showFileLimitNotice = false;
 
   ChatChannel get _channel => widget.chatType == SupportChatType.staff
       ? ChatChannel.staff
@@ -526,12 +527,7 @@ class _SupportChatPageState extends ConsumerState<SupportChatPage>
     final remaining = maxImages - _pendingImages.length;
 
     if (remaining <= 0) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Maximum 4 images allowed per message'),
-          behavior: SnackBarBehavior.floating,
-        ),
-      );
+      setState(() => _showFileLimitNotice = true);
       return;
     }
 
@@ -543,6 +539,7 @@ class _SupportChatPageState extends ConsumerState<SupportChatPage>
 
     if (result == null || !mounted) return;
 
+    final exceededLimit = result.files.length > remaining;
     final validImages = result.files
         .where((file) {
           final extension = file.extension?.toLowerCase();
@@ -556,6 +553,9 @@ class _SupportChatPageState extends ConsumerState<SupportChatPage>
 
     setState(() {
       _pendingImages.addAll(validImages);
+      if (exceededLimit) {
+        _showFileLimitNotice = true;
+      }
     });
   }
 

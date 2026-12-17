@@ -368,6 +368,10 @@ extension _SupportChatPageView on _SupportChatPageState {
                       text: replyTo.text,
                       onCancel: () => _clearReply(replyTo),
                     ),
+                  if (_showFileLimitNotice) ...[
+                    _buildFileLimitBanner(),
+                    const SizedBox(height: 8),
+                  ],
                   if (_pendingImages.isNotEmpty) ...[
                     _buildImagePreviews(),
                   ],
@@ -616,6 +620,9 @@ extension _SupportChatPageView on _SupportChatPageState {
               onTap: () {
                 _update(() {
                   _pendingImages.removeAt(index);
+                  if (_pendingImages.length < 4) {
+                    _showFileLimitNotice = false;
+                  }
                 });
               },
               customBorder: const CircleBorder(),
@@ -871,6 +878,50 @@ extension _SupportChatPageView on _SupportChatPageState {
       if (candidate.id == replyToMessageId) return candidate;
     }
     return null;
+  }
+
+  Widget _buildFileLimitBanner() {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+      decoration: BoxDecoration(
+        color: AppColors.error.withValues(alpha: 0.08),
+        borderRadius: BorderRadius.circular(10),
+        border: Border.all(
+          color: AppColors.error.withValues(alpha: 0.25),
+        ),
+      ),
+      child: Row(
+        children: [
+          const Icon(
+            LucideIcons.circle_alert,
+            size: 16,
+            color: AppColors.error,
+          ),
+          const SizedBox(width: 8),
+          Expanded(
+            child: Text(
+              'support.file_upload_limit'.tr(),
+              style: AppTheme.english(
+                fontSize: 12,
+                fontWeight: FontWeight.w500,
+                color: AppColors.error,
+              ),
+            ),
+          ),
+          GestureDetector(
+            onTap: () => _update(() => _showFileLimitNotice = false),
+            child: const Padding(
+              padding: EdgeInsets.only(left: 8),
+              child: Icon(
+                LucideIcons.x,
+                size: 16,
+                color: AppColors.error,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
   }
 }
 

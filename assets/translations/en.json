@@ -649,7 +649,8 @@
     "attach_file": "Attach file",
     "file_attached": "File attached",
     "sent_a_file": "Sent a file",
-    "file_pick_failed": "Could not pick file"
+    "file_pick_failed": "Could not pick file",
+    "file_upload_limit": "Up to 4 files can be uploaded at a time."
   },
   "profile": {
     "title": "Account",
