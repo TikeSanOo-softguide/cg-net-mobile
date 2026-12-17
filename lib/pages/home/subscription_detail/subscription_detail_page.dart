@@ -20,6 +20,7 @@ import '../../../core/network/offline_navigation.dart';
 import '../../../core/theme/app_colors/app_colors.dart';
 import '../../../core/theme/app_style/app_style.dart';
 import '../../../core/theme/app_theme/app_theme.dart';
+import '../../../core/utils/date_time_format.dart';
 import '../../../data/profile/profile_repository.dart';
 
 /// Active plans. Each plan keeps its own expiry and WiFi credentials.
@@ -83,7 +84,7 @@ class _SubscriptionDetailPageState
                 title: (item.productName ?? '').trim().isEmpty
                     ? 'home.my_subscription'.tr()
                     : item.productName!.trim(),
-                expiry: _expiryLabel(item.expiresAt),
+                expiry: item.expiresAt,
               ),
         ];
         _pageLoading = false;
@@ -134,11 +135,6 @@ class _SubscriptionDetailPageState
     setState(() {
       if (!_shown.add(key)) _shown.remove(key);
     });
-  }
-
-  String _expiryLabel(DateTime? expiry) {
-    if (expiry == null) return '—';
-    return DateFormat('yyyy.MM.dd HH:mm').format(expiry.toLocal());
   }
 
   @override
@@ -264,7 +260,7 @@ class _SubscriptionPlan {
 
   final int id;
   final String title;
-  final String expiry;
+  final DateTime? expiry;
 }
 
 class _PlanCard extends StatelessWidget {
@@ -288,25 +284,16 @@ class _PlanCard extends StatelessWidget {
   final VoidCallback onToggleUsername;
   final VoidCallback onTogglePassword;
 
-  static DateTime? _parseExpiry(String raw) {
-    final parts = raw.split(' ').first.split(RegExp(r'[.\-/]'));
-    if (parts.length != 3) return null;
-    final year = int.tryParse(parts[0]);
-    final month = int.tryParse(parts[1]);
-    final day = int.tryParse(parts[2]);
-    if (year == null || month == null || day == null) return null;
-    return DateTime(year, month, day);
-  }
-
   static int _daysLeft(DateTime expiry) {
     final now = DateTime.now();
     final today = DateTime(now.year, now.month, now.day);
-    return expiry.difference(today).inDays;
+    final expiryDay = DateTime(expiry.year, expiry.month, expiry.day);
+    return expiryDay.difference(today).inDays;
   }
 
   @override
   Widget build(BuildContext context) {
-    final expiryDate = _parseExpiry(plan.expiry);
+    final expiryDate = plan.expiry?.toLocal();
     final daysLeft = expiryDate == null ? null : _daysLeft(expiryDate);
     final active = daysLeft == null || daysLeft >= 0;
     final remaining = !active
@@ -387,7 +374,7 @@ class _PlanCard extends StatelessWidget {
               children: [
                 _DetailLine(
                   label: 'home.valid_until'.tr(),
-                  value: plan.expiry,
+                  value: formatReceiptDateTime(expiryDate),
                 ),
                 const SizedBox(height: 12),
                 _DetailLine(

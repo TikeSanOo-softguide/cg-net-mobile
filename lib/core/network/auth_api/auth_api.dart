@@ -11,16 +11,62 @@ import '../message_codes.dart';
 
 class OtpChallengeResult {
   const OtpChallengeResult({
-    required this.challengeId,
+    this.challengeId,
     this.debugOtp,
     this.resendAfter = 60,
+    this.isReviewer,
+    this.nextStep,
+    this.verificationToken,
   });
 
-  final String challengeId;
+  final String? challengeId;
   final String? debugOtp;
 
   /// Seconds until the next OTP request is allowed.
   final int resendAfter;
+
+  final bool? isReviewer;
+  final String? nextStep;
+  final String? verificationToken;
+
+  bool get isReviewerPasswordStep =>
+      isReviewer == true &&
+      nextStep == 'password' &&
+      verificationToken != null &&
+      verificationToken!.trim().isNotEmpty;
+
+  factory OtpChallengeResult.fromJson(Map<String, dynamic> data) {
+    final reviewerValue = data['is_reviewer'];
+    final isReviewer = reviewerValue is bool ? reviewerValue : null;
+    final nextStep = data['next_step']?.toString().trim().toLowerCase();
+    final rawVerificationToken = data['verification_token'];
+    final verificationToken =
+        rawVerificationToken is String && rawVerificationToken.trim().isNotEmpty
+            ? rawVerificationToken
+            : null;
+    final rawChallengeId = data['challenge_id'];
+    final challengeId =
+        rawChallengeId is String && rawChallengeId.trim().isNotEmpty
+            ? rawChallengeId
+            : null;
+
+    if (challengeId == null &&
+        !(isReviewer == true &&
+            nextStep == 'password' &&
+            verificationToken != null)) {
+      throw const ApiException(ApiFailure.unknown);
+    }
+
+    final debugOtp = data['debug_otp']?.toString();
+    return OtpChallengeResult(
+      challengeId: challengeId,
+      debugOtp: debugOtp == null || debugOtp.isEmpty ? null : debugOtp,
+      resendAfter: AuthApi._readPositiveInt(data['resend_after']) ?? 60,
+      isReviewer: isReviewer,
+      nextStep: nextStep,
+      verificationToken: verificationToken,
+    );
+  }
 }
 
 class AccountSessionCheckResult {
@@ -158,18 +204,13 @@ class AuthApi {
         ApiEndpoints.requestOtp,
         data: {'phone': phone},
       );
-      final data = response.data;
-      final debugOtp = data is Map ? data['debug_otp']?.toString() : null;
-      final resendAfter = _readPositiveInt(
-            data is Map ? data['resend_after'] : null,
-          ) ??
-          60;
-
-      return OtpChallengeResult(
-        challengeId: data['challenge_id'] as String,
-        debugOtp: debugOtp == null || debugOtp.isEmpty ? null : debugOtp,
-        resendAfter: resendAfter,
-      );
+      final raw = response.data;
+      if (raw is! Map) {
+        throw const ApiException(ApiFailure.unknown);
+      }
+      final data =
+          raw is Map<String, dynamic> ? raw : Map<String, dynamic>.from(raw);
+      return OtpChallengeResult.fromJson(data);
     } on DioException catch (error) {
       throw _otpRequestException(error);
     }

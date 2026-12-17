@@ -78,9 +78,6 @@ class LoginController extends StateNotifier<LoginState> {
 
   final AuthApi _authApi;
   final DeviceIdService _deviceIdService;
-  String? challengeId;
-  String? debugOtp;
-  int resendAfter = 60;
 
   void setCountry(CountryDial country) {
     state = state.copyWith(country: country);
@@ -138,7 +135,7 @@ class LoginController extends StateNotifier<LoginState> {
     }
   }
 
-  Future<String?> submit(String rawPhone) async {
+  Future<OtpChallengeResult?> submit(String rawPhone) async {
     final apiPhone = PhoneNumber.toApiPhone(
       dialCode: state.country.dialCode,
       localInput: rawPhone,
@@ -148,20 +145,15 @@ class LoginController extends StateNotifier<LoginState> {
     return requestOtp(apiPhone);
   }
 
-  Future<String?> requestOtp(String apiPhone) async {
+  Future<OtpChallengeResult?> requestOtp(String apiPhone) async {
     if (state.isLoading) return null;
     state = state.copyWith(isLoading: true, clearError: true);
     try {
       final result = await _authApi.requestOtp(apiPhone);
-      challengeId = result.challengeId;
-      debugOtp = result.debugOtp;
-      resendAfter = result.resendAfter;
-      if (!mounted) return apiPhone;
+      if (!mounted) return result;
       state = state.copyWith(isLoading: false);
-      return apiPhone;
+      return result;
     } on ApiException catch (error) {
-      challengeId = null;
-      debugOtp = null;
       if (!mounted) return null;
       state = state.copyWith(
         isLoading: false,

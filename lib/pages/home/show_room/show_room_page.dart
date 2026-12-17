@@ -1,5 +1,6 @@
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_lucide/flutter_lucide.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:url_launcher/url_launcher.dart';
@@ -16,8 +17,10 @@ import '../../../data/show_room/show_room_repository.dart';
 import '../../../core/theme/app_colors/app_colors.dart';
 import '../../../core/theme/app_style/app_style.dart';
 import '../../../core/theme/app_theme/app_theme.dart';
+import '../../../models/social_link_model/social_link_model.dart';
 import '../../../models/show_room_model/show_room_model.dart';
 import 'show_room_controller.dart';
+import 'social_links_controller.dart';
 
 class ShowRoomPage extends ConsumerStatefulWidget {
   const ShowRoomPage({super.key});
@@ -27,13 +30,17 @@ class ShowRoomPage extends ConsumerStatefulWidget {
 }
 
 class _ShowRoomPageState extends ConsumerState<ShowRoomPage> {
-  Future<void> _refreshShowRooms() {
-    return ref.read(showRoomsControllerProvider.notifier).load(silent: true);
+  Future<void> _refreshShowRooms() async {
+    await Future.wait<void>([
+      ref.read(showRoomsControllerProvider.notifier).load(silent: true),
+      ref.read(socialLinksControllerProvider.notifier).load(silent: true),
+    ]);
   }
 
   @override
   Widget build(BuildContext context) {
     final state = ref.watch(showRoomsControllerProvider);
+    ref.watch(socialLinksControllerProvider);
     final locale = context.locale.languageCode;
     ref.listen(showRoomsOfflineProvider, (previous, next) {
       _syncShowRoomRecovery(ref, next);
@@ -178,8 +185,13 @@ class _ShowRoomCard extends StatelessWidget {
   }
 
   Future<void> _openMap() {
+    final latitude = room.latitude;
+    final longitude = room.longitude;
+    final query = latitude != null && longitude != null
+        ? '$latitude,$longitude'
+        : '${room.nameFor(locale)} ${room.addressFor(locale)}';
     return _open(
-      'https://www.google.com/maps/search/?api=1&query=${Uri.encodeComponent('${room.nameFor(locale)} ${room.addressFor(locale)}')}',
+      'https://www.google.com/maps/search/?api=1&query=${Uri.encodeComponent(query)}',
     );
   }
 
@@ -205,7 +217,7 @@ class _ShowRoomCard extends StatelessWidget {
                   overflow: TextOverflow.ellipsis,
                   style: AppTheme.english(
                     fontSize: 15,
-                    fontWeight: FontWeight.w500,
+                    fontWeight: FontWeight.w700,
                     color: AppColors.primary,
                     height: AppTheme.lineHeightMyanmarSafe,
                   ),
@@ -377,61 +389,157 @@ class _ChatPng extends StatelessWidget {
 class _SocialMediaCard extends StatelessWidget {
   const _SocialMediaCard();
 
-  static const _facebookAsset = 'assets/images/services/social_facebook.png';
-  static const _youtubeAsset = 'assets/images/services/youtube.png';
-  static const _tiktokAsset = 'assets/images/services/tiktok.png';
-  static const _websiteAsset = 'assets/images/services/website.png';
-
-  Future<void> _open(String url) {
-    return launchUrl(Uri.parse(url), mode: LaunchMode.externalApplication);
-  }
-
   @override
   Widget build(BuildContext context) {
+    return Consumer(
+      builder: (context, ref, _) {
+        final links = ref.watch(socialLinksControllerProvider);
+        return links.when(
+          data: (items) =>
+              items.isEmpty ? const SizedBox.shrink() : _buildCard(items),
+          loading: () => const SizedBox.shrink(),
+          error: (error, _) => AppCard(
+            elevated: false,
+            bordered: false,
+            color: AppColors.surface,
+            borderRadius: AppStyle.borderRadiusListCard,
+            padding: const EdgeInsets.all(14),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text('common.error'.tr()),
+                Text(apiErrorText(error)),
+                TextButton(
+                  onPressed: () =>
+                      ref.read(socialLinksControllerProvider.notifier).load(),
+                  child: Text('common.retry'.tr()),
+                ),
+              ],
+            ),
+          ),
+        );
+      },
+    );
+  }
+
+  Widget _buildCard(List<SocialLink> links) {
     return AppCard(
       elevated: false,
       bordered: false,
       color: AppColors.surface,
       borderRadius: AppStyle.borderRadiusListCard,
       padding: const EdgeInsets.fromLTRB(14, 10, 14, 10),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          final tileWidth = (constraints.maxWidth - 10) / 2;
+          return Wrap(
+            spacing: 10,
+            runSpacing: 10,
             children: [
-              _SocialMediaTile(
-                asset: _facebookAsset,
-                label: 'Facebook',
-                onTap: () => _open('https://www.facebook.com/'),
-              ),
-              const SizedBox(width: 10),
-              _SocialMediaTile(
-                asset: _youtubeAsset,
-                label: 'YouTube',
-                onTap: () => _open('https://www.youtube.com/'),
-              ),
+              for (final link in links)
+                SizedBox(
+                  width: tileWidth,
+                  child: _SocialMediaTile(
+                    asset: _assetFor(link.platform),
+                    label: _labelFor(link.platform),
+                    onTap: () =>
+                        _openSocialLink(context, link.platform, link.url),
+                  ),
+                ),
             ],
-          ),
-          const SizedBox(height: 10),
-          Row(
-            children: [
-              _SocialMediaTile(
-                asset: _tiktokAsset,
-                label: 'TikTok',
-                onTap: () => _open('https://www.tiktok.com/'),
-              ),
-              const SizedBox(width: 10),
-              _SocialMediaTile(
-                asset: _websiteAsset,
-                label: 'home.social_website'.tr(),
-                onTap: () =>
-                    _open('https://www.google.com/search?q=Yaung+Ni+Oo'),
-              ),
-            ],
-          ),
-        ],
+          );
+        },
       ),
     );
+  }
+
+  Future<void> _openSocialLink(
+    BuildContext context,
+    String platform,
+    String url,
+  ) async {
+    final uri = Uri.tryParse(url);
+    if (uri == null ||
+        (uri.scheme != 'https' && uri.scheme != 'http') ||
+        uri.host.isEmpty) {
+      _showLaunchError(context);
+      return;
+    }
+
+    final appUri = _appUriFor(platform, uri);
+    if (appUri != null && await _tryLaunchExternally(appUri)) return;
+    if (await _tryLaunchExternally(uri)) return;
+    if (!context.mounted) return;
+    _showLaunchError(context);
+  }
+
+  Uri? _appUriFor(String platform, Uri webUri) {
+    switch (_normalizedPlatform(platform)) {
+      case 'facebook':
+        return Uri(
+          scheme: 'fb',
+          host: 'facewebmodal',
+          path: '/f',
+          queryParameters: {'href': webUri.toString()},
+        );
+      case 'wechat':
+        return Uri.parse('weixin://');
+      default:
+        return null;
+    }
+  }
+
+  Future<bool> _tryLaunchExternally(Uri uri) async {
+    try {
+      return await launchUrl(uri, mode: LaunchMode.externalApplication);
+    } on PlatformException {
+      return false;
+    }
+  }
+
+  void _showLaunchError(BuildContext context) {
+    if (!context.mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text('common.error'.tr())),
+    );
+  }
+
+  String? _assetFor(String platform) {
+    switch (_normalizedPlatform(platform)) {
+      case 'facebook':
+        return 'assets/images/services/social_facebook.png';
+      case 'youtube':
+        return 'assets/images/services/youtube.png';
+      case 'telegram':
+        return 'assets/images/services/telegram.png';
+      case 'viber':
+        return 'assets/images/services/viber.png';
+      case 'tiktok':
+      case 'tittok':
+        return 'assets/images/services/tiktok.png';
+      case 'wechat':
+        return 'assets/images/services/wechat.png';
+      case 'website':
+        return 'assets/images/services/website.png';
+      default:
+        return null;
+    }
+  }
+
+  String _labelFor(String platform) {
+    switch (_normalizedPlatform(platform)) {
+      case 'tiktok':
+      case 'tittok':
+        return 'TikTok';
+      case 'website':
+        return 'home.social_website'.tr();
+      default:
+        return platform;
+    }
+  }
+
+  String _normalizedPlatform(String platform) {
+    return platform.toLowerCase().replaceAll(RegExp(r'[^a-z0-9]'), '');
   }
 }
 
@@ -442,47 +550,52 @@ class _SocialMediaTile extends StatelessWidget {
     required this.onTap,
   });
 
-  final String asset;
+  final String? asset;
   final String label;
   final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
-    return Expanded(
-      child: Material(
-        color: AppColors.primarySoft,
-        elevation: 0,
-        shadowColor: Colors.transparent,
+    return Material(
+      color: AppColors.primarySoft,
+      elevation: 0,
+      shadowColor: Colors.transparent,
+      borderRadius: AppStyle.borderRadiusListCard,
+      child: InkWell(
+        onTap: onTap,
         borderRadius: AppStyle.borderRadiusListCard,
-        child: InkWell(
-          onTap: onTap,
-          borderRadius: AppStyle.borderRadiusListCard,
-          child: Padding(
-            padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 8),
-            child: Column(
-              children: [
+        child: Padding(
+          padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 8),
+          child: Column(
+            children: [
+              if (asset != null)
                 Image.asset(
-                  asset,
+                  asset!,
                   width: 28,
                   height: 28,
                   fit: BoxFit.contain,
                   filterQuality: FilterQuality.high,
+                )
+              else
+                const SizedBox(
+                  width: 28,
+                  height: 28,
+                  child: Icon(Icons.link, size: 24, color: AppColors.primary),
                 ),
-                const SizedBox(height: 6),
-                Text(
-                  label,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  textAlign: TextAlign.center,
-                  style: AppTheme.english(
-                    fontSize: 11,
-                    fontWeight: FontWeight.w500,
-                    color: AppColors.textPrimary,
-                    height: AppTheme.lineHeightMyanmarSafe,
-                  ),
+              const SizedBox(height: 6),
+              Text(
+                label,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                textAlign: TextAlign.center,
+                style: AppTheme.english(
+                  fontSize: 11,
+                  fontWeight: FontWeight.w500,
+                  color: AppColors.textPrimary,
+                  height: AppTheme.lineHeightMyanmarSafe,
                 ),
-              ],
-            ),
+              ),
+            ],
           ),
         ),
       ),

@@ -4,6 +4,8 @@ class ShowRoom {
     required this.code,
     required this.names,
     required this.addresses,
+    required this.latitude,
+    required this.longitude,
     required this.phoneNumbers,
     required this.socialLinks,
   });
@@ -12,6 +14,8 @@ class ShowRoom {
   final String code;
   final Map<String, String> names;
   final Map<String, String> addresses;
+  final double? latitude;
+  final double? longitude;
   final List<String> phoneNumbers;
   final Map<String, String> socialLinks;
 
@@ -31,6 +35,8 @@ class ShowRoom {
       code: json['code']?.toString() ?? '',
       names: _localizedValues(json['name']),
       addresses: _localizedValues(json['address']),
+      latitude: _nullableDouble(json['latitude']),
+      longitude: _nullableDouble(json['longitude']),
       phoneNumbers: json['phone_numbers'] is List
           ? (json['phone_numbers'] as List)
               .whereType<String>()
@@ -45,6 +51,12 @@ class ShowRoom {
   String nameFor(String locale) => _localizedValue(names, locale);
 
   String addressFor(String locale) => _localizedValue(addresses, locale);
+
+  static double? _nullableDouble(Object? value) {
+    if (value is num) return value.toDouble();
+    if (value is String) return double.tryParse(value);
+    return null;
+  }
 
   static Map<String, String> _localizedValues(Object? value) {
     if (value is! Map) return const {};
