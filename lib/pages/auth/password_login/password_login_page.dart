@@ -10,6 +10,7 @@ import '../../../core/locale/app_locale_provider.dart';
 import '../../../core/network/api_error_text.dart';
 import '../../../core/network/api_exception.dart';
 import '../../../core/network/auth_api/auth_api.dart';
+import '../../../core/network/message_codes.dart';
 import '../../../core/router/route_names/route_names.dart';
 import '../../../core/theme/app_colors/app_colors.dart';
 import '../../../core/theme/app_style/app_style.dart';
@@ -23,10 +24,12 @@ class PasswordLoginPage extends ConsumerStatefulWidget {
     super.key,
     required this.phone,
     required this.verificationToken,
+    this.isReviewer = false,
   });
 
   final String phone;
   final String verificationToken;
+  final bool isReviewer;
 
   @override
   ConsumerState<PasswordLoginPage> createState() => _PasswordLoginPageState();
@@ -219,12 +222,11 @@ class _PasswordLoginPageState extends ConsumerState<PasswordLoginPage>
     try {
       await LoadingHelper.runWithLoading<void>(
         () async {
-          final success = await ref
-              .read(passwordLoginControllerProvider.notifier)
-              .submit(
-                verificationToken: widget.verificationToken,
-                password: _password,
-              );
+          final success =
+              await ref.read(passwordLoginControllerProvider.notifier).submit(
+                    verificationToken: widget.verificationToken,
+                    password: _password,
+                  );
           if (!success) return;
 
           await ref.read(authApiProvider).syncCurrentLanguage();
@@ -269,6 +271,14 @@ class _PasswordLoginPageState extends ConsumerState<PasswordLoginPage>
   }
 
   Future<void> _showSignInError(Object error) async {
+    if (widget.isReviewer &&
+        error is ApiException &&
+        error.code == MessageCodes.authVerificationTokenInvalid) {
+      await showApiErrorModal(context, error);
+      if (mounted) context.goNamed(RouteNames.login);
+      return;
+    }
+
     if (isAuthInputError(error)) {
       setState(() {
         _submitting = false;
@@ -290,7 +300,9 @@ class _PasswordLoginPageState extends ConsumerState<PasswordLoginPage>
     final subtitleSize = authSubtitleFontSize(context);
 
     return AuthBackgroundScaffold(
-      // showBack: true,
+      showBack: widget.isReviewer,
+      onBack:
+          widget.isReviewer ? () => context.goNamed(RouteNames.login) : null,
       compactTop: true,
       overlayKeyboard: true,
       card: CommonAuthCard(
@@ -503,9 +515,8 @@ class _PasswordDigitState extends State<_PasswordDigit> {
                 cursorWidth: 2,
                 cursorHeight: fontSize,
                 enableInteractiveSelection: true,
-                autofillHints: widget.autofill
-                    ? const [AutofillHints.password]
-                    : null,
+                autofillHints:
+                    widget.autofill ? const [AutofillHints.password] : null,
                 style: AppTheme.english(
                   fontSize: fontSize,
                   fontWeight: FontWeight.w700,

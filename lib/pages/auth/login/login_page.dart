@@ -19,6 +19,7 @@ import '../../../core/auth/otp_sms_consent.dart';
 import '../../../core/locale/app_locale_provider.dart';
 import '../../../core/network/api_exception.dart';
 import '../../../core/network/api_message_modal.dart';
+import '../../../core/network/auth_api/auth_api.dart';
 import '../../../core/network/message_codes.dart';
 import '../../../core/router/route_names/route_names.dart';
 import '../../../core/theme/app_colors/app_colors.dart';
@@ -81,6 +82,7 @@ class _LoginPageState extends ConsumerState<LoginPage> {
     final controller = ref.read(loginControllerProvider.notifier);
     LoginSessionCheck? session;
     String? requestedPhone;
+    OtpChallengeResult? otpRequest;
     try {
       await LoadingHelper.runWithLoading(
         () async {
@@ -88,7 +90,8 @@ class _LoginPageState extends ConsumerState<LoginPage> {
           if (session == null || session!.showAlert) return;
           await OtpSmsConsent.instance.arm();
           try {
-            requestedPhone = await controller.requestOtp(session!.phone);
+            otpRequest = await controller.requestOtp(session!.phone);
+            if (otpRequest != null) requestedPhone = session!.phone;
           } catch (_) {
             await OtpSmsConsent.instance.stop();
             rethrow;
@@ -121,9 +124,23 @@ class _LoginPageState extends ConsumerState<LoginPage> {
       return;
     }
 
-    final challengeId = controller.challengeId;
+    if (requestedPhone != null && otpRequest?.isReviewerPasswordStep == true) {
+      await OtpSmsConsent.instance.stop();
+      if (!mounted) return;
+      context.goNamed(
+        RouteNames.passwordLogin,
+        queryParameters: {
+          'phone': requestedPhone!,
+          'verification_token': otpRequest!.verificationToken!,
+          'is_reviewer': 'true',
+        },
+      );
+      return;
+    }
+
+    final challengeId = otpRequest?.challengeId;
     if (requestedPhone != null && challengeId != null) {
-      final debugOtp = controller.debugOtp;
+      final debugOtp = otpRequest?.debugOtp;
       if (kDebugMode && debugOtp != null) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(content: Text('OTP $debugOtp')),
@@ -134,7 +151,7 @@ class _LoginPageState extends ConsumerState<LoginPage> {
         queryParameters: {
           'phone': requestedPhone,
           'challenge_id': challengeId,
-          'resend_after': '${controller.resendAfter}',
+          'resend_after': '${otpRequest!.resendAfter}',
         },
       );
       return;
@@ -167,7 +184,6 @@ class _LoginPageState extends ConsumerState<LoginPage> {
 
   @override
   Widget build(BuildContext context) {
-    final queryParameters = GoRouterState.of(context).uri.queryParameters;
     final state = ref.watch(loginControllerProvider);
     final isSubmitting = state.isLoading || _submitting;
     final controller = ref.read(loginControllerProvider.notifier);

@@ -278,6 +278,8 @@ class _TopUpPageState extends ConsumerState<TopUpPage> {
       }
 
       _unfocusInputs();
+      _pin.clear();
+      setState(() {});
       final profileRefresh =
           ref.read(profileControllerProvider.notifier).fetchProfile();
       await showAppSuccessModal(
@@ -287,8 +289,6 @@ class _TopUpPageState extends ConsumerState<TopUpPage> {
       );
       if (!mounted) return;
       await profileRefresh;
-      _pin.clear();
-      setState(() {});
     } on ApiException catch (error) {
       if (!mounted) return;
       _closeProcessingDialog();

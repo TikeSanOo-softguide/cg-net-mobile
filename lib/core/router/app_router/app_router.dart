@@ -175,6 +175,7 @@ final appRouterProvider = Provider<GoRouter>((ref) {
           return PasswordLoginPage(
             phone: phone,
             verificationToken: verificationToken,
+            isReviewer: state.uri.queryParameters['is_reviewer'] == 'true',
           );
         },
       ),

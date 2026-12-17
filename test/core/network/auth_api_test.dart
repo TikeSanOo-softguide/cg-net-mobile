@@ -29,6 +29,51 @@ void main() {
     expect(requests[1].path, ApiEndpoints.login);
     expect(requests[1].data['lang'], 'my');
     expect(requests[1].data['device_id'], 'android:test-device');
+    expect(requests[1].data['verification_token'], 'verification-token');
+    expect(requests[1].data['password'], '123456');
+  });
+
+  test('parses reviewer OTP response without a challenge id', () async {
+    final requests = <RequestOptions>[];
+    final api = AuthApi(
+      _recordingDio(
+        requests,
+        responseData: {
+          'next_step': 'password',
+          'is_reviewer': true,
+          'verification_token': 'reviewer-verification-token',
+        },
+      ),
+      () => 'en',
+    );
+
+    final result = await api.requestOtp('+959123456789');
+
+    expect(requests.single.path, ApiEndpoints.requestOtp);
+    expect(result.isReviewer, isTrue);
+    expect(result.isReviewerPasswordStep, isTrue);
+    expect(result.challengeId, isNull);
+    expect(result.verificationToken, 'reviewer-verification-token');
+  });
+
+  test('keeps regular OTP response valid without reviewer flag', () async {
+    final api = AuthApi(
+      _recordingDio(
+        [],
+        responseData: {
+          'challenge_id': 'challenge-id',
+          'resend_after': 45,
+        },
+      ),
+      () => 'en',
+    );
+
+    final result = await api.requestOtp('+959123456789');
+
+    expect(result.isReviewer, isNull);
+    expect(result.isReviewerPasswordStep, isFalse);
+    expect(result.challengeId, 'challenge-id');
+    expect(result.resendAfter, 45);
   });
 
   test('updates an existing user language using PATCH', () async {
