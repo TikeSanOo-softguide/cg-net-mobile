@@ -1,6 +1,40 @@
 part of 'support_chat_page.dart';
 
 extension _SupportChatPageView on _SupportChatPageState {
+  DateTime _mmTime(DateTime time) =>
+      time.toUtc().add(const Duration(hours: 6, minutes: 30));
+
+  bool _needsTimeDivider(DateTime current, DateTime? previous) {
+    if (previous == null) return true;
+    final a = _mmTime(current);
+    final b = _mmTime(previous);
+    if (a.year != b.year || a.month != b.month || a.day != b.day) return true;
+    return a.difference(b) >= const Duration(hours: 1);
+  }
+
+  String _timeDividerLabel(DateTime time) {
+    final t = _mmTime(time);
+    final now = _mmTime(DateTime.now());
+    final yesterday = now.subtract(const Duration(days: 1));
+    bool sameDay(DateTime x, DateTime y) =>
+        x.year == y.year && x.month == y.month && x.day == y.day;
+
+    final locale = context.locale.languageCode;
+    final label =
+        '${DateFormat('yyyy/MM/dd (EEE)', locale).format(t)} ${DateFormat('h:mm a', locale).format(t)}';
+    if (sameDay(t, now)) return '${'history.today'.tr()}, $label';
+    if (sameDay(t, yesterday)) return '${'history.yesterday'.tr()}, $label';
+    return label;
+  }
+
+  String get _currentCustomerLabel {
+    final profile = ref.watch(profileControllerProvider);
+    final username = profile.username?.trim().isNotEmpty == true
+        ? profile.username!.trim()
+        : profile.fullName.trim();
+    return username.isNotEmpty ? username : 'support.you'.tr();
+  }
+
   Widget _buildStaffBody(SupportChatState state, bool inputFocused) {
     if ((state.canStartNewConversation &&
             !state.canSendMessage &&
@@ -100,6 +134,8 @@ extension _SupportChatPageView on _SupportChatPageState {
     bool hideFlowHistoryOptions = false,
     bool allowFlowSelection = true,
   }) {
+    final customerLabel = _currentCustomerLabel;
+
     if (allowFlowSelection && state.canSelectOption) {
       return Column(
         children: [
@@ -327,6 +363,11 @@ extension _SupportChatPageView on _SupportChatPageState {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
+                  if (_replyingTo case final replyTo?)
+                    _ReplyComposerBanner(
+                      text: replyTo.text,
+                      onCancel: () => _clearReply(replyTo),
+                    ),
                   if (_pendingImages.isNotEmpty) ...[
                     _buildImagePreviews(),
                   ],
@@ -389,9 +430,12 @@ extension _SupportChatPageView on _SupportChatPageState {
                                   enabled: true,
                                   controller: _input,
                                   focusNode: _inputFocus,
+                                  autofocus: false,
                                   minLines: 1,
                                   maxLines: 4,
                                   textInputAction: TextInputAction.send,
+                                  onChanged: _onInputChanged,
+                                  onTapOutside: (_) => _inputFocus.unfocus(),
                                   onSubmitted: (_) => _onSendText(),
                                   cursorColor: AppColors.primary,
                                   style: AppTheme.english(
@@ -596,6 +640,7 @@ extension _SupportChatPageView on _SupportChatPageState {
     bool showCurrentOptions = false,
     bool showFlowHistoryOptions = true,
   }) {
+    final customerLabel = _currentCustomerLabel;
     final activeOptions =
         showCurrentOptions ? state.options : const <ChatFlowOption>[];
     final hasActiveOptions = activeOptions.isNotEmpty ||
@@ -617,9 +662,17 @@ extension _SupportChatPageView on _SupportChatPageState {
         ? _newMessageDividerIndex
         : null;
     final hasNewMessageDivider = dividerIndex != null;
+    final lastReadMessageIndex = state.messages.lastIndexWhere(
+      (message) => message.isMine && message.isRead && message.readAt != null,
+    );
+    final lastReadDividerIndex = lastReadMessageIndex >= 0 &&
+            lastReadMessageIndex + 1 < state.messages.length
+        ? lastReadMessageIndex + 1
+        : null;
     final itemCount = state.messages.length +
         (hasActiveOptions && !attachOptionsToLastMsg ? 1 : 0) +
-        (hasNewMessageDivider ? 1 : 0);
+        (hasNewMessageDivider ? 1 : 0) +
+        (state.isOtherTyping ? 1 : 0);
 
     if (itemCount == 0) {
       return Center(
@@ -637,13 +690,22 @@ extension _SupportChatPageView on _SupportChatPageState {
       children: [
         ListView.builder(
           controller: _scroll,
+          reverse: true,
           padding: const EdgeInsets.fromLTRB(16, 16, 16, 12),
           itemCount: itemCount,
-          itemBuilder: (context, index) {
+          itemBuilder: (context, rawIndex) {
+            final index = itemCount - 1 - rawIndex;
             if (dividerIndex != null && index == dividerIndex) {
               return const Padding(
                 padding: EdgeInsets.only(bottom: 8),
                 child: _NewMessagesDivider(),
+              );
+            }
+
+            if (state.isOtherTyping && index == itemCount - 1) {
+              return const Padding(
+                padding: EdgeInsets.only(bottom: 14),
+                child: _TypingIndicator(),
               );
             }
 
@@ -652,6 +714,11 @@ extension _SupportChatPageView on _SupportChatPageState {
                 : index;
             if (messageIndex < state.messages.length) {
               final message = state.messages[messageIndex];
+              final replyTarget = _replyTargetFor(message, state.messages);
+              final onReply = widget.chatType == SupportChatType.staff &&
+                      int.tryParse(message.id ?? '') != null
+                  ? () => _selectReply(message)
+                  : null;
               final time = _formatTime(message.sentAt);
               final isLast = messageIndex == state.messages.length - 1;
 
@@ -686,29 +753,80 @@ extension _SupportChatPageView on _SupportChatPageState {
                 );
               }
 
-              return Padding(
-                padding: const EdgeInsets.only(bottom: 14),
-                child: message.isMine
-                    ? _UserMessageCard(
-                        text: message.text,
-                        time: time,
-                        imageBytes: message.imageBytes,
-                        imageUrl: message.imageUrl,
-                        status: message.status,
-                        fileName: message.fileName,
-                        showStatusIcon:
-                            message.id?.startsWith('flow-user-') != true,
-                        onRetry: message.status == ChatMessageStatus.failed &&
-                                !state.isSendingMessage &&
-                                !_retryingMessageIds.contains(message.id)
-                            ? () => _retryMessage(message)
-                            : null,
-                      )
-                    : _BotMessageCard(
-                        text: message.text,
-                        time: time,
-                        imageUrl: message.imageUrl,
-                      ),
+              final previousMessage =
+                  messageIndex > 0 ? state.messages[messageIndex - 1] : null;
+              final showTimeDivider =
+                  _needsTimeDivider(message.sentAt, previousMessage?.sentAt);
+              final showLastReadDivider = messageIndex == lastReadDividerIndex;
+
+              return Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  if (showTimeDivider)
+                    Padding(
+                      padding: const EdgeInsets.only(bottom: 12),
+                      child: _TimeDivider(
+                          label: _timeDividerLabel(message.sentAt)),
+                    ),
+                  if (showLastReadDivider)
+                    Padding(
+                      padding: const EdgeInsets.only(bottom: 12),
+                      child: _TimeDivider(label: 'support.last_read'.tr()),
+                    ),
+                  KeyedSubtree(
+                    key: message.id == null ? null : _keyFor(message.id!),
+                    child: Padding(
+                      padding: const EdgeInsets.only(bottom: 14),
+                      child: message.isMine
+                          ? _UserMessageCard(
+                              text: message.text,
+                              time: time,
+                              imageBytes: message.imageBytes,
+                              imageUrl: message.imageUrl,
+                              status: message.status,
+                              fileName: message.fileName,
+                              isRead: message.isRead,
+                              readAt: message.readAt,
+                              replyToMessageId: message.replyToMessageId,
+                              replyToText:
+                                  message.replyToText ?? replyTarget?.text,
+                              replyToSenderType: message.replyToSenderType ??
+                                  replyTarget?.senderType,
+                              replyToSentAt:
+                                  message.replyToCreatedAt ?? replyTarget?.sentAt,
+                              customerName: customerLabel,
+                              onReply: onReply,
+                              onQuoteTap: () =>
+                                  _scrollToMessage(message.replyToMessageId),
+                              showStatusIcon:
+                                  message.id?.startsWith('flow-user-') != true,
+                              onRetry: message.status ==
+                                          ChatMessageStatus.failed &&
+                                      !state.isSendingMessage &&
+                                      !_retryingMessageIds.contains(message.id)
+                                  ? () => _retryMessage(message)
+                                  : null,
+                            )
+                          : _BotMessageCard(
+                              text: message.text,
+                              time: time,
+                              isStaff:
+                                  widget.chatType == SupportChatType.staff,
+                              imageUrl: message.imageUrl,
+                              replyToMessageId: message.replyToMessageId,
+                              replyToText:
+                                  message.replyToText ?? replyTarget?.text,
+                              replyToSenderType: message.replyToSenderType ??
+                                  replyTarget?.senderType,
+                              replyToSentAt:
+                                  message.replyToCreatedAt ?? replyTarget?.sentAt,
+                              customerName: customerLabel,
+                              onReply: onReply,
+                            ),
+                    ),
+                  ),
+                ],
               );
             }
 
@@ -736,15 +854,44 @@ extension _SupportChatPageView on _SupportChatPageState {
           child: _JumpToLatestButton(
             visible: _showJumpToLatest,
             count: _unreadCount,
-            onTap: () {
-              _scrollToBottom();
-              _update(() {
-                _unreadCount = 0;
-                _newMessageDividerIndex = null;
-              });
-            },
+            onTap: () => unawaited(_onJumpToLatest()),
           ),
         ),
+      ],
+    );
+  }
+
+  ChatMessage? _replyTargetFor(
+    ChatMessage message,
+    List<ChatMessage> messages,
+  ) {
+    final replyToMessageId = message.replyToMessageId;
+    if (replyToMessageId == null) return null;
+    for (final candidate in messages) {
+      if (candidate.id == replyToMessageId) return candidate;
+    }
+    return null;
+  }
+}
+
+class _TimeDivider extends StatelessWidget {
+  const _TimeDivider({required this.label});
+
+  final String label;
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      children: [
+        const Expanded(child: Divider(color: AppColors.borderLight, height: 1)),
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 10),
+          child: Text(
+            label,
+            style: AppTheme.captionSm(color: AppColors.textMuted),
+          ),
+        ),
+        const Expanded(child: Divider(color: AppColors.borderLight, height: 1)),
       ],
     );
   }

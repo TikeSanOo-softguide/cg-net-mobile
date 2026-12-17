@@ -28,6 +28,12 @@ class ChatMessage {
     this.fileName,
     this.imageBytes = const [],
     this.imageUrl,
+    this.isRead = false,
+    this.readAt,
+    this.replyToMessageId,
+    this.replyToText,
+    this.replyToSenderType,
+    this.replyToCreatedAt,
   });
 
   final String? id;
@@ -42,6 +48,12 @@ class ChatMessage {
   final String? fileName;
   final List<Uint8List> imageBytes;
   final String? imageUrl;
+  final bool isRead;
+  final DateTime? readAt;
+  final String? replyToMessageId;
+  final String? replyToText;
+  final String? replyToSenderType;
+  final DateTime? replyToCreatedAt;
 
   ChatMessage withStatus(ChatMessageStatus status) {
     return ChatMessage(
@@ -57,6 +69,38 @@ class ChatMessage {
       fileName: fileName,
       imageBytes: imageBytes,
       imageUrl: imageUrl,
+      isRead: isRead,
+      readAt: readAt,
+      replyToMessageId: replyToMessageId,
+      replyToText: replyToText,
+      replyToSenderType: replyToSenderType,
+      replyToCreatedAt: replyToCreatedAt,
+    );
+  }
+
+  ChatMessage withReceipt({
+    required bool isRead,
+    required DateTime? readAt,
+  }) {
+    return ChatMessage(
+      id: id,
+      conversationId: conversationId,
+      senderType: senderType,
+      text: text,
+      isMine: isMine,
+      sentAt: sentAt,
+      status: status,
+      selectedOption: selectedOption,
+      flowOptions: flowOptions,
+      fileName: fileName,
+      imageBytes: imageBytes,
+      imageUrl: imageUrl,
+      isRead: isRead,
+      readAt: readAt,
+      replyToMessageId: replyToMessageId,
+      replyToText: replyToText,
+      replyToSenderType: replyToSenderType,
+      replyToCreatedAt: replyToCreatedAt,
     );
   }
 }
@@ -64,6 +108,12 @@ class ChatMessage {
 const _staffIntroductionMessageId = 'staff-introduction';
 
 int _compareChatMessages(ChatMessage left, ChatMessage right) {
+  final leftIsPending = left.status != ChatMessageStatus.sent;
+  final rightIsPending = right.status != ChatMessageStatus.sent;
+  if (leftIsPending != rightIsPending) {
+    return leftIsPending ? 1 : -1;
+  }
+
   final timeOrder = left.sentAt.compareTo(right.sentAt);
   if (timeOrder != 0) return timeOrder;
   final leftNumericId = int.tryParse(left.id ?? '');
@@ -81,11 +131,13 @@ class SupportChatState {
     this.flowMessage,
     this.options = const [],
     this.messages = const [],
+    this.hasMoreMessages = false,
     this.isLoading = false,
     this.isSubmittingOption = false,
     this.isNavigatingToMainMenu = false,
     this.isStartingChat = false,
     this.isSendingMessage = false,
+    this.isOtherTyping = false,
     this.isClosingConversation = false,
     this.realtimeReconnectRevision = 0,
     this.errorMessage,
@@ -100,11 +152,13 @@ class SupportChatState {
   final String? flowMessage;
   final List<ChatFlowOption> options;
   final List<ChatMessage> messages;
+  final bool hasMoreMessages;
   final bool isLoading;
   final bool isSubmittingOption;
   final bool isNavigatingToMainMenu;
   final bool isStartingChat;
   final bool isSendingMessage;
+  final bool isOtherTyping;
   final bool isClosingConversation;
   final int realtimeReconnectRevision;
   final String? errorMessage;
@@ -134,11 +188,13 @@ class SupportChatState {
     String? flowMessage,
     List<ChatFlowOption>? options,
     List<ChatMessage>? messages,
+    bool? hasMoreMessages,
     bool? isLoading,
     bool? isSubmittingOption,
     bool? isNavigatingToMainMenu,
     bool? isStartingChat,
     bool? isSendingMessage,
+    bool? isOtherTyping,
     bool? isClosingConversation,
     int? realtimeReconnectRevision,
     String? errorMessage,
@@ -157,12 +213,14 @@ class SupportChatState {
       flowMessage: clearFlowMessage ? null : flowMessage ?? this.flowMessage,
       options: options ?? this.options,
       messages: messages ?? this.messages,
+      hasMoreMessages: hasMoreMessages ?? this.hasMoreMessages,
       isLoading: isLoading ?? this.isLoading,
       isSubmittingOption: isSubmittingOption ?? this.isSubmittingOption,
       isNavigatingToMainMenu:
           isNavigatingToMainMenu ?? this.isNavigatingToMainMenu,
       isStartingChat: isStartingChat ?? this.isStartingChat,
       isSendingMessage: isSendingMessage ?? this.isSendingMessage,
+      isOtherTyping: isOtherTyping ?? this.isOtherTyping,
       isClosingConversation:
           isClosingConversation ?? this.isClosingConversation,
       realtimeReconnectRevision:
@@ -197,6 +255,12 @@ class SupportChatState {
         selectedOption: message.selectedOption,
         flowOptions: message.flowOptions,
         imageUrl: message.attachmentUrl,
+        isRead: message.isRead,
+        readAt: message.readAt,
+        replyToMessageId: message.replyToMessageId,
+        replyToText: message.replyToText,
+        replyToSenderType: message.replyToSenderType,
+        replyToCreatedAt: message.replyToCreatedAt,
       ));
     }
     messages.sort(_compareChatMessages);
@@ -207,6 +271,7 @@ class SupportChatState {
       flowMessage: conversation?.message,
       options: conversation?.options ?? const [],
       messages: messages,
+      hasMoreMessages: conversation?.hasMore ?? false,
       canSendMessageFlag: conversation?.canSendMessage ?? false,
       canSelectOptionFlag: conversation?.canSelectOption ?? false,
       isClosedFlag: conversation?.isClosedFlag ?? false,
@@ -267,6 +332,30 @@ class SupportChatController extends StateNotifier<SupportChatState> {
   final ChatTranscriptCache _cache;
   final ChatChannel _channel;
   String? _staffRealtimeUserId;
+  Timer? _typingIndicatorTimer;
+  DateTime? _lastTypingEventAt;
+  bool _isLoadingOlderMessages = false;
+
+  Future<void> broadcastTyping() async {
+    final conversationId = state.conversationId;
+    if (_channel != ChatChannel.staff ||
+        conversationId == null ||
+        !state.canSendMessage) {
+      return;
+    }
+
+    final now = DateTime.now();
+    if (_lastTypingEventAt != null &&
+        now.difference(_lastTypingEventAt!) < const Duration(seconds: 2)) {
+      return;
+    }
+    final previousTypingEventAt = _lastTypingEventAt;
+    _lastTypingEventAt = now;
+    final wasBroadcast = await _realtime.broadcastTyping(conversationId);
+    if (!wasBroadcast && _lastTypingEventAt == now) {
+      _lastTypingEventAt = previousTypingEventAt;
+    }
+  }
 
   Future<void> ensureStaffIntroduction({
     required String text,
@@ -357,7 +446,12 @@ class SupportChatController extends StateNotifier<SupportChatState> {
       'flowMessage': value.flowMessage,
       'options': value.options.map(_optionJson).toList(),
       'messages': value.messages
-          .where((message) => message.status == ChatMessageStatus.sent)
+          .where((m) => m.status == ChatMessageStatus.sent)
+          .toList()
+          .reversed
+          .take(50)
+          .toList()
+          .reversed
           .map(_messageJson)
           .toList(),
       'canSendMessage': value.canSendMessageFlag,
@@ -445,6 +539,12 @@ class SupportChatController extends StateNotifier<SupportChatState> {
       'sentAt': message.sentAt.toUtc().toIso8601String(),
       'fileName': message.fileName,
       'imageUrl': message.imageUrl,
+      'isRead': message.isRead,
+      'readAt': message.readAt?.toUtc().toIso8601String(),
+      'replyToMessageId': message.replyToMessageId,
+      'replyToText': message.replyToText,
+      'replyToSenderType': message.replyToSenderType,
+      'replyToCreatedAt': message.replyToCreatedAt?.toUtc().toIso8601String(),
       'selectedOption': message.selectedOption == null
           ? null
           : _optionJson(message.selectedOption!),
@@ -467,6 +567,16 @@ class SupportChatController extends StateNotifier<SupportChatState> {
       sentAt: DateTime.tryParse('${json['sentAt'] ?? ''}') ?? DateTime.now(),
       fileName: json['fileName']?.toString(),
       imageUrl: json['imageUrl']?.toString(),
+      isRead: json['isRead'] == true,
+      readAt: json['readAt'] == null
+          ? null
+          : DateTime.tryParse('${json['readAt']}'),
+      replyToMessageId: json['replyToMessageId']?.toString(),
+      replyToText: json['replyToText']?.toString(),
+      replyToSenderType: json['replyToSenderType']?.toString(),
+      replyToCreatedAt: json['replyToCreatedAt'] == null
+          ? null
+          : DateTime.tryParse('${json['replyToCreatedAt']}'),
       selectedOption: selected is Map
           ? _optionFromJson(Map<String, dynamic>.from(selected))
           : null,
@@ -494,7 +604,6 @@ class SupportChatController extends StateNotifier<SupportChatState> {
     bool useCachedConversationId = true,
   }) async {
     if (_userId == null || _userId.isEmpty || !mounted) return;
-    debugPrint('[ChatInit] 1. loadCurrentConversation entered');
     final initializationTimer = Stopwatch()..start();
     final requestId = ++_activeRequestId;
     final previousState = state;
@@ -509,13 +618,11 @@ class SupportChatController extends StateNotifier<SupportChatState> {
       debugPrint('[Chat] loading conversations started');
     }
     try {
-      debugPrint('[ChatInit] 2. calling fetchCurrentConversation');
       var conversation = await _repository.fetchCurrentConversation(
         conversationId: targetConversationId,
         language: language,
         channel: _channel,
       );
-      debugPrint('[ChatInit] 3. fetchCurrentConversation completed');
       if (kDebugMode) {
         debugPrint(
           '[Chat] loading conversations completed: ${conversationsTimer.elapsedMilliseconds} ms',
@@ -587,11 +694,11 @@ class SupportChatController extends StateNotifier<SupportChatState> {
                               prompt: loadedState.flowMessage,
                             )
                       : const <ChatFlowOption>[];
-      final hasStaffIntroduction =
-          _preservedStaffIntroduction(previousState).isNotEmpty;
+      final preservedStaffMessages =
+          _preservedStaffIntroduction(previousState);
       final messagesToMerge =
-          sameConversation ? state.messages : previousState.messages;
-      final mergedMessages = sameConversation || hasStaffIntroduction
+          sameConversation ? state.messages : preservedStaffMessages;
+      final mergedMessages = sameConversation || preservedStaffMessages.isNotEmpty
           ? _mergeMessages(messagesToMerge, loadedState.messages)
           : loadedState.messages;
 
@@ -603,6 +710,7 @@ class SupportChatController extends StateNotifier<SupportChatState> {
         isLoading: false,
       );
       _subscribeToConversation(loadedState.conversationId);
+      unawaited(_markVisibleAgentMessagesRead(loadedState.conversationId));
       if (kDebugMode) {
         debugPrint(
           '[Chat] screen initialization completed: ${initializationTimer.elapsedMilliseconds} ms',
@@ -642,7 +750,6 @@ class SupportChatController extends StateNotifier<SupportChatState> {
       state = state.copyWith(
         isLoading: false,
         errorMessage: storedApiMessage(error, messageKeyOnly: true),
-        isSendingMessage: false,
       );
     } catch (error, stackTrace) {
       if (requestId != _activeRequestId) return;
@@ -659,7 +766,6 @@ class SupportChatController extends StateNotifier<SupportChatState> {
       state = state.copyWith(
         isLoading: false,
         errorMessage: 'api.unknown',
-        isSendingMessage: false,
       );
     }
   }
@@ -671,6 +777,58 @@ class SupportChatController extends StateNotifier<SupportChatState> {
       startIfMissing: false,
       useCachedConversationId: false,
     );
+  }
+
+  Future<void> loadOlderMessages({String language = 'en'}) async {
+    final conversationId = state.conversationId;
+    if (_isLoadingOlderMessages ||
+        !state.hasMoreMessages ||
+        conversationId == null) {
+      return;
+    }
+
+    final messageIds = state.messages
+        .map((message) => int.tryParse(message.id ?? ''))
+        .whereType<int>()
+        .toList();
+    if (messageIds.isEmpty) return;
+    final beforeId =
+        messageIds.reduce((left, right) => left < right ? left : right);
+
+    _isLoadingOlderMessages = true;
+    try {
+      final conversation = await _repository.fetchCurrentConversation(
+        conversationId: conversationId,
+        language: language,
+        channel: _channel,
+        beforeId: beforeId,
+      );
+      if (!mounted || state.conversationId != conversationId) return;
+
+      state = state.copyWith(
+        messages: _mergeMessages(
+          state.messages,
+          SupportChatState.fromConversation(conversation).messages,
+        ),
+        hasMoreMessages: conversation.hasMore,
+        clearErrorMessage: true,
+      );
+    } on ApiException catch (error) {
+      if (!mounted || state.conversationId != conversationId) return;
+      debugPrint('[Chat] Loading older messages failed: ${error.messageKey}');
+      state = state.copyWith(
+        errorMessage: storedApiMessage(error, messageKeyOnly: true),
+      );
+    } catch (error, stackTrace) {
+      if (!mounted || state.conversationId != conversationId) return;
+      if (kDebugMode) {
+        debugPrint('[Chat] Loading older messages failed: $error');
+        debugPrintStack(stackTrace: stackTrace);
+      }
+      state = state.copyWith(errorMessage: 'api.unknown');
+    } finally {
+      _isLoadingOlderMessages = false;
+    }
   }
 
   List<ChatFlowOption> _mostRecentFlowOptions(
@@ -825,6 +983,12 @@ class SupportChatController extends StateNotifier<SupportChatState> {
         flowOptions: currentFlowOpts,
         fileName: lastMsg.fileName,
         imageUrl: lastMsg.imageUrl,
+        isRead: lastMsg.isRead,
+        readAt: lastMsg.readAt,
+        replyToMessageId: lastMsg.replyToMessageId,
+        replyToText: lastMsg.replyToText,
+        replyToSenderType: lastMsg.replyToSenderType,
+        replyToCreatedAt: lastMsg.replyToCreatedAt,
       );
     } else if (currentFlowMsg != null && currentFlowMsg.isNotEmpty) {
       updatedMessages.add(ChatMessage(
@@ -1101,34 +1265,98 @@ class SupportChatController extends StateNotifier<SupportChatState> {
     switch (event) {
       case ChatRealtimeMessageEvent(:final message):
         if (message.channel != _channel) return;
-        if (_channel == ChatChannel.staff) {
+        final conversationId = state.conversationId;
+        if (_channel == ChatChannel.staff &&
+            (conversationId == null ||
+                message.conversationId != conversationId ||
+                message.id == null)) {
+          _typingIndicatorTimer?.cancel();
+          state = state.copyWith(isOtherTyping: false);
           unawaited(refreshStaffConversation());
           return;
         }
-        final conversationId = state.conversationId;
         if (conversationId == null ||
             message.conversationId != conversationId ||
             message.id == null) {
           return;
         }
+        final isMine = _isCustomerMessage(message.role);
+        final matches = state.messages.where((m) =>
+            isMine &&
+            m.status == ChatMessageStatus.sending &&
+            (m.imageBytes.isEmpty
+                ? message.attachmentUrl == null && m.text == message.text.trim()
+                : message.attachmentUrl != null));
+        final pending = matches.isEmpty ? null : matches.first;
         final incoming = ChatMessage(
           id: message.id,
           conversationId: message.conversationId,
           text: message.text,
-          isMine: _isCustomerMessage(message.role),
+          isMine: isMine,
           senderType: message.role,
           sentAt: message.createdAt ?? DateTime.now(),
           flowOptions: message.flowOptions,
           imageUrl: message.attachmentUrl,
+          imageBytes: pending?.imageBytes ?? const [],
+          fileName: pending?.fileName,
+          isRead: message.isRead,
+          readAt: message.readAt,
+          replyToMessageId: message.replyToMessageId,
+          replyToText: message.replyToText,
+          replyToSenderType: message.replyToSenderType,
+          replyToCreatedAt: message.replyToCreatedAt,
         );
+        if (_channel == ChatChannel.staff) {
+          _typingIndicatorTimer?.cancel();
+        }
         state = state.copyWith(
-          messages: _mergeMessages(state.messages, [incoming]),
+          messages: _mergeMessages(
+            state.messages.where((m) => m.id != pending?.id).toList(),
+            [incoming],
+          ),
+          isOtherTyping: false,
         );
+        unawaited(_markVisibleAgentMessagesRead(conversationId));
         if (kDebugMode) {
           debugPrint(
             '[Chat controller] Added message ${message.id}; count=${state.messages.length}',
           );
         }
+        break;
+      case ChatRealtimeReceiptsUpdatedEvent(
+          :final conversationId,
+          :final messages,
+        ):
+        debugPrint('[tick] receipts event');
+        if (state.conversationId != conversationId) return;
+        final receiptsById = {
+          for (final receipt in messages) receipt.id: receipt
+        };
+        state = state.copyWith(
+          messages: state.messages.map((message) {
+            final receipt = receiptsById[message.id];
+            return receipt == null
+                ? message
+                : message.withReceipt(
+                    isRead: receipt.isRead,
+                    readAt: receipt.readAt,
+                  );
+          }).toList(),
+        );
+        break;
+      case ChatRealtimeTypingEvent(:final conversationId):
+        if (_channel != ChatChannel.staff ||
+            state.conversationId != conversationId ||
+            !state.canSendMessage) {
+          return;
+        }
+        _typingIndicatorTimer?.cancel();
+        state = state.copyWith(isOtherTyping: true);
+        _typingIndicatorTimer = Timer(const Duration(seconds: 3), () {
+          if (mounted && state.conversationId == conversationId) {
+            state = state.copyWith(isOtherTyping: false);
+          }
+        });
         break;
       case ChatRealtimeConversationStartedEvent(:final channel):
         if (_channel != ChatChannel.staff || channel != ChatChannel.staff) {
@@ -1154,6 +1382,9 @@ class SupportChatController extends StateNotifier<SupportChatState> {
             canSelectOption == null ||
             isClosed == null ||
             canStartNewConversation == null) {
+              
+        debugPrint('[tick] conversation event -> full reload');
+
           unawaited(
             loadCurrentConversation(
               conversationId: conversationId,
@@ -1171,13 +1402,14 @@ class SupportChatController extends StateNotifier<SupportChatState> {
           status: status,
           isLoading: false,
           isStartingChat: false,
-          isSendingMessage: false,
           canSendMessageFlag: canSendMessage,
           canSelectOptionFlag: canSelectOption,
           isClosedFlag: isClosed,
           canStartNewConversationFlag: canStartNewConversation,
+          isOtherTyping: false,
           clearErrorMessage: true,
         );
+        _typingIndicatorTimer?.cancel();
         if (kDebugMode) {
           debugPrint(
             '[Chat controller] Status after update: ${state.status.name}',
@@ -1195,6 +1427,7 @@ class SupportChatController extends StateNotifier<SupportChatState> {
     Uint8List? imageBytes,
     String? imageFileName,
     String? retryMessageId,
+    ChatMessage? replyToMessage,
   }) async {
     ChatMessage? retryMessage;
     if (retryMessageId != null) {
@@ -1218,6 +1451,13 @@ class SupportChatController extends StateNotifier<SupportChatState> {
             ? null
             : retryMessage.imageBytes.first;
     final retryImageFileName = retryMessage?.fileName ?? imageFileName;
+    final replyToMessageId =
+        retryMessage?.replyToMessageId ?? replyToMessage?.id;
+    final replyToText = retryMessage?.replyToText ?? replyToMessage?.text;
+    final replyToSenderType =
+        retryMessage?.replyToSenderType ?? replyToMessage?.senderType;
+    final replyToCreatedAt =
+        retryMessage?.replyToCreatedAt ?? replyToMessage?.sentAt;
     final conversationId = state.conversationId;
     if (state.isSendingMessage ||
         state.isSubmittingOption ||
@@ -1240,13 +1480,16 @@ class SupportChatController extends StateNotifier<SupportChatState> {
           senderType: 'customer',
           sentAt: DateTime.now(),
           fileName: retryImageFileName,
-          imageBytes:
-              retryImageBytes == null ? const [] : [retryImageBytes],
+          imageBytes: retryImageBytes == null ? const [] : [retryImageBytes],
+          replyToMessageId: replyToMessageId,
+          replyToText: replyToText,
+          replyToSenderType: replyToSenderType,
+          replyToCreatedAt: replyToCreatedAt,
           status: ChatMessageStatus.sending,
         );
     state = state.copyWith(
       messages: _mergeMessages(
-            state.messages,
+        state.messages,
         [localMessage],
       ),
       isSendingMessage: true,
@@ -1297,6 +1540,7 @@ class SupportChatController extends StateNotifier<SupportChatState> {
         clientMessageId: clientMessageId,
         imageBytes: retryImageBytes,
         imageFileName: retryImageFileName,
+        replyToMessageId: replyToMessageId,
       );
       final sentMessage = ChatMessage(
         id: message.id,
@@ -1306,14 +1550,19 @@ class SupportChatController extends StateNotifier<SupportChatState> {
         isMine: _isCustomerMessage(message.role),
         sentAt: message.createdAt ?? localMessage.sentAt,
         fileName: retryImageFileName,
-        imageBytes:
-            retryImageBytes == null ? const [] : [retryImageBytes],
+        imageBytes: retryImageBytes == null ? const [] : [retryImageBytes],
         imageUrl: message.attachmentUrl,
+        isRead: message.isRead,
+        readAt: message.readAt,
+        replyToMessageId: message.replyToMessageId ?? replyToMessageId,
+        replyToText: message.replyToText ?? replyToText,
+        replyToSenderType: message.replyToSenderType ?? replyToSenderType,
+        replyToCreatedAt: message.replyToCreatedAt ?? replyToCreatedAt,
       );
       state = state.copyWith(
         messages: _mergeMessages(
-          state.messages.where((item) => item.id != localId).toList(),
           [sentMessage],
+          state.messages.where((item) => item.id != localId).toList(),
         ),
         isSendingMessage: false,
       );
@@ -1379,6 +1628,54 @@ class SupportChatController extends StateNotifier<SupportChatState> {
     return normalizedRole == 'user' || normalizedRole == 'customer';
   }
 
+  bool _isAgentMessage(String role) {
+    final normalizedRole = role.toLowerCase();
+    return !_isCustomerMessage(role) &&
+        normalizedRole != 'system' &&
+        normalizedRole != 'notification';
+  }
+
+  Future<void> _markVisibleAgentMessagesRead(String? conversationId) async {
+    if (conversationId == null || conversationId.isEmpty || !mounted) return;
+
+    final unreadMessages = state.messages.where((message) {
+      return _isAgentMessage(message.senderType) &&
+          !message.isRead &&
+          message.readAt == null &&
+          int.tryParse(message.id ?? '') != null;
+    }).toList();
+    if (unreadMessages.isEmpty) return;
+
+    var lastReadId = 0;
+    for (final message in unreadMessages) {
+      final id = int.parse(message.id!);
+      if (id > lastReadId) lastReadId = id;
+    }
+
+    try {
+      await _repository.markMessagesRead(
+        conversationId: conversationId,
+        lastReadMessageId: '$lastReadId',
+      );
+      if (!mounted || state.conversationId != conversationId) return;
+
+      final readAt = DateTime.now();
+      final unreadIds = unreadMessages.map((message) => message.id).toSet();
+      state = state.copyWith(
+        messages: state.messages.map((message) {
+          if (!unreadIds.contains(message.id)) return message;
+          return message.withReceipt(isRead: true, readAt: readAt);
+        }).toList(),
+      );
+    } on ApiException catch (error) {
+      debugPrint(
+          '[Chat] Could not mark viewed agent messages as read: ${error.messageKey}');
+    } catch (error, stackTrace) {
+      debugPrint('[Chat] Could not mark viewed agent messages as read: $error');
+      debugPrintStack(stackTrace: stackTrace);
+    }
+  }
+
   void _removeLocal(String localId) {
     state = state.copyWith(
       messages:
@@ -1425,9 +1722,46 @@ class SupportChatController extends StateNotifier<SupportChatState> {
             fileName: previous.fileName,
             imageBytes: previous.imageBytes,
             imageUrl: previous.imageUrl,
+            isRead: message.isRead || previous.isRead,
+            readAt: message.readAt ?? previous.readAt,
+            replyToMessageId:
+                message.replyToMessageId ?? previous.replyToMessageId,
+            replyToText: message.replyToText ?? previous.replyToText,
+            replyToSenderType:
+                message.replyToSenderType ?? previous.replyToSenderType,
+            replyToCreatedAt:
+                message.replyToCreatedAt ?? previous.replyToCreatedAt,
           );
         } else if (id?.startsWith('local-') == true) {
           result[index] = message;
+        } else if (message.isRead ||
+            message.readAt != null ||
+            message.replyToMessageId != null ||
+            message.replyToText != null ||
+            message.replyToSenderType != null ||
+            message.replyToCreatedAt != null) {
+          result[index] = ChatMessage(
+            id: previous.id,
+            conversationId: previous.conversationId,
+            senderType: previous.senderType,
+            text: previous.text,
+            isMine: previous.isMine,
+            sentAt: previous.sentAt,
+            status: previous.status,
+            flowOptions: previous.flowOptions,
+            fileName: previous.fileName,
+            imageBytes: previous.imageBytes,
+            imageUrl: previous.imageUrl,
+            isRead: message.isRead || previous.isRead,
+            readAt: message.readAt ?? previous.readAt,
+            replyToMessageId:
+                message.replyToMessageId ?? previous.replyToMessageId,
+            replyToText: message.replyToText ?? previous.replyToText,
+            replyToSenderType:
+                message.replyToSenderType ?? previous.replyToSenderType,
+            replyToCreatedAt:
+                message.replyToCreatedAt ?? previous.replyToCreatedAt,
+          );
         }
         continue;
       }
@@ -1444,6 +1778,7 @@ class SupportChatController extends StateNotifier<SupportChatState> {
   @override
   void dispose() {
     _activeRequestId++;
+    _typingIndicatorTimer?.cancel();
     unawaited(leaveChat());
     unawaited(_realtimeEventsSubscription.cancel());
     unawaited(_realtimeConnectionSubscription.cancel());

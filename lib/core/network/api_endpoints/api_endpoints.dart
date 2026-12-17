@@ -13,6 +13,7 @@ class ApiEndpoints {
     'DEV_API_BASE_URL',
     defaultValue: 'http://192.168.10.148:8080/api',
   );
+//  defaultValue: 'https://cg-wallet-backend.chocobot.site:48443/api',
   static const _healthOverride =
       String.fromEnvironment('API_HEALTHCHECK_PATH', defaultValue: '');
 
@@ -129,6 +130,8 @@ class ApiEndpoints {
   static const String chatSelectOption = '/chat/select-option';
   static const String chatNavigate = '/chat/navigate';
   static const String chatSendMessage = '/chat/messages';
+  static String chatRead(String conversationId) =>
+      '/chat/conversations/$conversationId/read';
   static const String chatClose = '/chat/close';
   static const String reverbHost = String.fromEnvironment('REVERB_HOST');
   static const int reverbPort = int.fromEnvironment(
@@ -147,7 +150,7 @@ class ApiEndpoints {
 //production
 //    static const int reverbPort = int.fromEnvironment(
 //     'REVERB_PORT',
-//     defaultValue: 443,
+//     defaultValue: 48443,
 //   );
 //   static const String reverbAppKey = String.fromEnvironment(
 //     'REVERB_APP_KEY',
