@@ -14,6 +14,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../../helpers/pump_localized.dart';
+
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
@@ -138,6 +140,7 @@ Future<_LoginHarness> _pumpLogin(
     ),
   );
   await tester.pumpAndSettle();
+  await pumpUntilFound(tester, find.byType(TextField));
 
   return _LoginHarness(router, authApi, container);
 }
