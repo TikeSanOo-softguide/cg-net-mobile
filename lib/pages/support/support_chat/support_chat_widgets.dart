@@ -51,25 +51,27 @@ class _JumpToLatestButton extends StatelessWidget {
                 if (count > 0)
                   Positioned(
                     top: 0,
-                    child: Container(
-                      constraints: const BoxConstraints(
-                        minWidth: 18,
-                        minHeight: 18,
-                      ),
-                      padding: const EdgeInsets.symmetric(horizontal: 5),
-                      alignment: Alignment.center,
-                      decoration: const BoxDecoration(
-                        color: AppColors.primary,
-                        shape: BoxShape.circle,
-                      ),
-                      child: Text(
-                        count > 99 ? '99+' : '$count',
-                        style: AppTheme.english(
-                          fontSize: 10,
-                          fontWeight: FontWeight.w600,
-                          color: AppColors.onPrimary,
-                          height: 1.2,
-                          letterSpacing: 0,
+                    child: IgnorePointer(
+                      child: Container(
+                        constraints: const BoxConstraints(
+                          minWidth: 18,
+                          minHeight: 18,
+                        ),
+                        padding: const EdgeInsets.symmetric(horizontal: 5),
+                        alignment: Alignment.center,
+                        decoration: const BoxDecoration(
+                          color: AppColors.primary,
+                          shape: BoxShape.circle,
+                        ),
+                        child: Text(
+                          count > 99 ? '99+' : '$count',
+                          style: AppTheme.english(
+                            fontSize: 10,
+                            fontWeight: FontWeight.w600,
+                            color: AppColors.onPrimary,
+                            height: 1.2,
+                            letterSpacing: 0,
+                          ),
                         ),
                       ),
                     ),
@@ -237,86 +239,124 @@ class _BotMessageCard extends StatelessWidget {
   const _BotMessageCard({
     required this.text,
     required this.time,
+    required this.isStaff,
     this.imageUrl,
+    this.onReply,
+    this.replyToMessageId,
+    this.replyToText,
+    this.replyToSenderType,
+    this.replyToSentAt,
+    this.customerName,
   });
 
   final String text;
   final String time;
+  final bool isStaff;
   final String? imageUrl;
+  final VoidCallback? onReply;
+  final String? replyToMessageId;
+  final String? replyToText;
+  final String? replyToSenderType;
+  final DateTime? replyToSentAt;
+  final String? customerName;
 
   @override
   Widget build(BuildContext context) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        Row(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            const _BotAvatar(),
-            const SizedBox(width: 8),
-            Align(
-              alignment: Alignment.centerLeft,
-              widthFactor: 1,
-              child: ConstrainedBox(
-                constraints: BoxConstraints(
-                  maxWidth: MediaQuery.of(context).size.width * 0.78,
-                ),
-                child: Container(
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-                  decoration: BoxDecoration(
-                    color: AppColors.surface,
-                    borderRadius: BorderRadius.circular(10),
-                    border: Border.all(color: AppColors.borderLight),
-                    boxShadow: AppStyle.cardShadow,
-                  ),
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      if (imageUrl != null && imageUrl!.isNotEmpty) ...[
-                        GestureDetector(
-                          onTap: () => _showImageUrlPreview(context, imageUrl!),
-                          child: ClipRRect(
-                            borderRadius: BorderRadius.circular(8),
-                            child: _chatNetworkImage(imageUrl!),
-                          ),
-                        ),
-                        if (text.trim().isNotEmpty) const SizedBox(height: 6),
-                      ],
-                      if (text.trim().isNotEmpty)
-                        Text(
-                          text,
-                          style: AppTheme.body(
-                            color: AppColors.textPrimary,
-                            weight: FontWeight.w400,
-                          ).copyWith(fontSize: 14, height: 1.4),
-                        ),
-                    ],
-                  ),
-                ),
-              ),
+    final avatar = isStaff
+        ? Container(
+            width: 32,
+            height: 32,
+            alignment: Alignment.center,
+            decoration: BoxDecoration(
+              color: AppColors.primaryLight,
+              borderRadius: BorderRadius.circular(6),
             ),
-          ],
-        ),
-        Padding(
-          padding: const EdgeInsets.only(left: 40, bottom: 4),
-          child: Row(
+            child: const _SupportStaffIcon(size: 22),
+          )
+        : const _BotAvatar();
+
+    return GestureDetector(
+      onLongPress: onReply,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Row(
             mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
+              avatar,
               const SizedBox(width: 8),
-              Text(
-                time,
-                style: AppTheme.captionSm(color: AppColors.textMuted).copyWith(
-                  fontSize: 10,
+              Align(
+                alignment: Alignment.centerLeft,
+                widthFactor: 1,
+                child: ConstrainedBox(
+                  constraints: BoxConstraints(
+                    maxWidth: MediaQuery.of(context).size.width * 0.78,
+                  ),
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(
+                        horizontal: 14, vertical: 10),
+                    decoration: BoxDecoration(
+                      color: AppColors.surface,
+                      borderRadius: BorderRadius.circular(10),
+                      border: Border.all(color: AppColors.borderLight),
+                      boxShadow: AppStyle.cardShadow,
+                    ),
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        if (replyToMessageId != null)
+                          _MessageReplyQuote(
+                            senderType: replyToSenderType,
+                            text: replyToText,
+                            sentAt: replyToSentAt,
+                            customerName: customerName,
+                            isMine: false,
+                          ),
+                        if (imageUrl != null && imageUrl!.isNotEmpty) ...[
+                          GestureDetector(
+                            onTap: () =>
+                                _showImageUrlPreview(context, imageUrl!),
+                            child: ClipRRect(
+                              borderRadius: BorderRadius.circular(8),
+                              child: _chatNetworkImage(imageUrl!),
+                            ),
+                          ),
+                          if (text.trim().isNotEmpty) const SizedBox(height: 6),
+                        ],
+                        if (text.trim().isNotEmpty)
+                          Text(
+                            text,
+                            style: AppTheme.body(
+                              color: AppColors.textPrimary,
+                              weight: FontWeight.w400,
+                            ).copyWith(fontSize: 14, height: 1.4),
+                          ),
+                      ],
+                    ),
+                  ),
                 ),
               ),
             ],
           ),
-        ),
-      ],
+          Padding(
+            padding: const EdgeInsets.only(left: 40, bottom: 4),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                const SizedBox(width: 8),
+                Text(
+                  time,
+                  style: AppTheme.captionSm(color: AppColors.textMuted)
+                      .copyWith(fontSize: 10),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
     );
   }
 }
@@ -442,9 +482,18 @@ class _UserMessageCard extends StatelessWidget {
     required this.status,
     required this.showStatusIcon,
     this.onRetry,
+    this.onReply,
     this.imageBytes = const [],
     this.imageUrl,
     this.fileName,
+    this.isRead = false,
+    this.readAt,
+    this.replyToMessageId,
+    this.replyToText,
+    this.replyToSenderType,
+    this.replyToSentAt,
+    this.onQuoteTap,
+    this.customerName,
   });
 
   final String text;
@@ -452,9 +501,18 @@ class _UserMessageCard extends StatelessWidget {
   final ChatMessageStatus status;
   final bool showStatusIcon;
   final VoidCallback? onRetry;
+  final VoidCallback? onReply;
   final List<Uint8List> imageBytes;
   final String? imageUrl;
   final String? fileName;
+  final bool isRead;
+  final DateTime? readAt;
+  final String? replyToMessageId;
+  final String? replyToText;
+  final String? replyToSenderType;
+  final DateTime? replyToSentAt;
+  final String? customerName;
+  final VoidCallback? onQuoteTap;
 
   Widget _buildNetworkImage(BuildContext context) {
     final url = imageUrl;
@@ -567,7 +625,53 @@ class _UserMessageCard extends StatelessWidget {
         trimmedText.isNotEmpty && !(hasImages && trimmedText == imageFileName);
     final isMultipleImages = imageBytes.length > 1;
     final Widget content;
-    if (isMultipleImages) {
+    if (replyToMessageId != null) {
+      content = Container(
+        padding: const EdgeInsets.all(8),
+        decoration: BoxDecoration(
+          color: AppColors.primary,
+          borderRadius: BorderRadius.circular(10),
+          boxShadow: AppStyle.cardShadow,
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            GestureDetector(
+              onTap: onQuoteTap,
+              child: _MessageReplyQuote(
+                senderType: replyToSenderType,
+                text: replyToText,
+                sentAt: replyToSentAt,
+                customerName: customerName,
+                isMine: true,
+              ),
+            ),
+            if (hasImages) ...[
+              const SizedBox(height: 6),
+              _buildImages(context),
+            ],
+            if (hasText) ...[
+              if (hasImages) const SizedBox(height: 6),
+              Padding(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 8,
+                  vertical: 4,
+                ),
+                child: Text(
+                  trimmedText,
+                  textAlign: TextAlign.left,
+                  style: AppTheme.body(
+                    color: AppColors.onPrimary,
+                    weight: FontWeight.w400,
+                  ).copyWith(fontSize: 13, height: 1.4),
+                ),
+              ),
+            ],
+          ],
+        ),
+      );
+    } else if (isMultipleImages) {
       content = Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.end,
@@ -579,8 +683,43 @@ class _UserMessageCard extends StatelessWidget {
           ],
         ],
       );
+    } else if (hasImages && hasText) {
+      content = Container(
+        decoration: BoxDecoration(
+          color: AppColors.primary,
+          borderRadius: BorderRadius.circular(10),
+          boxShadow: AppStyle.cardShadow,
+        ),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            _buildImages(context),
+            Padding(
+              padding: const EdgeInsets.symmetric(
+                horizontal: 8,
+                vertical: 4,
+              ),
+              child: Text(
+                trimmedText,
+                textAlign: TextAlign.left,
+                style: AppTheme.body(
+                  color: AppColors.onPrimary,
+                  weight: FontWeight.w400,
+                ).copyWith(fontSize: 13, height: 1.4),
+              ),
+            ),
+          ],
+        ),
+      );
     } else if (hasImages && !hasText) {
-      content = _buildImages(context);
+      content = Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.end,
+        children: [
+          _buildImages(context),
+        ],
+      );
     } else {
       content = Container(
         padding: const EdgeInsets.all(6),
@@ -591,11 +730,9 @@ class _UserMessageCard extends StatelessWidget {
         ),
         child: Column(
           mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.end,
+          crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            if (hasImages) _buildImages(context),
-            if (hasText) ...[
-              if (hasImages) const SizedBox(height: 6),
+            if (hasText)
               Padding(
                 padding: const EdgeInsets.symmetric(
                   horizontal: 8,
@@ -603,13 +740,13 @@ class _UserMessageCard extends StatelessWidget {
                 ),
                 child: Text(
                   trimmedText,
+                  textAlign: TextAlign.left,
                   style: AppTheme.body(
                     color: AppColors.onPrimary,
                     weight: FontWeight.w400,
                   ).copyWith(fontSize: 13, height: 1.4),
                 ),
               ),
-            ],
           ],
         ),
       );
@@ -627,6 +764,7 @@ class _UserMessageCard extends StatelessWidget {
           children: [
             GestureDetector(
               onTap: status == ChatMessageStatus.failed ? onRetry : null,
+              onLongPress: onReply,
               child: content,
             ),
             const SizedBox(height: 4),
@@ -675,7 +813,11 @@ class _UserMessageCard extends StatelessWidget {
         ),
         if (showStatusIcon) ...[
           const SizedBox(width: 4),
-          _MessageStatusIcon(status: status, onRetry: onRetry),
+          _MessageStatusIcon(
+            status: status,
+            isRead: isRead && readAt != null,
+            onRetry: onRetry,
+          ),
         ],
       ],
     );
@@ -685,10 +827,12 @@ class _UserMessageCard extends StatelessWidget {
 class _MessageStatusIcon extends StatelessWidget {
   const _MessageStatusIcon({
     required this.status,
+    this.isRead = false,
     this.onRetry,
   });
 
   final ChatMessageStatus status;
+  final bool isRead;
   final VoidCallback? onRetry;
 
   @override
@@ -702,8 +846,8 @@ class _MessageStatusIcon extends StatelessWidget {
           color: AppColors.textMuted,
         );
       case ChatMessageStatus.sent:
-        icon = const Icon(
-          Icons.done,
+        icon = Icon(
+          isRead ? Icons.done_all : Icons.done,
           size: 15,
           color: AppColors.primary,
         );
@@ -783,6 +927,245 @@ class _CGNetOptionButton extends StatelessWidget {
                 ],
               )
             : labelText,
+      ),
+    );
+  }
+}
+
+class _TypingIndicator extends StatefulWidget {
+  const _TypingIndicator();
+
+  @override
+  State<_TypingIndicator> createState() => _TypingIndicatorState();
+}
+
+class _TypingIndicatorState extends State<_TypingIndicator>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _controller = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 900),
+  )..repeat();
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Semantics(
+      label: 'support.typing'.tr(),
+      child: Row(
+        children: [
+          Container(
+            width: 32,
+            height: 32,
+            alignment: Alignment.center,
+            decoration: const BoxDecoration(
+              color: AppColors.primaryLight,
+              shape: BoxShape.circle,
+            ),
+            child: const _SupportStaffIcon(size: 18),
+          ),
+          const SizedBox(width: 8),
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
+            decoration: BoxDecoration(
+              color: AppColors.surface,
+              borderRadius: BorderRadius.circular(12),
+            ),
+            child: AnimatedBuilder(
+              animation: _controller,
+              builder: (context, _) {
+                final activeDot = (_controller.value * 3).floor() % 3;
+
+                return Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: List.generate(
+                    3,
+                    (index) => Container(
+                      width: 7,
+                      height: 7,
+                      margin: const EdgeInsets.symmetric(horizontal: 2),
+                      decoration: BoxDecoration(
+                        shape: BoxShape.circle,
+                        color: AppColors.textMuted.withValues(
+                          alpha: index == activeDot ? 1 : 0.35,
+                        ),
+                      ),
+                    ),
+                  ),
+                );
+              },
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _ReplyComposerBanner extends StatelessWidget {
+  const _ReplyComposerBanner({
+    required this.text,
+    required this.onCancel,
+  });
+
+  final String text;
+  final VoidCallback onCancel;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      margin: const EdgeInsets.only(bottom: 8),
+      padding: const EdgeInsets.fromLTRB(12, 8, 4, 8),
+      decoration: BoxDecoration(
+        color: AppColors.surface,
+        borderRadius: BorderRadius.circular(8),
+        border: Border.all(color: AppColors.borderLight),
+      ),
+      child: Row(
+        children: [
+          const Icon(Icons.reply, size: 16, color: AppColors.primary),
+          const SizedBox(width: 8),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(
+                  'support.replying_to'.tr(),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: AppTheme.captionSm(color: AppColors.textPrimary),
+                ),
+                Text(
+                  text.isEmpty ? 'support.reply_message'.tr() : text,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: AppTheme.captionSm(color: AppColors.textPrimary),
+                ),
+              ],
+            ),
+          ),
+          IconButton(
+            tooltip: 'support.cancel_reply'.tr(),
+            onPressed: onCancel,
+            visualDensity: VisualDensity.compact,
+            icon: const Icon(Icons.close, size: 18),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _MessageSenderTime extends StatelessWidget {
+  const _MessageSenderTime({
+    required this.sender,
+    required this.time,
+    required this.color,
+    this.trailing,
+  });
+
+  final String sender;
+  final String time;
+  final Color color;
+  final Widget? trailing;
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Flexible(
+          child: Text(
+            sender,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: AppTheme.captionSm(color: color).copyWith(
+              fontSize: 10,
+              fontWeight: FontWeight.w600,
+            ),
+          ),
+        ),
+        const SizedBox(width: 8),
+        Text(
+          time,
+          style: AppTheme.captionSm(color: color).copyWith(fontSize: 10),
+        ),
+        if (trailing != null) ...[
+          const SizedBox(width: 4),
+          trailing!,
+        ],
+      ],
+    );
+  }
+}
+
+class _MessageReplyQuote extends StatelessWidget {
+  const _MessageReplyQuote({
+    required this.senderType,
+    required this.text,
+    required this.sentAt,
+    required this.customerName,
+    required this.isMine,
+  });
+
+  final String? senderType;
+  final String? text;
+  final DateTime? sentAt;
+  final String? customerName;
+  final bool isMine;
+
+  @override
+  Widget build(BuildContext context) {
+    final normalizedSender = senderType?.toLowerCase();
+    final senderLabel =
+        normalizedSender == 'customer' || normalizedSender == 'user'
+            ? (customerName?.trim().isNotEmpty == true
+                ? customerName!.trim()
+                : 'support.you'.tr())
+            : 'support.support_team'.tr();
+    final foreground = isMine ? AppColors.onPrimary : AppColors.textPrimary;
+
+    return Container(
+      constraints: const BoxConstraints(maxWidth: 220),
+      margin: const EdgeInsets.only(bottom: 6),
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
+      decoration: BoxDecoration(
+        color: isMine
+            ? AppColors.onPrimary.withValues(alpha: 0.14)
+            : AppColors.primaryLight,
+        borderRadius: BorderRadius.circular(6),
+        border: Border(
+          left: BorderSide(
+            color: isMine ? AppColors.onPrimary : AppColors.primary,
+            width: 2,
+          ),
+        ),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          _MessageSenderTime(
+            sender: senderLabel,
+            time: sentAt == null
+                ? ''
+                : DateFormat('h:mm a').format(sentAt!.toLocal()),
+            color: foreground,
+          ),
+          Text(
+            text?.trim().isNotEmpty == true
+                ? text!.trim()
+                : 'support.reply_message'.tr(),
+            maxLines: 2,
+            overflow: TextOverflow.ellipsis,
+            style: AppTheme.captionSm(color: foreground),
+          ),
+        ],
       ),
     );
   }

@@ -266,6 +266,12 @@ class ChatMessageModel {
     this.selectedOption,
     this.flowOptions = const [],
     this.attachmentUrl,
+    this.isRead = false,
+    this.readAt,
+    this.replyToMessageId,
+    this.replyToText,
+    this.replyToSenderType,
+    this.replyToCreatedAt,
     this.channel = ChatChannel.bot,
   });
 
@@ -277,6 +283,12 @@ class ChatMessageModel {
   final ChatFlowOption? selectedOption;
   final List<ChatFlowOption> flowOptions;
   final String? attachmentUrl;
+  final bool isRead;
+  final DateTime? readAt;
+  final String? replyToMessageId;
+  final String? replyToText;
+  final String? replyToSenderType;
+  final DateTime? replyToCreatedAt;
   final ChatChannel channel;
 
   factory ChatMessageModel.fromJson(Map<String, dynamic> json) {
@@ -343,6 +355,12 @@ class ChatMessageModel {
         json['attachment_path'] ??
         json['image_url'] ??
         (attachment is Map ? attachment['url'] ?? attachment['path'] : null);
+    final replyTo = json['reply_to_message'] ?? json['reply_to'];
+    final replyToData =
+        replyTo is Map ? Map<String, dynamic>.from(replyTo) : null;
+    final readAt = json['read_at'] == null
+        ? null
+        : DateTime.tryParse(_stringValue(json['read_at']));
 
     return ChatMessageModel(
       id: _nullableString(json['id'] ?? json['message_id']),
@@ -355,6 +373,33 @@ class ChatMessageModel {
       selectedOption: selectedOption,
       flowOptions: flowOptions,
       attachmentUrl: ImageUrlHelper.resolve({'image_url': attachmentValue}),
+      isRead: json['is_read'] == true,
+      readAt: readAt,
+      replyToMessageId: _nullableString(
+        json['reply_to_message_id'] ?? replyToData?['id'],
+      ),
+      replyToText: replyToData == null
+          ? null
+          : _stringValue(
+              replyToData['text'] ??
+                  replyToData['message'] ??
+                  replyToData['body'],
+            ),
+      replyToSenderType: replyToData == null
+          ? null
+          : _nullableString(
+              replyToData['sender_type'] ??
+                  replyToData['role'] ??
+                  replyToData['sender'],
+            ),
+      replyToCreatedAt:
+          replyToData?['created_at'] == null && replyToData?['sent_at'] == null
+              ? null
+              : DateTime.tryParse(
+                  _stringValue(
+                    replyToData?['created_at'] ?? replyToData?['sent_at'],
+                  ),
+                ),
       channel: ChatChannel.parse(json['channel']),
     );
   }
@@ -387,6 +432,7 @@ class ChatConversationModel {
     this.isClosedFlag = false,
     this.canStartNewConversation = false,
     this.agent,
+    this.hasMore = false,
   });
 
   final String? id;
@@ -400,6 +446,7 @@ class ChatConversationModel {
   final bool isClosedFlag;
   final bool canStartNewConversation;
   final Map<String, dynamic>? agent;
+  final bool hasMore;
 
   bool get isClosed => isClosedFlag;
   bool get isActive =>
@@ -531,6 +578,7 @@ class ChatConversationModel {
       canStartNewConversation:
           _boolValue(payload['can_start_new_conversation']) ?? false,
       agent: agent,
+      hasMore: _boolValue(payload['has_more']) ?? false,
     );
   }
 
@@ -686,9 +734,10 @@ class ChatRepository {
     String? conversationId,
     String language = 'en',
     ChatChannel channel = ChatChannel.bot,
+    int limit = 30,
+    int? beforeId,
   }) async {
     try {
-      debugPrint('[ChatRepository] fetchCurrentConversation entered');
       final response = await _dio.get<dynamic>(
         ApiEndpoints.chatCurrent,
         queryParameters: {
@@ -696,6 +745,8 @@ class ChatRepository {
             'conversation_id': int.parse(conversationId),
           'language': language,
           'channel': channel.name,
+          'limit': limit,
+          if (beforeId != null) 'before_id': beforeId,
         },
       );
       return _parseConversationResponse(
@@ -713,11 +764,15 @@ class ChatRepository {
     required String clientMessageId,
     Uint8List? imageBytes,
     String? imageFileName,
+    String? replyToMessageId,
   }) async {
     final trimmed = text.trim();
     final parsedConversationId = int.tryParse(conversationId);
+    final parsedReplyToMessageId =
+        replyToMessageId == null ? null : int.tryParse(replyToMessageId);
     if ((trimmed.isEmpty && imageBytes == null) ||
-        parsedConversationId == null) {
+        parsedConversationId == null ||
+        (replyToMessageId != null && parsedReplyToMessageId == null)) {
       throw const ApiException(ApiFailure.validation, detail: 'validation');
     }
 
@@ -727,11 +782,15 @@ class ChatRepository {
               'conversation_id': parsedConversationId,
               'message': trimmed,
               'client_message_id': clientMessageId,
+              if (parsedReplyToMessageId != null)
+                'reply_to_message_id': parsedReplyToMessageId,
             }
           : FormData.fromMap({
               'conversation_id': parsedConversationId,
               if (trimmed.isNotEmpty) 'message': trimmed,
               'client_message_id': clientMessageId,
+              if (parsedReplyToMessageId != null)
+                'reply_to_message_id': parsedReplyToMessageId,
               'image': MultipartFile.fromBytes(
                 imageBytes,
                 filename: imageFileName ?? 'image.jpg',
@@ -754,6 +813,26 @@ class ChatRepository {
         throw const ApiException(ApiFailure.unknown);
       }
       return parsed;
+    } on DioException catch (error) {
+      throw ApiException.fromDio(error);
+    }
+  }
+
+  Future<void> markMessagesRead({
+    required String conversationId,
+    required String lastReadMessageId,
+  }) async {
+    final parsedConversationId = int.tryParse(conversationId);
+    final parsedLastReadMessageId = int.tryParse(lastReadMessageId);
+    if (parsedConversationId == null || parsedLastReadMessageId == null) {
+      throw const ApiException(ApiFailure.validation, detail: 'validation');
+    }
+
+    try {
+      await _dio.post<dynamic>(
+        ApiEndpoints.chatRead(conversationId),
+        data: {'last_read_message_id': parsedLastReadMessageId},
+      );
     } on DioException catch (error) {
       throw ApiException.fromDio(error);
     }

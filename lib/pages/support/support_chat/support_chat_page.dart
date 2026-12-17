@@ -23,6 +23,7 @@ import '../../../core/theme/app_colors/app_colors.dart';
 import '../../../core/theme/app_style/app_style.dart';
 import '../../../core/theme/app_theme/app_theme.dart';
 import '../../../data/chat/chat_repository.dart';
+import '../../profile/profile/profile_controller.dart';
 import 'support_chat_controller.dart';
 import 'support_conversations_controller.dart';
 
@@ -54,12 +55,16 @@ class _SupportChatPageState extends ConsumerState<SupportChatPage>
   SupportChatController? _controllerForCleanup;
   final DateTime _staffIntroductionTime = DateTime.now();
   bool _isSendingPendingImages = false;
+  ChatMessage? _replyingTo;
   String? _submittingOptionId;
   final Set<String> _retryingMessageIds = {};
   final List<PlatformFile> _pendingImages = [];
   bool _showJumpToLatest = false;
   int _unreadCount = 0;
   int? _newMessageDividerIndex;
+  String? _messageCountConversationId;
+  final Map<String, GlobalKey> _messageKeys = {};
+  GlobalKey _keyFor(String id) => _messageKeys.putIfAbsent(id, GlobalKey.new);
 
   ChatChannel get _channel => widget.chatType == SupportChatType.staff
       ? ChatChannel.staff
@@ -138,6 +143,32 @@ class _SupportChatPageState extends ConsumerState<SupportChatPage>
     });
   }
 
+  Future<void> _scrollToMessage(String? id) async {
+    if (id == null || !_scroll.hasClients) return;
+    if (!ref.read(_chatProvider).messages.any((m) => m.id == id)) return;
+
+    // ListView only builds nearby items, so move up until the target exists
+    while (_messageKeys[id]?.currentContext == null) {
+      final position = _scroll.position;
+      if (position.pixels >= position.maxScrollExtent) return;
+
+      _scroll.jumpTo(
+        (position.pixels + position.viewportDimension * 0.8)
+            .clamp(0.0, position.maxScrollExtent),
+      );
+      await WidgetsBinding.instance.endOfFrame;
+      if (!mounted || !_scroll.hasClients) return;
+    }
+
+    final target = _messageKeys[id]!.currentContext!;
+    if (!target.mounted) return;
+    await Scrollable.ensureVisible(
+      target,
+      alignment: 0.5,
+      duration: const Duration(milliseconds: 300),
+    );
+  }
+
   Future<void> _loadChat({String? conversationId}) async {
     final currentState = ref.read(_chatProvider);
     final targetConversationId = conversationId ?? currentState.conversationId;
@@ -196,8 +227,7 @@ class _SupportChatPageState extends ConsumerState<SupportChatPage>
 
   bool get _isNearBottom {
     if (!_scroll.hasClients) return true;
-    final p = _scroll.position;
-    return p.maxScrollExtent - p.pixels < 80;
+    return _scroll.position.pixels < 80;
   }
 
   void _onScroll() {
@@ -206,66 +236,63 @@ class _SupportChatPageState extends ConsumerState<SupportChatPage>
     final near = _isNearBottom;
     final shouldShow = !near;
 
-    if (shouldShow != _showJumpToLatest ||
-        (near && (_unreadCount > 0 || _newMessageDividerIndex != null))) {
+    if (_scroll.position.extentAfter < 300) {
+      unawaited(ref.read(_chatProvider.notifier).loadOlderMessages(
+            language: context.locale.languageCode,
+          ));
+    }
+
+    if (shouldShow != _showJumpToLatest || (near && _unreadCount > 0)) {
       setState(() {
         _showJumpToLatest = shouldShow;
         if (near) {
           _unreadCount = 0;
-          _newMessageDividerIndex = null;
         }
       });
     }
   }
 
   void _scrollToBottom({bool animated = true}) {
-    var attempts = 0;
-
-    void tick() {
-      if (!mounted) return;
-
-      if (!_scroll.hasClients || !_scroll.position.hasContentDimensions) {
-        // ListView အသစ် မတည်ဆောက်ရသေးရင် နောက် frame မှာ ပြန်စမ်း
-        if (attempts++ < 10) {
-          WidgetsBinding.instance.addPostFrameCallback((_) => tick());
-        }
-        return;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted || !_scroll.hasClients) return;
+      if (animated) {
+        _scroll.animateTo(
+          0,
+          duration: const Duration(milliseconds: 350),
+          curve: Curves.easeOutCubic,
+        );
+      } else {
+        _scroll.jumpTo(0);
       }
+    });
+  }
 
-      final max = _scroll.position.maxScrollExtent;
-      final atBottom = (max - _scroll.offset).abs() < 1;
+  Future<void> _onJumpToLatest() async {
+    final dividerIndex = _unreadCount > 0 ? _newMessageDividerIndex : null;
+    final messages = ref.read(_chatProvider).messages;
+    final messageId = dividerIndex != null &&
+            dividerIndex >= 0 &&
+            dividerIndex < messages.length
+        ? messages[dividerIndex].id
+        : null;
 
-      if (!atBottom) {
-        if (animated && attempts == 0) {
-          _scroll.animateTo(
-            max,
-            duration: const Duration(milliseconds: 350),
-            curve: Curves.easeOutCubic,
-          );
-        } else if (!animated) {
-          _scroll.jumpTo(max);
-        }
-      }
+    if (!mounted) return;
+    setState(() => _unreadCount = 0);
+    if (!_scroll.hasClients) return;
 
-      // extent ပြောင်းနေနိုင်လို့ frame အနည်းငယ် ထပ်စစ်
-      if (!animated && attempts++ < 6) {
-        WidgetsBinding.instance.addPostFrameCallback((_) => tick());
-      } else if (animated) {
-        // animation ပြီးရင် နောက်ဆုံး ပြင်ဆင်ချက်
-        Future.delayed(const Duration(milliseconds: 400), () {
-          if (!mounted || !_scroll.hasClients) return;
-          final m = _scroll.position.maxScrollExtent;
-          if ((_scroll.offset - m).abs() > 1) _scroll.jumpTo(m);
-        });
-      }
-    }
-
-    WidgetsBinding.instance.addPostFrameCallback((_) => tick());
+    await _scroll.animateTo(
+      0,
+      duration: const Duration(milliseconds: 350),
+      curve: Curves.easeOutCubic,
+    );
+    if (!mounted || messageId == null) return;
+    await _scrollToMessage(messageId);
   }
 
   Future<void> _onSendText() async {
     final submittedInput = _input.text;
     final text = submittedInput.trim();
+    final replyToMessage = _replyingTo;
 
     if (text.isEmpty && _pendingImages.isEmpty) return;
 
@@ -282,85 +309,101 @@ class _SupportChatPageState extends ConsumerState<SupportChatPage>
       final sending = controller.sendText(
         text,
         language: context.locale.languageCode,
+        replyToMessage: replyToMessage,
       );
       if (ref.read(_chatProvider).isSendingMessage) {
         if (_input.text == submittedInput) _input.clear();
+        _clearReply(replyToMessage);
         _scrollToBottom();
       }
 
       final sent = await sending;
       if (!mounted || !sent) return;
 
-      _scrollToBottom();
+      _clearReply(replyToMessage);
       return;
     }
 
-    setState(() => _isSendingPendingImages = true);
+        setState(() => _isSendingPendingImages = true);
 
     try {
       final images = List<PlatformFile>.of(_pendingImages);
-      if (images.length == 1) {
-        final image = images.first;
+      final isSingle = images.length == 1;
 
+      for (var i = 0; i < images.length; i++) {
+        final image = images[i];
         final sending = controller.sendText(
-          text,
+          isSingle ? text : '',
           language: context.locale.languageCode,
           imageBytes: image.bytes!,
           imageFileName: image.name,
+          replyToMessage: replyToMessage,
         );
-        if (ref.read(_chatProvider).isSendingMessage) {
-          if (_input.text == submittedInput) _input.clear();
-          _scrollToBottom();
+
+        // Clear the previews once the first image starts sending
+        if (i == 0 && ref.read(_chatProvider).isSendingMessage) {
+          setState(_pendingImages.clear);
+          if (isSingle && _input.text == submittedInput) _input.clear();
+          _clearReply(replyToMessage);
         }
-
-        final sent = await sending;
-        if (!mounted || !sent) return;
-
-        setState(() {
-          _pendingImages.remove(image);
-        });
-
-        _scrollToBottom();
-        return;
-      }
-      for (final image in images) {
-        final sending = controller.sendText(
-          '',
-          language: context.locale.languageCode,
-          imageBytes: image.bytes!,
-          imageFileName: image.name,
-        );
         _scrollToBottom();
 
         final sent = await sending;
-        if (!mounted || !sent) return;
+        if (!mounted) return;
 
-        setState(() {
-          _pendingImages.remove(image);
-        });
-
-        _scrollToBottom();
+        if (!sent) {
+          // Put back the images that haven't been attempted yet
+          final remaining = images
+              .skip(i + 1)
+              .where((file) => !_pendingImages.contains(file))
+              .toList();
+          if (!_pendingImages.contains(image)) {
+            setState(() => _pendingImages.insertAll(0, remaining));
+          }
+          return;
+        }
       }
-      if (text.isNotEmpty) {
+
+      // With multiple images, send the text separately
+      if (!isSingle && text.isNotEmpty) {
         final sending = controller.sendText(
           text,
           language: context.locale.languageCode,
+          replyToMessage: replyToMessage,
         );
-        if (ref.read(_chatProvider).isSendingMessage) {
-          if (_input.text == submittedInput) _input.clear();
-          _scrollToBottom();
+        if (ref.read(_chatProvider).isSendingMessage &&
+            _input.text == submittedInput) {
+          _input.clear();
         }
-
-        final sent = await sending;
-        if (!mounted || !sent) return;
-
         _scrollToBottom();
+        await sending;
       }
     } finally {
       if (mounted) {
         setState(() => _isSendingPendingImages = false);
       }
     }
+  }
+
+  void _selectReply(ChatMessage message) {
+    if (widget.chatType != SupportChatType.staff ||
+        int.tryParse(message.id ?? '') == null) {
+      return;
+    }
+    setState(() => _replyingTo = message);
+    FocusScope.of(context).requestFocus(_inputFocus);
+  }
+
+  void _clearReply(ChatMessage? expectedMessage) {
+    if (_replyingTo == null || _replyingTo != expectedMessage) return;
+    setState(() => _replyingTo = null);
+  }
+
+  void _onInputChanged(String value) {
+    if (widget.chatType != SupportChatType.staff || value.trim().isEmpty) {
+      return;
+    }
+    unawaited(ref.read(_chatProvider.notifier).broadcastTyping());
   }
 
   void _retryMessage(ChatMessage message) {
@@ -473,7 +516,7 @@ class _SupportChatPageState extends ConsumerState<SupportChatPage>
           const Duration(hours: 6, minutes: 30),
         );
 
-    return DateFormat('dd/MM/yy, h:mma').format(datetime);
+    return DateFormat('h:mm a').format(datetime);
   }
 
   Future<void> _onAttachFile() async {
@@ -534,6 +577,7 @@ class _SupportChatPageState extends ConsumerState<SupportChatPage>
           _isSendingPendingImages = false;
           _unreadCount = 0;
           _newMessageDividerIndex = null;
+          _messageCountConversationId = null;
         });
         WidgetsBinding.instance.addPostFrameCallback((_) {
           if (!mounted) return;
@@ -551,21 +595,31 @@ class _SupportChatPageState extends ConsumerState<SupportChatPage>
         _scrollToBottom(animated: false);
       },
     );
-    ref.listen(
-      _chatProvider.select((state) => state.messages.length),
+    ref.listen<List<ChatMessage>>(
+      _chatProvider.select((state) => state.messages),
       (previous, next) {
-        if (previous == null || next < previous) {
+        final conversationId = ref.read(_chatProvider).conversationId;
+        if (previous == null ||
+            conversationId != _messageCountConversationId ||
+            next.length < previous.length) {
+          _messageCountConversationId = conversationId;
           _unreadCount = 0;
           _newMessageDividerIndex = null;
           _scrollToBottom(animated: false);
           return;
         }
-        if (next == previous) return;
 
-        final messages = ref.read(_chatProvider).messages;
-        final newest = messages.last;
+        final previousIds =
+            previous.map((message) => message.id).whereType<String>().toSet();
+        final addedMessages = next
+            .where(
+              (message) =>
+                  message.id != null && !previousIds.contains(message.id),
+            )
+            .toList();
+        if (addedMessages.isEmpty) return;
 
-        if (newest.isMine || _isNearBottom) {
+        if (addedMessages.last.isMine || _isNearBottom) {
           if (_unreadCount > 0 || _newMessageDividerIndex != null) {
             setState(() {
               _unreadCount = 0;
@@ -574,11 +628,30 @@ class _SupportChatPageState extends ConsumerState<SupportChatPage>
           }
           _scrollToBottom();
         } else {
+          final incomingMessages =
+              addedMessages.where((message) => !message.isMine).toList();
+          if (incomingMessages.isEmpty) return;
+          final firstIncomingIndex = next.indexWhere(
+            (message) => message.id == incomingMessages.first.id,
+          );
           setState(() {
-            _newMessageDividerIndex ??= previous;
-            _unreadCount += next - previous;
+            _newMessageDividerIndex ??=
+                firstIncomingIndex >= 0 ? firstIncomingIndex : null;
+            _unreadCount += incomingMessages.length;
+            _showJumpToLatest = true;
           });
         }
+      },
+    );
+    ref.listen(
+      _chatProvider.select((state) => state.isOtherTyping),
+      (previous, next) {
+        if (previous == true || !next || !_isNearBottom) return;
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (mounted && _isNearBottom) {
+            _scrollToBottom(animated: false);
+          }
+        });
       },
     );
     ref.listen(

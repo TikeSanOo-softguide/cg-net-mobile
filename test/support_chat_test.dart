@@ -1,4 +1,6 @@
 import 'dart:async';
+import 'dart:convert';
+import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:cg_net_mobile/core/network/api_exception.dart';
@@ -6,10 +8,14 @@ import 'package:cg_net_mobile/core/theme/app_colors/app_colors.dart';
 import 'package:cg_net_mobile/data/chat/chat_repository.dart';
 import 'package:cg_net_mobile/data/chat/chat_realtime_service.dart';
 import 'package:cg_net_mobile/data/chat/chat_transcript_cache.dart';
+import 'package:cg_net_mobile/models/user_model/user_model.dart';
+import 'package:cg_net_mobile/pages/profile/profile/profile_controller.dart';
 import 'package:cg_net_mobile/pages/support/support_chat/support_chat_controller.dart';
 import 'package:cg_net_mobile/pages/support/support_chat/support_chat_page.dart';
 import 'package:cg_net_mobile/core/storage/local_prefs/local_prefs.dart';
 import 'package:cg_net_mobile/core/session/session_user_id.dart';
+import 'package:cg_net_mobile/core/storage/secure_storage/secure_storage.dart';
+import 'package:cg_net_mobile/data/profile/profile_repository.dart';
 import 'package:cg_net_mobile/pages/support/support_chat/support_conversations_controller.dart';
 import 'package:dio/dio.dart';
 import 'package:easy_localization/easy_localization.dart';
@@ -112,7 +118,7 @@ void main() {
         return _jsonResponse(
           201,
           '''
-          {"success":true,"data":{"conversation_id":12,"message":{"id":43,"conversation_id":12,"client_message_id":"client-1","sender_type":"customer","message":"Hello","created_at":"2026-10-07T01:00:00.000Z"}}}
+          {"success":true,"data":{"conversation_id":12,"message":{"id":43,"conversation_id":12,"client_message_id":"client-1","sender_type":"customer","message":"Hello","is_read":true,"read_at":"2026-10-07T01:02:00.000Z","reply_to_message_id":42,"reply_to_message":{"id":42,"sender_type":"agent","message":"Previous question","created_at":"2026-10-06T23:45:00.000Z"},"created_at":"2026-10-07T01:00:00.000Z"}}}
           ''',
         );
       });
@@ -121,6 +127,7 @@ void main() {
         conversationId: '12',
         text: ' Hello ',
         clientMessageId: 'client-1',
+        replyToMessageId: '42',
       );
 
       expect(request.method, 'POST');
@@ -129,12 +136,39 @@ void main() {
         'conversation_id': 12,
         'message': 'Hello',
         'client_message_id': 'client-1',
+        'reply_to_message_id': 42,
       });
       expect(message.id, '43');
       expect(message.text, 'Hello');
       expect(message.role, 'customer');
       expect(message.conversationId, '12');
       expect(message.createdAt, DateTime.parse('2026-10-07T01:00:00.000Z'));
+      expect(message.isRead, isTrue);
+      expect(message.readAt, DateTime.parse('2026-10-07T01:02:00.000Z'));
+      expect(message.replyToMessageId, '42');
+      expect(message.replyToText, 'Previous question');
+      expect(message.replyToSenderType, 'agent');
+      expect(
+        message.replyToCreatedAt,
+        DateTime.parse('2026-10-06T23:45:00.000Z'),
+      );
+    });
+
+    test('marks chat messages read through the last visible message', () async {
+      late RequestOptions request;
+      final dio = _dio((options) {
+        request = options;
+        return _jsonResponse(200, '{"success":true,"marked_read":2}');
+      });
+
+      await ChatRepository(dio).markMessagesRead(
+        conversationId: '12',
+        lastReadMessageId: '43',
+      );
+
+      expect(request.method, 'POST');
+      expect(request.path, '/chat/conversations/12/read');
+      expect(request.data, {'last_read_message_id': 43});
     });
 
     test('sends image-only messages as multipart form data', () async {
@@ -156,6 +190,7 @@ void main() {
         clientMessageId: 'client-image-1',
         imageBytes: imageBytes,
         imageFileName: 'photo.png',
+        replyToMessageId: '42',
       );
 
       final formData = request.data as FormData;
@@ -164,6 +199,7 @@ void main() {
       expect(Map.fromEntries(formData.fields), {
         'conversation_id': '12',
         'client_message_id': 'client-image-1',
+        'reply_to_message_id': '42',
       });
       expect(formData.files.single.key, 'image');
       expect(formData.files.single.value.filename, 'photo.png');
@@ -333,6 +369,7 @@ void main() {
         'conversation_id': 12,
         'language': 'en',
         'channel': 'bot',
+        'limit': 30,
       });
       expect(conversation.status, ChatConversationStatus.closed);
     });
@@ -585,6 +622,34 @@ void main() {
           DateTime.parse('2026-10-07T01:00:00.000Z'));
     });
 
+    test('parses temporary client typing events', () {
+      final event = ChatRealtimeEventParser.parse(
+        eventName: 'client-typing',
+        data: '{"conversation_id":"12"}',
+      );
+
+      expect(event, isA<ChatRealtimeTypingEvent>());
+      expect((event! as ChatRealtimeTypingEvent).conversationId, '12');
+    });
+
+    test('parses message receipt updates with both read fields', () {
+      final event = ChatRealtimeEventParser.parse(
+        eventName: '.chat.message.receipts.updated',
+        data:
+            '{"conversation_id":12,"messages":[{"id":43,"is_read":true,"read_at":"2026-10-07T01:02:00.000Z"}]}',
+      );
+
+      expect(event, isA<ChatRealtimeReceiptsUpdatedEvent>());
+      final receiptsEvent = event! as ChatRealtimeReceiptsUpdatedEvent;
+      expect(receiptsEvent.conversationId, '12');
+      expect(receiptsEvent.messages.single.id, '43');
+      expect(receiptsEvent.messages.single.isRead, isTrue);
+      expect(
+        receiptsEvent.messages.single.readAt,
+        DateTime.parse('2026-10-07T01:02:00.000Z'),
+      );
+    });
+
     test('parses conversation.started with its channel', () {
       final event = ChatRealtimeEventParser.parse(
         eventName: 'conversation.started',
@@ -631,6 +696,88 @@ void main() {
   });
 
   group('SupportChatPage staff mode', () {
+    testWidgets('renders a 2,000-word message in the current chat',
+        (tester) async {
+      final longMessage = List.filled(2000, 'message').join(' ');
+      SharedPreferences.setMockInitialValues({
+        LocalPrefs.sessionUserIdKey: 'user-long-message',
+      });
+      final preferences = await SharedPreferences.getInstance();
+      final previousMessageTime = DateTime.now().subtract(
+        const Duration(minutes: 1),
+      );
+      final repository = _FakeChatRepository(
+        ChatConversationModel(
+          id: 'staff-long-message',
+          status: ChatConversationStatus.open,
+          message: null,
+          channel: ChatChannel.staff,
+          canSendMessage: true,
+          messages: [
+            ChatMessageModel(
+              id: 'previous-message',
+              conversationId: 'staff-long-message',
+              text: 'Previous message',
+              role: 'customer',
+              channel: ChatChannel.staff,
+              createdAt: previousMessageTime,
+            ),
+          ],
+        ),
+      );
+      final controller = SupportChatController(
+        repository,
+        _FakeRealtimeClient(),
+        userId: 'user-long-message',
+        preferences: preferences,
+        channel: ChatChannel.staff,
+      );
+
+      await _pumpChatPage(tester, controller);
+
+      repository.current = ChatConversationModel(
+        id: 'staff-long-message',
+        status: ChatConversationStatus.open,
+        message: null,
+        channel: ChatChannel.staff,
+        canSendMessage: true,
+        messages: [
+          ChatMessageModel(
+            id: 'previous-message',
+            conversationId: 'staff-long-message',
+            text: 'Previous message',
+            role: 'customer',
+            channel: ChatChannel.staff,
+            createdAt: previousMessageTime,
+          ),
+          ChatMessageModel(
+            id: 'long-message',
+            conversationId: 'staff-long-message',
+            text: longMessage,
+            role: 'customer',
+            channel: ChatChannel.staff,
+            createdAt: DateTime.now(),
+          ),
+        ],
+      );
+      await controller.refreshStaffConversation();
+      await tester.pumpAndSettle();
+
+      final messageFinder = find.text(longMessage);
+      expect(messageFinder, findsOneWidget);
+      expect(tester.getSize(messageFinder).height, greaterThan(0));
+      expect(tester.takeException(), isNull);
+      final chatList = find.byType(ListView);
+      final scrollable = tester.state<ScrollableState>(
+        find.descendant(
+          of: chatList,
+          matching: find.byType(Scrollable),
+        ),
+      );
+      expect(scrollable.position.pixels, 0);
+      expect(scrollable.position.maxScrollExtent, greaterThan(0));
+    });
+
     testWidgets('shows the correct empty, historical, and closed staff states',
         (tester) async {
       final pendingMessage = Completer<ChatMessageModel>();
@@ -722,7 +869,7 @@ void main() {
         isTrue,
       );
 
-      repository.current = const ChatConversationModel(
+      repository.current = ChatConversationModel(
         id: '12',
         status: ChatConversationStatus.open,
         message: null,
@@ -768,7 +915,7 @@ void main() {
       ));
       expect(repository.fetchCount, requestsBeforeOtherChannelEvent);
 
-      repository.current = const ChatConversationModel(
+      repository.current = ChatConversationModel(
         id: 'staff-admin-started',
         status: ChatConversationStatus.open,
         message: null,
@@ -779,11 +926,22 @@ void main() {
         canStartNewConversation: false,
         messages: [
           ChatMessageModel(
-            id: 'staff-admin-message',
+            id: '40',
+            conversationId: 'staff-admin-started',
+            text: 'Previous message',
+            role: 'customer',
+            channel: ChatChannel.staff,
+            createdAt: DateTime.utc(2026, 10, 6, 16),
+            isRead: true,
+            readAt: DateTime.utc(2026, 10, 6, 17),
+          ),
+          ChatMessageModel(
+            id: '41',
             conversationId: 'staff-admin-started',
             text: 'An agent is here.',
             role: 'agent',
             channel: ChatChannel.staff,
+            createdAt: DateTime.utc(2026, 10, 6, 18),
           ),
         ],
       );
@@ -800,10 +958,103 @@ void main() {
       expect(find.byType(TextField), findsOneWidget);
       expect(find.text('Start new conversation'), findsNothing);
       expect(find.text('Conversation closed'), findsNothing);
+      expect(find.text('Previous message'), findsOneWidget);
+      expect(find.textContaining('2026/10/06'), findsOneWidget);
+      expect(find.textContaining('2026/10/07'), findsOneWidget);
+      expect(find.text('Last read'), findsOneWidget);
+      expect(
+        tester.getTopLeft(find.text('Last read')).dy,
+        lessThan(tester.getTopLeft(find.text('An agent is here.')).dy),
+      );
+      expect(
+        find.byWidgetPredicate(
+          (widget) =>
+              widget is Image &&
+              widget.image is AssetImage &&
+              widget.width == 22 &&
+              (widget.image as AssetImage).assetName ==
+                  'assets/images/support/customer_service.png',
+        ),
+        findsAtLeastNWidgets(1),
+      );
+
+      final olderMessages = List.generate(
+        30,
+        (index) => ChatMessageModel(
+          id: 'older-$index',
+          conversationId: 'staff-admin-started',
+          text: 'Older message $index',
+          role: 'agent',
+          channel: ChatChannel.staff,
+          createdAt: DateTime.utc(2026, 10, 6, index),
+        ),
+      );
+      repository.current = ChatConversationModel(
+        id: 'staff-admin-started',
+        status: ChatConversationStatus.open,
+        message: null,
+        channel: ChatChannel.staff,
+        canSendMessage: true,
+        messages: olderMessages,
+      );
+      await controller.refreshStaffConversation();
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 500));
+
+      final chatList = find.byType(ListView);
+      final chatScrollable = tester.state<ScrollableState>(
+        find.descendant(
+          of: chatList,
+          matching: find.byType(Scrollable),
+        ),
+      );
+      chatScrollable.position.jumpTo(chatScrollable.position.maxScrollExtent);
+      await tester.pumpAndSettle();
+      expect(
+        chatScrollable.position.pixels,
+        greaterThan(80),
+      );
+
+      final incomingMessages = List.generate(
+        7,
+        (index) => ChatMessageModel(
+          id: 'incoming-$index',
+          conversationId: 'staff-admin-started',
+          text: 'Incoming message $index',
+          role: 'agent',
+          channel: ChatChannel.staff,
+          createdAt: DateTime.utc(2026, 10, 8, index),
+        ),
+      );
+      repository.current = ChatConversationModel(
+        id: 'staff-admin-started',
+        status: ChatConversationStatus.open,
+        message: null,
+        channel: ChatChannel.staff,
+        canSendMessage: true,
+        messages: [...olderMessages, ...incomingMessages],
+      );
+      await controller.refreshStaffConversation();
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 500));
+
+      expect(find.text('7'), findsOneWidget);
+      await tester.tap(find.text('7'));
+      await tester.pumpAndSettle();
+      expect(find.text('New messages'), findsOneWidget);
 
       final providerContainer = ProviderScope.containerOf(
         tester.element(find.byType(SupportChatPage)),
       );
+      providerContainer.read(profileControllerProvider.notifier).state =
+          const UserProfileModel(
+        id: 'user-7',
+        fullName: 'Customer Name',
+        phone: '',
+        accountNumber: '',
+        username: 'mobile-user',
+      );
+      await tester.pump();
       final requestsBeforeHelpSelection = repository.fetchCount;
       providerContainer
           .read(supportHelpTabSelectionRevisionProvider.notifier)
@@ -823,10 +1074,17 @@ void main() {
       expect(repository.lastRefreshConversationId, isNull);
 
       final input = find.byType(TextField);
+      await tester.tap(input);
+      await tester.pump();
+      expect(tester.widget<TextField>(input).focusNode!.hasFocus, isTrue);
+      await tester.tapAt(const Offset(20, 100));
+      await tester.pump();
+      expect(tester.widget<TextField>(input).focusNode!.hasFocus, isFalse);
+      await tester.tap(input);
+      await tester.pump();
       await tester.enterText(input, 'Widget message');
       await tester.testTextInput.receiveAction(TextInputAction.send);
-      await tester.pump();
-      await tester.pump();
+      await tester.pumpAndSettle();
 
       expect(find.byType(CircularProgressIndicator), findsNothing);
       expect(find.byIcon(Icons.access_time), findsOneWidget);
@@ -849,10 +1107,9 @@ void main() {
         id: 'widget-confirmed',
         text: 'Widget message',
         role: 'customer',
-        time: '2026-10-07T01:00:00.000Z',
+        time: '2026-10-09T01:00:00.000Z',
       ));
-      await tester.pump();
-      await tester.pump();
+      await tester.pumpAndSettle();
 
       expect(find.byIcon(Icons.access_time), findsNothing);
       expect(find.byIcon(Icons.done), findsOneWidget);
@@ -867,6 +1124,80 @@ void main() {
         isFalse,
       );
       expect(tester.widget<TextField>(input).controller?.text, 'Next message');
+
+      await tester.scrollUntilVisible(
+        find.text('An agent is here.'),
+        300,
+        scrollable: find.descendant(
+          of: chatList,
+          matching: find.byType(Scrollable),
+        ),
+      );
+      await tester.pumpAndSettle();
+      await tester.longPress(find.text('An agent is here.'));
+      await tester.pump();
+      expect(find.text('Replying to'), findsOneWidget);
+      chatScrollable.position.jumpTo(0);
+      await tester.pumpAndSettle();
+
+      controller.state = controller.state.copyWith(
+        messages: controller.state.messages
+            .map(
+              (message) => message.id == 'widget-confirmed'
+                  ? ChatMessage(
+                      id: message.id,
+                      conversationId: message.conversationId,
+                      senderType: message.senderType,
+                      text: message.text,
+                      isMine: message.isMine,
+                      sentAt: message.sentAt,
+                      status: message.status,
+                      fileName: message.fileName,
+                      imageBytes: message.imageBytes,
+                      imageUrl: message.imageUrl,
+                      isRead: false,
+                      readAt: DateTime(2026, 10, 7, 1, 2),
+                      replyToMessageId: 'reply-previous',
+                      replyToText: 'Quoted context',
+                      replyToSenderType: 'customer',
+                      replyToCreatedAt: DateTime(2026, 10, 7, 1, 2),
+                    )
+                  : message,
+            )
+            .toList(),
+      );
+      await tester.pump();
+      expect(find.byIcon(Icons.done), findsOneWidget);
+
+      controller.state = controller.state.copyWith(
+        messages: controller.state.messages
+            .map(
+              (message) => message.id == 'widget-confirmed'
+                  ? message.withReceipt(
+                      isRead: true,
+                      readAt: DateTime(2026, 10, 7, 1, 2),
+                    )
+                  : message,
+            )
+            .toList(),
+      );
+      await tester.pump();
+      expect(find.byIcon(Icons.done_all), findsOneWidget);
+      expect(find.text('mobile-user'), findsOneWidget);
+      expect(find.text('1:02 AM'), findsOneWidget);
+      expect(find.text('Quoted context'), findsOneWidget);
+      expect(
+        tester.getTopLeft(find.text('mobile-user')).dy,
+        equals(tester.getTopLeft(find.text('1:02 AM')).dy),
+      );
+      expect(
+        tester.getTopLeft(find.text('1:02 AM')).dy,
+        lessThan(tester.getTopLeft(find.text('Quoted context')).dy),
+      );
+      expect(
+        tester.getTopLeft(find.text('Quoted context')).dy,
+        lessThan(tester.getTopLeft(find.text('Widget message')).dy),
+      );
 
       tester.view.physicalSize = const Size(800, 1400);
       tester.view.devicePixelRatio = 1;
@@ -993,6 +1324,68 @@ void main() {
   });
 
   group('SupportChatController', () {
+    test('marks visible agent messages read with both receipt fields',
+        () async {
+      final repository = _FakeChatRepository(
+        ChatConversationModel(
+          id: '12',
+          status: ChatConversationStatus.open,
+          message: null,
+          messages: [
+            const ChatMessageModel(id: '40', text: 'Reply', role: 'agent'),
+            ChatMessageModel(
+              id: '41',
+              text: 'Already read',
+              role: 'agent',
+              isRead: true,
+              readAt: DateTime.utc(2026, 10, 7, 1, 2),
+            ),
+          ],
+        ),
+      );
+
+      final controller = await _controller(repository);
+      await Future<void>.delayed(Duration.zero);
+
+      expect(repository.markReadCount, 1);
+      expect(repository.lastReadConversationId, '12');
+      expect(repository.lastReadMessageId, '40');
+      final message =
+          controller.state.messages.firstWhere((item) => item.id == '40');
+      expect(message.isRead, isTrue);
+      expect(message.readAt, isNotNull);
+    });
+
+    test('applies live receipt updates to the user message', () async {
+      final realtime = _FakeRealtimeClient();
+      final repository = _FakeChatRepository(
+        ChatConversationModel(
+          id: '12',
+          status: ChatConversationStatus.open,
+          message: null,
+          messages: const [
+            ChatMessageModel(id: '42', text: 'Question', role: 'customer'),
+          ],
+        ),
+      );
+      final controller = await _controller(repository, realtime: realtime);
+      final readAt = DateTime.utc(2026, 10, 7, 1, 2);
+
+      realtime.addEvent(
+        ChatRealtimeReceiptsUpdatedEvent(
+          conversationId: '12',
+          messages: [
+            ChatMessageReceipt(id: '42', isRead: true, readAt: readAt),
+          ],
+        ),
+      );
+      await Future<void>.delayed(Duration.zero);
+
+      final message =
+          controller.state.messages.firstWhere((item) => item.id == '42');
+      expect(message.isRead, isTrue);
+      expect(message.readAt, readAt);
+    });
     test('recreates account-scoped providers and restores only that account',
         () async {
       SharedPreferences.setMockInitialValues({
@@ -2106,6 +2499,62 @@ void main() {
       ]);
     });
 
+    test('sends the selected reply ID and retains its preview', () async {
+      SharedPreferences.setMockInitialValues({
+        LocalPrefs.sessionUserIdKey: 'reply-user',
+      });
+      final preferences = await SharedPreferences.getInstance();
+      final repository = _FakeChatRepository(
+        _conversation(ChatConversationStatus.open),
+        onSendMessage: (text) async => _message(
+          id: '78',
+          text: text,
+          role: 'customer',
+          time: '2026-10-07T01:00:00.000Z',
+        ),
+      );
+      final controller = SupportChatController(
+        repository,
+        _FakeRealtimeClient(),
+        userId: 'reply-user',
+        preferences: preferences,
+      );
+      addTearDown(controller.dispose);
+      await controller.loadCurrentConversation();
+      final replyTarget = ChatMessage(
+        id: '42',
+        text: 'Previous question',
+        isMine: false,
+        senderType: 'agent',
+        sentAt: DateTime.parse('2026-10-07T00:59:00.000Z'),
+      );
+
+      expect(
+        await controller.sendText(
+          'My reply',
+          replyToMessage: replyTarget,
+        ),
+        isTrue,
+      );
+      expect(repository.lastReplyToMessageId, '42');
+      expect(controller.state.messages.single.replyToMessageId, '42');
+      expect(controller.state.messages.single.replyToText, 'Previous question');
+      expect(controller.state.messages.single.replyToSenderType, 'agent');
+      expect(
+        controller.state.messages.single.replyToCreatedAt,
+        replyTarget.sentAt,
+      );
+      await Future<void>.delayed(Duration.zero);
+      final cachedMessages = ChatTranscriptCache(
+        preferences,
+        ownerId: 'reply-user',
+      ).read()!['messages'] as List;
+      expect(
+        (cachedMessages.single as Map)['replyToCreatedAt'],
+        '2026-10-07T00:59:00.000Z',
+      );
+    });
+
     test('does not cache sending or failed local messages', () async {
       SharedPreferences.setMockInitialValues({
         LocalPrefs.sessionUserIdKey: 'cache-user',
@@ -2153,13 +2602,14 @@ void main() {
 
     test('marks the optimistic message failed after an API send failure',
         () async {
+      final realtime = _FakeRealtimeClient();
       final repository = _FakeChatRepository(
         _conversation(ChatConversationStatus.open),
         onSendMessage: (_) async {
           throw const ApiException(ApiFailure.offline);
         },
       );
-      final controller = await _controller(repository);
+      final controller = await _controller(repository, realtime: realtime);
 
       expect(await controller.sendText('Hello'), isFalse);
       expect(controller.state.messages, hasLength(1));
@@ -2170,6 +2620,18 @@ void main() {
       );
       expect(controller.state.errorMessage, 'api.offline');
       expect(controller.state.isSendingMessage, isFalse);
+
+      realtime.addMessage(ChatMessageModel(
+        id: 'later',
+        text: 'Later',
+        role: 'agent',
+        conversationId: '12',
+        createdAt: DateTime.now().add(const Duration(minutes: 1)),
+      ));
+      expect(
+        controller.state.messages.map((message) => message.status),
+        [ChatMessageStatus.sent, ChatMessageStatus.failed],
+      );
     });
 
     test('sends an image without requiring message text', () async {
@@ -2261,6 +2723,66 @@ void main() {
       expect(controller.state.isSendingMessage, isFalse);
     });
 
+    test('keeps sending messages last until the send resolves', () async {
+      final pending = Completer<ChatMessageModel>();
+      final realtime = _FakeRealtimeClient();
+      final repository = _FakeChatRepository(
+        _conversation(ChatConversationStatus.open),
+        onSendMessage: (_) => pending.future,
+      );
+      final controller = await _controller(repository, realtime: realtime);
+
+      final sending = controller.sendText('First');
+      realtime.addEvent(const ChatRealtimeConversationEvent(
+        conversationId: '12',
+        status: ChatConversationStatus.open,
+        canSendMessage: true,
+        canSelectOption: false,
+        isClosed: false,
+        canStartNewConversation: false,
+      ));
+
+      expect(controller.state.isSendingMessage, isTrue);
+      expect(await controller.sendText('Second'), isFalse);
+      expect(repository.sendCount, 1);
+
+      final laterTime = DateTime.now().add(const Duration(minutes: 1));
+      realtime.addMessage(ChatMessageModel(
+        id: 'later',
+        text: 'Later',
+        role: 'agent',
+        conversationId: '12',
+        createdAt: laterTime,
+      ));
+      expect(
+        controller.state.messages.map((message) => message.text),
+        ['Later', 'First'],
+      );
+      expect(
+        controller.state.messages.last.status,
+        ChatMessageStatus.sending,
+      );
+
+      pending.complete(ChatMessageModel(
+        id: 'first',
+        text: 'First',
+        role: 'customer',
+        conversationId: '12',
+        createdAt: laterTime.subtract(const Duration(minutes: 1)),
+      ));
+      expect(await sending, isTrue);
+      expect(
+        controller.state.messages.map((message) => message.text),
+        ['First', 'Later'],
+      );
+      expect(
+        controller.state.messages.every(
+          (message) => message.status == ChatMessageStatus.sent,
+        ),
+        isTrue,
+      );
+    });
+
     test('ignores repeated server message IDs when refreshing history',
         () async {
       final conversation = _conversation(
@@ -2320,6 +2842,41 @@ void main() {
       expect(controller.state.messages, hasLength(1));
       expect(controller.state.messages.single.text, 'Admin response');
       expect(controller.state.messages.single.isMine, isFalse);
+    });
+
+    test('broadcasts and displays typing only for the active staff chat',
+        () async {
+      final realtime = _FakeRealtimeClient();
+      final repository = _FakeChatRepository(
+        const ChatConversationModel(
+          id: '12',
+          status: ChatConversationStatus.open,
+          message: null,
+          channel: ChatChannel.staff,
+          canSendMessage: true,
+        ),
+      );
+      final controller = SupportChatController(
+        repository,
+        realtime,
+        userId: 'test-user',
+        channel: ChatChannel.staff,
+      );
+      addTearDown(controller.dispose);
+      await controller.loadCurrentConversation();
+
+      await controller.broadcastTyping();
+      await controller.broadcastTyping();
+      expect(realtime.broadcastTypingConversationIds, ['12']);
+
+      realtime.addEvent(
+        const ChatRealtimeTypingEvent(conversationId: 'other'),
+      );
+      expect(controller.state.isOtherTyping, isFalse);
+      realtime.addEvent(
+        const ChatRealtimeTypingEvent(conversationId: '12'),
+      );
+      expect(controller.state.isOtherTyping, isTrue);
     });
 
     test('applies status events only to the active conversation', () async {
@@ -2453,11 +3010,14 @@ Future<void> _pumpChatPage(
       supportedLocales: const [Locale('en')],
       path: 'assets/translations',
       fallbackLocale: const Locale('en'),
+      assetLoader: const _TestTranslationLoader(),
       child: Builder(
         builder: (context) => ProviderScope(
           overrides: [
             supportChatControllerProvider(ChatChannel.staff)
                 .overrideWith((ref) => controller),
+            profileRepositoryProvider
+                .overrideWithValue(_TestProfileRepository()),
           ],
           child: MaterialApp(
             locale: context.locale,
@@ -2475,6 +3035,34 @@ Future<void> _pumpChatPage(
   await tester.pumpAndSettle(const Duration(milliseconds: 100));
   await tester.pump(const Duration(milliseconds: 500));
   await pumpUntilFound(tester, find.byType(SupportChatPage));
+}
+
+class _TestProfileRepository extends ProfileRepository {
+  _TestProfileRepository() : super(Dio(), SecureStorage());
+
+  @override
+  Future<UserProfileModel?> readCachedProfile() async => null;
+
+  @override
+  Future<UserProfileModel> fetchProfile() async => const UserProfileModel(
+        id: '',
+        fullName: '',
+        phone: '',
+        accountNumber: '',
+        username: '',
+      );
+}
+
+class _TestTranslationLoader extends AssetLoader {
+  const _TestTranslationLoader();
+
+  @override
+  Future<Map<String, dynamic>?> load(String path, Locale locale) async {
+    final file = File('$path/${locale.languageCode}.json');
+    return Map<String, dynamic>.from(
+      jsonDecode(file.readAsStringSync()) as Map,
+    );
+  }
 }
 
 ChatConversationModel _conversation(
@@ -2549,6 +3137,7 @@ class _FakeChatRepository extends ChatRepository {
 
   int sendCount = 0;
   int fetchCount = 0;
+  int markReadCount = 0;
   int closeCount = 0;
   int startCount = 0;
   int selectCount = 0;
@@ -2561,6 +3150,9 @@ class _FakeChatRepository extends ChatRepository {
   String? lastCloseConversationId;
   String? lastConversationId;
   String? lastClientMessageId;
+  String? lastReplyToMessageId;
+  String? lastReadConversationId;
+  String? lastReadMessageId;
   String? lastRefreshConversationId;
   String? lastOptionConversationId;
   String? lastOptionId;
@@ -2573,6 +3165,8 @@ class _FakeChatRepository extends ChatRepository {
     String? conversationId,
     String language = 'en',
     ChatChannel channel = ChatChannel.bot,
+    int limit = 30,
+    int? beforeId,
   }) async {
     fetchCount++;
     lastRefreshConversationId = conversationId;
@@ -2581,6 +3175,16 @@ class _FakeChatRepository extends ChatRepository {
       return onFetchCurrent!();
     }
     return current;
+  }
+
+  @override
+  Future<void> markMessagesRead({
+    required String conversationId,
+    required String lastReadMessageId,
+  }) async {
+    markReadCount++;
+    lastReadConversationId = conversationId;
+    this.lastReadMessageId = lastReadMessageId;
   }
 
   @override
@@ -2658,6 +3262,7 @@ class _FakeChatRepository extends ChatRepository {
     required String clientMessageId,
     Uint8List? imageBytes,
     String? imageFileName,
+    String? replyToMessageId,
   }) async {
     sendCount++;
     lastConversationId = conversationId;
@@ -2665,6 +3270,7 @@ class _FakeChatRepository extends ChatRepository {
     lastClientMessageId = clientMessageId;
     lastImageBytes = imageBytes;
     lastImageFileName = imageFileName;
+    lastReplyToMessageId = replyToMessageId;
     return onSendMessage?.call(text) ??
         _message(
           id: '1',
@@ -2699,6 +3305,7 @@ class _FakeRealtimeClient implements ChatRealtimeClient {
 
   Future<void> Function(String conversationId)? onSubscribeConversation;
   Future<void> Function(String conversationId)? onUnsubscribeConversation;
+  final List<String> broadcastTypingConversationIds = [];
   Future<void> Function(String userId)? onSubscribeUser;
   final List<String> subscribedUserIds = [];
   final List<String> unsubscribedUserIds = [];
@@ -2724,6 +3331,12 @@ class _FakeRealtimeClient implements ChatRealtimeClient {
   Future<void> unsubscribeConversation(String conversationId) async {
     unsubscribedConversationIds.add(conversationId);
     await onUnsubscribeConversation?.call(conversationId);
+  }
+
+  @override
+  Future<bool> broadcastTyping(String conversationId) async {
+    broadcastTypingConversationIds.add(conversationId);
+    return true;
   }
 
   void addMessage(ChatMessageModel message) {
