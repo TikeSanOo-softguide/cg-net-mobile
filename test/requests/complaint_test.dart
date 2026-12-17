@@ -6,6 +6,7 @@ import 'package:cg_net_mobile/core/network/api_exception.dart';
 import 'package:cg_net_mobile/core/network/network_status.dart';
 import 'package:cg_net_mobile/data/requests/complaint/complaint_repository.dart';
 import 'package:cg_net_mobile/models/requests/complaint/complaint_model.dart';
+import 'package:cg_net_mobile/models/requests/complaint/complaint_type_model.dart';
 import 'package:cg_net_mobile/pages/requests/complaint/complaint_controller.dart';
 import 'package:dio/dio.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -23,6 +24,85 @@ void main() {
   tearDown(() => dio.close());
 
   group('ComplaintRepository', () {
+    test('fetchFailureTypes loads the localized API catalog', () async {
+      _setResponse(dio, '''
+        [
+          {
+            "id": 1,
+            "code": "no_internet",
+            "name_en": "No Internet",
+            "name_my": "အင်တာနက် လုံးဝမရပါ",
+            "name_zh": "无法上网",
+            "sort_order": 1
+          },
+          {
+            "id": 2,
+            "code": "slow",
+            "name_en": "Slow Internet",
+            "name_my": "အင်တာနက် နှေးကွေးနေသည်",
+            "name_zh": "网速缓慢",
+            "sort_order": 2
+          }
+        ]
+      ''');
+
+      final types = await repository.fetchFailureTypes();
+
+      expect(types, hasLength(2));
+      expect(types.first.code, 'no_internet');
+      expect(types.first.localizedName('my'), 'အင်တာနက် လုံးဝမရပါ');
+      expect(types.first.localizedName('zh'), '无法上网');
+      expect(types.first.localizedName('en'), 'No Internet');
+      expect(types.last.code, 'slow');
+      expect(
+        dio.httpClientAdapter,
+        isA<_JsonAdapter>().having(
+          (adapter) => adapter.lastRequestOptions?.uri.path,
+          'request path',
+          endsWith('/failure-reports/types'),
+        ),
+      );
+    });
+
+    test('ComplaintTypeModel falls back to English for a missing translation',
+        () {
+      const type = ComplaintTypeModel(
+        id: 2,
+        code: 'custom',
+        nameEn: 'Custom issue',
+        nameMy: '',
+        nameZh: '自定义问题',
+        sortOrder: 2,
+      );
+
+      expect(type.localizedName('my'), 'Custom issue');
+      expect(type.localizedName('zh'), '自定义问题');
+    });
+
+    test('submitComplaint sends complaint fields without service type',
+        () async {
+      final adapter = _JsonAdapter();
+      dio.httpClientAdapter = adapter;
+
+      await repository.submitComplaint(
+        const ComplaintModel(
+          id: '',
+          userId: 3,
+          broadbandAccountNumber: 'CG000001',
+          complaintType: 'no_internet',
+          description: 'No connection',
+          contactName: 'Aye Aye',
+          contactPhone: '09770000001',
+        ),
+      );
+
+      final formData = adapter.lastRequestOptions!.data as FormData;
+      final fields = Map<String, String>.fromEntries(formData.fields);
+      expect(fields['failure_type'], 'no_internet');
+      expect(fields.containsKey('service_type'), isFalse);
+      expect(fields['broadband_account_number'], 'CG000001');
+    });
+
     test('fetchComplaints reads records from a paginated data envelope',
         () async {
       _setResponse(dio, '''

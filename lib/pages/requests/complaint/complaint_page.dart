@@ -14,10 +14,11 @@ import '../../../components/request_ticket_card/request_ticket_card.dart';
 import '../../../components/app_button/app_button.dart';
 import '../../../components/app_card/app_card.dart';
 import '../../../components/app_curved_scaffold/app_curved_scaffold.dart';
+import '../../../components/app_dialog/app_dialog.dart';
 import '../../../components/offline_notice_bar/offline_notice_bar.dart';
+import '../../../core/network/api_exception.dart';
 import '../../../core/network/network_recovery_controller.dart';
 import '../../../core/network/offline_navigation.dart';
-import '../../../components/app_dialog/app_dialog.dart';
 import '../../../components/app_input/app_input.dart';
 import '../../../components/app_photo_picker/app_photo_picker.dart';
 import '../../../components/app_select/app_select_dropdown.dart';
@@ -34,6 +35,7 @@ import '../../../core/utils/max_length_limiter.dart';
 import '../../../core/utils/phone_number.dart';
 import '../../../data/requests/complaint/complaint_repository.dart';
 import '../../../models/requests/complaint/complaint_model.dart';
+import '../../../models/requests/complaint/complaint_type_model.dart';
 import '../../../models/user_model/user_model.dart';
 import '../../home/home/bound_broadband.dart';
 import '../../home/home/bound_broadband_provider.dart';
@@ -85,12 +87,11 @@ class _ComplaintPageState extends ConsumerState<ComplaintPage>
     _lastActiveAccount = _activeAccountNumber();
     _accountSubscription = ref.listenManual(
       boundBroadbandProvider,
-      (previous, next) {
+      (_, next) {
         final account =
             (next?.account ?? ref.read(profileControllerProvider).accountNumber)
                 .trim();
-        final serviceChanged = previous?.serviceType != next?.serviceType;
-        if (account == _lastActiveAccount && !serviceChanged) return;
+        if (account == _lastActiveAccount) return;
         _lastActiveAccount = account;
         if (!_initialFetchComplete) return;
         _fetchComplaintsForAccount(account);
@@ -446,7 +447,7 @@ class _ComplaintPageState extends ConsumerState<ComplaintPage>
   }
 }
 
-class _ComplaintCard extends StatelessWidget {
+class _ComplaintCard extends ConsumerWidget {
   const _ComplaintCard({
     required this.report,
     this.onEdit,
@@ -504,11 +505,27 @@ class _ComplaintCard extends StatelessWidget {
   }
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final createdAt = report.createdAt == null
         ? null
         : formatDate(report.createdAt!.toUtc().toIso8601String());
-    final complaintType = ComplaintType.fromKey(report.complaintType);
+    final complaintTypeLabel = ref.watch(complaintFailureTypesProvider).when(
+          data: (types) {
+            for (final type in types) {
+              if (type.code == report.complaintType) {
+                return type.localizedName(context.locale.languageCode);
+              }
+            }
+            for (final type in ComplaintType.values) {
+              if (type.apiKey == report.complaintType) {
+                return context.tr('complaint.${type.localizationKey}');
+              }
+            }
+            return report.complaintType;
+          },
+          loading: () => report.complaintType,
+          error: (_, __) => report.complaintType,
+        );
     return RequestTicketCard(
       statusLabel: _statusLabel,
       statusColor: _statusColor,
@@ -539,7 +556,7 @@ class _ComplaintCard extends StatelessWidget {
           ),
           RequestDetailLine(
             label: 'complaint.complaint_type'.tr(),
-            value: 'complaint.${complaintType.localizationKey}'.tr(),
+            value: complaintTypeLabel,
           ),
           RequestDetailLine(
             label: 'requests.note'.tr(),
@@ -639,7 +656,11 @@ class __NewComplaintFormSheetState extends ConsumerState<_NewComplaintFormSheet>
   }
 
   String? _accountGapError;
-  String _selectedType = 'no_internet';
+  String _selectedType = '';
+  List<ComplaintTypeModel> _failureTypes = const [];
+  bool _isLoadingFailureTypes = true;
+  bool _hasFailureTypesError = false;
+  String? _failureTypesError;
   bool _contactNameEdited = false;
   bool _phoneEdited = false;
   final ImagePicker _picker = ImagePicker();
@@ -696,6 +717,38 @@ class __NewComplaintFormSheetState extends ConsumerState<_NewComplaintFormSheet>
         _clearFormForAccount(account);
       },
     );
+    Future.microtask(() {
+      if (mounted) _loadFailureTypes();
+    });
+  }
+
+  Future<void> _loadFailureTypes() async {
+    setState(() {
+      _isLoadingFailureTypes = true;
+      _hasFailureTypesError = false;
+      _failureTypesError = null;
+    });
+    try {
+      ref.invalidate(complaintFailureTypesProvider);
+      final types = await ref.read(complaintFailureTypesProvider.future);
+      if (!mounted) return;
+      setState(() {
+        _failureTypes = types;
+        _isLoadingFailureTypes = false;
+        _failureTypesError = null;
+        if (!types.any((type) => type.code == _selectedType)) {
+          _selectedType = types.isEmpty ? '' : types.first.code;
+        }
+      });
+    } catch (error) {
+      if (!mounted) return;
+      setState(() {
+        _isLoadingFailureTypes = false;
+        _hasFailureTypesError = true;
+        _failureTypesError =
+            error is ApiException ? storedApiMessage(error) : error.toString();
+      });
+    }
   }
 
   void _clearFormForAccount(String account) {
@@ -710,7 +763,7 @@ class __NewComplaintFormSheetState extends ConsumerState<_NewComplaintFormSheet>
     _phoneEdited = false;
     setState(() {
       _accountGapError = null;
-      _selectedType = 'no_internet';
+      _selectedType = _failureTypes.isEmpty ? '' : _failureTypes.first.code;
     });
   }
 
@@ -1128,7 +1181,11 @@ class __NewComplaintFormSheetState extends ConsumerState<_NewComplaintFormSheet>
                   child: AppButton(
                     label: 'common.submit'.tr(),
                     isLoading: submitting,
-                    onPressed: submitting ? null : _submitForm,
+                    onPressed: submitting ||
+                            _isLoadingFailureTypes ||
+                            _failureTypes.isEmpty
+                        ? null
+                        : _submitForm,
                   ),
                 ),
               ),
@@ -1168,25 +1225,95 @@ class __NewComplaintFormSheetState extends ConsumerState<_NewComplaintFormSheet>
   }
 
   Widget _buildComplaintTypeDropdown(BuildContext context) {
-    final options = ComplaintType.values.map((type) {
-      return AppSelectOption<ComplaintType>(
-        value: type,
-        label: context.tr('complaint.${type.localizationKey}'),
+    if (_isLoadingFailureTypes || _failureTypes.isEmpty) {
+      final title = '${context.tr('complaint.complaint_type')} *';
+      final isLoading = _isLoadingFailureTypes;
+      final message = isLoading
+          ? 'complaint.types_loading'.tr()
+          : _hasFailureTypesError
+              ? _loadComplaintErrorMessage(_failureTypesError)
+              : 'complaint.types_empty'.tr();
+      final field = InputDecorator(
+        decoration: InputDecoration(
+          isDense: true,
+          labelText: title,
+          filled: true,
+          fillColor: AppColors.surface,
+          contentPadding: const EdgeInsets.fromLTRB(14, 14, 14, 14),
+          border: OutlineInputBorder(
+            borderRadius: BorderRadius.circular(8),
+            borderSide: const BorderSide(color: AppColors.paperBorder),
+          ),
+          enabledBorder: OutlineInputBorder(
+            borderRadius: BorderRadius.circular(8),
+            borderSide: const BorderSide(color: AppColors.paperBorder),
+          ),
+        ),
+        child: isLoading
+            ? Row(
+                children: [
+                  const SizedBox(
+                    width: 18,
+                    height: 18,
+                    child: CircularProgressIndicator(
+                      strokeWidth: 2,
+                      color: AppColors.primary,
+                    ),
+                  ),
+                  const SizedBox(width: 10),
+                  Expanded(child: Text(message)),
+                ],
+              )
+            : InkWell(
+                onTap: _loadFailureTypes,
+                borderRadius: BorderRadius.circular(4),
+                child: Row(
+                  children: [
+                    if (_hasFailureTypesError) ...[
+                      const Icon(
+                        Icons.refresh,
+                        size: 16,
+                        color: AppColors.error,
+                      ),
+                      const SizedBox(width: 8),
+                    ],
+                    Expanded(
+                      child: Text(
+                        message,
+                        style: _hasFailureTypesError
+                            ? AppTheme.body(color: AppColors.error)
+                            : null,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+      );
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          field,
+          const SizedBox(height: AppStyle.errorSlotHeight),
+        ],
+      );
+    }
+
+    final options = _failureTypes.map((type) {
+      return AppSelectOption<String>(
+        value: type.code,
+        label: type.localizedName(context.locale.languageCode),
       );
     }).toList();
 
-    return AppSelectDropdown<ComplaintType>(
+    return AppSelectDropdown<String>(
       label: '${context.tr('complaint.complaint_type')} *',
-      value: ComplaintType.fromKey(_selectedType),
+      value: _selectedType,
       options: options,
       selectedLabelMaxLines: 2,
+      textHeight: context.locale.languageCode == 'my' ? 1.6 : null,
       validator: (value) =>
           value == null ? _requiredMessage('complaint.complaint_type') : null,
-      onChanged: (val) {
-        if (val != null) {
-          setState(() => _selectedType = val.apiKey);
-        }
-      },
+      onChanged: (val) => setState(() => _selectedType = val ?? ''),
     );
   }
 }

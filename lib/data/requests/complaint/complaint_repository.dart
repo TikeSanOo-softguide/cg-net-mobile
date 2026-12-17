@@ -6,6 +6,26 @@ import '../../../core/network/api_exception.dart';
 import '../../../core/network/dio_client/dio_client.dart';
 import '../../../core/storage/list_snapshot_store.dart';
 import '../../../models/requests/complaint/complaint_model.dart';
+import '../../../models/requests/complaint/complaint_type_model.dart';
+
+List<ComplaintTypeModel> _failureTypesFromResponse(Object? payload) {
+  Object? data = payload;
+  while (data is Map && data['data'] != null) {
+    data = data['data'];
+  }
+  if (data is! List) {
+    throw const ApiException(
+      ApiFailure.unknown,
+      detail: 'Invalid failure types response',
+    );
+  }
+
+  return data
+      .whereType<Map>()
+      .map((item) =>
+          ComplaintTypeModel.fromJson(Map<String, dynamic>.from(item)))
+      .toList();
+}
 
 List<dynamic> _complaintItemsFromResponse(Object? payload) {
   if (payload is List) return payload;
@@ -36,6 +56,17 @@ class ComplaintRepository {
 
   final Dio _dio;
   final ListSnapshotStore? _snapshots;
+
+  Future<List<ComplaintTypeModel>> fetchFailureTypes() async {
+    try {
+      final response = await _dio.get<dynamic>(
+        ApiEndpoints.complaintTypes,
+      );
+      return _failureTypesFromResponse(response.data);
+    } on DioException catch (error) {
+      throw ApiException.fromDio(error);
+    }
+  }
 
   String? _messageCode(Object? data) {
     if (data is! Map) return null;
@@ -296,4 +327,9 @@ final complaintRepositoryProvider = Provider<ComplaintRepository>((ref) {
     ref.watch(dioProvider),
     snapshots: ref.watch(listSnapshotStoreProvider),
   );
+});
+
+final complaintFailureTypesProvider =
+    FutureProvider<List<ComplaintTypeModel>>((ref) {
+  return ref.watch(complaintRepositoryProvider).fetchFailureTypes();
 });

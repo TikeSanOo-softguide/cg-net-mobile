@@ -27,6 +27,7 @@ class AppSelectDropdown<T> extends StatefulWidget {
     this.validator,
     this.reserveErrorSpace = true,
     this.selectedLabelMaxLines = 1,
+    this.textHeight,
   });
 
   final List<AppSelectOption<T>> options;
@@ -38,6 +39,7 @@ class AppSelectDropdown<T> extends StatefulWidget {
   final String? Function(T?)? validator;
   final bool reserveErrorSpace;
   final int selectedLabelMaxLines;
+  final double? textHeight;
 
   @override
   State<AppSelectDropdown<T>> createState() => _AppSelectDropdownState<T>();
@@ -121,7 +123,7 @@ class _AppSelectDropdownState<T> extends State<AppSelectDropdown<T>> {
   double _menuHeightFor(int itemCount, double available) {
     final wanted = math.max(itemCount, 1) * _itemHeight + 8;
     final maxHeight = available.isFinite && available > 0 ? available : wanted;
-    return math.max(72.0, math.min(wanted, maxHeight));
+    return math.min(wanted, maxHeight);
   }
 
   Future<void> _toggleMenu(FormFieldState<T> field) async {
@@ -143,11 +145,10 @@ class _AppSelectDropdownState<T> extends State<AppSelectDropdown<T>> {
       overlayBox.size.height - triggerOffset.dy - triggerSize.height - 8,
     );
     final spaceAbove = math.max(0.0, triggerOffset.dy - 8);
-    _openUpward = spaceBelow < 140 && spaceAbove > spaceBelow;
-    final available = math.max(
-      72.0,
-      _openUpward ? spaceAbove : spaceBelow,
-    );
+    final wantedHeight = _menuHeightFor(widget.options.length, double.infinity);
+    _openUpward =
+        spaceBelow < math.max(140.0, wantedHeight) && spaceAbove > spaceBelow;
+    final available = _openUpward ? spaceAbove : spaceBelow;
     _menuMaxHeight = _menuHeightFor(widget.options.length, available);
     _menuWidth = math.max(triggerSize.width, 140);
 
@@ -233,7 +234,7 @@ class _AppSelectDropdownState<T> extends State<AppSelectDropdown<T>> {
                                     color: isSelected
                                         ? AppColors.primary
                                         : AppColors.textPrimary,
-                                  ),
+                                  ).copyWith(height: widget.textHeight),
                                 ),
                               ),
                               if (isSelected)
@@ -350,7 +351,7 @@ class _AppSelectDropdownState<T> extends State<AppSelectDropdown<T>> {
                           fontWeight: FontWeight.w500,
                           color: AppColors.textPrimary,
                           letterSpacing: 0.2,
-                        ),
+                        ).copyWith(height: widget.textHeight),
                       ),
                     ),
                   ),
