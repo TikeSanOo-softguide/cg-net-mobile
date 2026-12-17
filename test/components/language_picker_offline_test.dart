@@ -12,6 +12,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../helpers/pump_localized.dart';
+
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
@@ -63,6 +65,7 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
+    await pumpUntilFound(tester, find.text('Choose language'));
 
     final container = ProviderScope.containerOf(
       tester.element(find.text('Choose language')),

@@ -31,7 +31,6 @@ class ProfilePage extends ConsumerStatefulWidget {
 }
 
 class _ProfilePageState extends ConsumerState<ProfilePage> {
-  static const _shareUrl = 'https://yno-cms.chocobot.site/';
   bool _loggingOut = false;
 
   @override
@@ -57,8 +56,8 @@ class _ProfilePageState extends ConsumerState<ProfilePage> {
   Future<void> _shareApp() async {
     await SharePlus.instance.share(
       ShareParams(
-        text: 'Download Yaung Ni Oo mobile app now! $_shareUrl',
-        subject: 'Share Yaung Ni Oo mobile app',
+        text: 'profile.share_message'.tr(),
+        subject: 'profile.share_subject'.tr(),
       ),
     );
   }

@@ -18,6 +18,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../../helpers/pump_localized.dart';
+
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
@@ -266,6 +268,8 @@ void main() {
         supportedLocales: const [Locale('en')],
         path: 'assets/translations',
         fallbackLocale: const Locale('en'),
+        assetLoader: const _NoticeAssetLoader(),
+        saveLocale: false,
         child: ProviderScope(
           overrides: [
             networkMonitorProvider.overrideWith((ref) => active),
@@ -278,6 +282,12 @@ void main() {
     await tester.pump(const Duration(milliseconds: 50));
     await active.start();
     await tester.pump();
+    await pumpUntilFound(
+      tester,
+      find.text(
+        "No internet connection. Please check your connection and try again.",
+      ),
+    );
 
     expect(
       find.text(

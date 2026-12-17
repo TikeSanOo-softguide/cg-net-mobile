@@ -1,0 +1,7 @@
+Pay-bill method icons used in production.
+
+IDs were not recorded when these PNGs were added. Until each source URL is
+confirmed, treat as unverified:
+
+- bank.png
+- equity.png

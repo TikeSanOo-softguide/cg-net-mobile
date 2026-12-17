@@ -9,6 +9,7 @@ bool isPublicRouteLocation(String location) {
       location == RoutePaths.login ||
       location == RoutePaths.loginQa ||
       location == RoutePaths.terms ||
+      location == RoutePaths.privacy ||
       location.startsWith('/otp') ||
       location.startsWith('/set-username') ||
       location == RoutePaths.passwordLogin ||
@@ -20,7 +21,6 @@ bool isAuthOnlyRouteLocation(String location) {
   return location == RoutePaths.login ||
       location == RoutePaths.loginQa ||
       location == RoutePaths.onboarding ||
-      location == RoutePaths.terms ||
       location.startsWith('/otp') ||
       location.startsWith('/set-username') ||
       location == RoutePaths.passwordLogin;

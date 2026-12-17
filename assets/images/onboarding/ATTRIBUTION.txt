@@ -8,4 +8,4 @@ Sources:
 Illustrations by Storyset — https://storyset.com
 Freepik License: free for personal and commercial use with attribution.
 Accent recolored to a slightly lifted primary #2F2ED4 (softer than #0100CA).
-Transparent background. Exported PNG 1024px wide.
+Transparent background. Shipped as 640px WebP for production size.

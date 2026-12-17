@@ -1,0 +1,10 @@
+Settings / login-help icons used in production.
+
+IDs were not recorded when these PNGs were added. Until each Flaticon (or
+other) source URL is confirmed, treat as unverified:
+
+- privacy.png — Privacy page
+- terms.png — Terms page
+- viber.png, telegram.png, phone.png — login help contacts
+
+Do not assume Flaticon free-with-attribution without a matching URL.

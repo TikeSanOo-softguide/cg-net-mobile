@@ -18,6 +18,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'helpers/pump_localized.dart';
+
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
   setUpAll(() async {
@@ -2472,6 +2474,7 @@ Future<void> _pumpChatPage(
   await tester.pump();
   await tester.pumpAndSettle(const Duration(milliseconds: 100));
   await tester.pump(const Duration(milliseconds: 500));
+  await pumpUntilFound(tester, find.byType(SupportChatPage));
 }
 
 ChatConversationModel _conversation(

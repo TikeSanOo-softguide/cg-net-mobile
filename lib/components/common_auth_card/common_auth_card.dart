@@ -252,6 +252,7 @@ class AuthBackgroundScaffold extends StatelessWidget {
         topBarTitle != null && topBarTitle!.trim().isNotEmpty;
     // Keyboard overlays — do not resize / rearrange the form.
     final useKeyboardOverlay = overlayKeyboard ?? (sheetMiddle != null);
+    final bottomSafe = MediaQuery.paddingOf(context).bottom;
 
     final scaffoldBody = Column(
       children: [
@@ -376,7 +377,7 @@ class AuthBackgroundScaffold extends StatelessWidget {
                             24,
                             28,
                             24,
-                            sheetBottom != null ? 12 : 16,
+                            sheetBottom != null ? 12 : 16 + bottomSafe,
                           ),
                           child: card,
                         ),

@@ -40,6 +40,7 @@ class _LoginPageState extends ConsumerState<LoginPage> {
   final _formKey = GlobalKey<FormState>();
   final _phoneController = TextEditingController();
   late final TapGestureRecognizer _termsTap;
+  late final TapGestureRecognizer _privacyTap;
   bool _autovalidate = false;
   bool _submitting = false;
 
@@ -50,11 +51,16 @@ class _LoginPageState extends ConsumerState<LoginPage> {
       ..onTap = () {
         context.pushNamed(RouteNames.terms);
       };
+    _privacyTap = TapGestureRecognizer()
+      ..onTap = () {
+        context.pushNamed(RouteNames.privacy);
+      };
   }
 
   @override
   void dispose() {
     _termsTap.dispose();
+    _privacyTap.dispose();
     _phoneController.dispose();
     super.dispose();
   }
@@ -201,7 +207,10 @@ class _LoginPageState extends ConsumerState<LoginPage> {
       sheetMiddle: LoginHelpFooter(
         key: ValueKey('login-help-$localeCode'),
       ),
-      sheetBottom: _LoginContinueNotice(termsTap: _termsTap),
+      sheetBottom: _LoginContinueNotice(
+        termsTap: _termsTap,
+        privacyTap: _privacyTap,
+      ),
       card: CommonAuthCard(
         description: 'login.subtitle'.tr(),
         descriptionFontSize: 16,
@@ -329,9 +338,13 @@ class _LoginPageState extends ConsumerState<LoginPage> {
 
 /// Compact legal notice pinned near the bottom of the login sheet.
 class _LoginContinueNotice extends StatelessWidget {
-  const _LoginContinueNotice({required this.termsTap});
+  const _LoginContinueNotice({
+    required this.termsTap,
+    required this.privacyTap,
+  });
 
   final TapGestureRecognizer termsTap;
+  final TapGestureRecognizer privacyTap;
 
   TextStyle get _bodyStyle => AppTheme.english(
         fontSize: 13,
@@ -385,10 +398,26 @@ class _LoginContinueNotice extends StatelessWidget {
         const SizedBox(height: 2),
         Text.rich(
           TextSpan(
-            text:
-                '${'login.continue_terms'.tr()}${'login.continue_suffix'.tr()}',
-            style: _linkStyle,
-            recognizer: termsTap,
+            children: [
+              TextSpan(
+                text: 'login.continue_terms'.tr(),
+                style: _linkStyle,
+                recognizer: termsTap,
+              ),
+              TextSpan(
+                text: 'login.continue_and'.tr(),
+                style: _bodyStyle,
+              ),
+              TextSpan(
+                text: 'login.continue_privacy'.tr(),
+                style: _linkStyle,
+                recognizer: privacyTap,
+              ),
+              TextSpan(
+                text: 'login.continue_suffix'.tr(),
+                style: _bodyStyle,
+              ),
+            ],
           ),
           textAlign: TextAlign.center,
         ),
