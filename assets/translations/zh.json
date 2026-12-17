@@ -647,7 +647,8 @@
     "attach_file": "添加附件",
     "file_attached": "附件已添加",
     "sent_a_file": "已发送文件",
-    "file_pick_failed": "无法选择文件"
+    "file_pick_failed": "无法选择文件",
+    "file_upload_limit": "每次最多可上传 4 个文件。"
   },
   "profile": {
     "title": "账户",
