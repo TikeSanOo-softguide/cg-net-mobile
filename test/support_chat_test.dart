@@ -696,6 +696,42 @@ void main() {
   });
 
   group('SupportChatPage staff mode', () {
+    testWidgets('loads the staff conversation ID from the route', (
+      tester,
+    ) async {
+      SharedPreferences.setMockInitialValues({
+        LocalPrefs.sessionUserIdKey: 'user-route-chat',
+      });
+      final preferences = await SharedPreferences.getInstance();
+      final repository = _FakeChatRepository(
+        const ChatConversationModel(
+          id: 'staff-route-chat',
+          status: ChatConversationStatus.open,
+          message: null,
+          channel: ChatChannel.staff,
+          canSendMessage: true,
+        ),
+      );
+      final controller = SupportChatController(
+        repository,
+        _FakeRealtimeClient(),
+        userId: 'user-route-chat',
+        preferences: preferences,
+        channel: ChatChannel.staff,
+      );
+
+      await _pumpChatPage(
+        tester,
+        controller,
+        conversationId: 'staff-route-chat',
+      );
+      await tester.pumpAndSettle();
+
+      expect(repository.lastRefreshConversationId, 'staff-route-chat');
+      expect(repository.lastRefreshChannel, 'staff');
+      expect(tester.takeException(), isNull);
+    });
+
     testWidgets('renders a 2,000-word message in the current chat',
         (tester) async {
       final longMessage = List.filled(2000, 'message').join(' ');
@@ -3002,9 +3038,8 @@ Future<ApiException> _sendFailure(Dio dio) async {
 }
 
 Future<void> _pumpChatPage(
-  WidgetTester tester,
-  SupportChatController controller,
-) async {
+    WidgetTester tester, SupportChatController controller,
+    {String? conversationId}) async {
   await tester.pumpWidget(
     EasyLocalization(
       supportedLocales: const [Locale('en')],
@@ -3023,7 +3058,10 @@ Future<void> _pumpChatPage(
             locale: context.locale,
             supportedLocales: context.supportedLocales,
             localizationsDelegates: context.localizationDelegates,
-            home: const SupportChatPage(chatType: SupportChatType.staff),
+            home: SupportChatPage(
+              chatType: SupportChatType.staff,
+              conversationId: conversationId,
+            ),
           ),
         ),
       ),

@@ -509,6 +509,7 @@ final appRouterProvider = Provider<GoRouter>((ref) {
                   GoRoute(
                     path: ':id',
                     name: RouteNames.inboxDetail,
+                    parentNavigatorKey: _rootNavigatorKey,
                     pageBuilder: (context, state) {
                       final id = state.pathParameters['id']!;
                       return slidePage(

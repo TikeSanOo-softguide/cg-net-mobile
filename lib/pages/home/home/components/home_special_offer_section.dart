@@ -47,7 +47,8 @@ class HomeSpecialOfferSection extends ConsumerWidget {
     final promotions = ref.watch(homePromotionsProvider);
     final stored = ref.watch(homePromotionsCacheProvider);
     final live = promotions.valueOrNull;
-    final keepStored = promotions.isLoading || isUnreachableError(promotions.error);
+    final keepStored =
+        promotions.isLoading || isUnreachableError(promotions.error);
     final items = live ?? (keepStored ? stored : null);
     final showSkeleton = items == null && promotions.isLoading;
     if (!showSkeleton && (items == null || items.isEmpty)) {
@@ -72,9 +73,8 @@ class HomeSpecialOfferSection extends ConsumerWidget {
             child: ListView.separated(
               key: ValueKey('special-offers-$locale'),
               scrollDirection: Axis.horizontal,
-              physics: showSkeleton
-                  ? const NeverScrollableScrollPhysics()
-                  : null,
+              physics:
+                  showSkeleton ? const NeverScrollableScrollPhysics() : null,
               padding: EdgeInsets.zero,
               itemCount: showSkeleton ? 2 : visible.length,
               separatorBuilder: (_, __) => const SizedBox(width: 10),
@@ -91,6 +91,7 @@ class HomeSpecialOfferSection extends ConsumerWidget {
                           onSeeMore: () {
                             final id = _inboxId(visible[index]);
                             if (id.isEmpty) return;
+                            context.goNamed(RouteNames.inboxList);
                             context.pushNamed(
                               RouteNames.inboxDetail,
                               pathParameters: {'id': id},

@@ -29,9 +29,23 @@ class SplashController extends StateNotifier<AsyncValue<void>> {
     if (hasToken) {
       _push.activateAuthenticatedSession();
     }
-    final openRoute = _push.completeSessionBootstrap(authenticated: hasToken);
-    if (openRoute != null) {
-      context.goNamed(openRoute);
+    final openTarget = _push.completeSessionBootstrap(authenticated: hasToken);
+    if (openTarget != null) {
+      final backRouteName = openTarget.backRouteName;
+      if (backRouteName != null) {
+        context.goNamed(backRouteName);
+        context.pushNamed(
+          openTarget.routeName,
+          pathParameters: openTarget.pathParameters,
+          queryParameters: openTarget.queryParameters,
+        );
+      } else {
+        context.goNamed(
+          openTarget.routeName,
+          pathParameters: openTarget.pathParameters,
+          queryParameters: openTarget.queryParameters,
+        );
+      }
       return;
     }
 

@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:convert';
 
 import 'package:firebase_core/firebase_core.dart';
 import 'package:firebase_messaging/firebase_messaging.dart';
@@ -7,6 +8,7 @@ import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../data/push/device_token_repository.dart';
+import '../../pages/inbox/inbox_list/inbox_list_controller.dart';
 import '../../pages/inbox/inbox_list/inbox_unread_count.dart';
 import '../network/auth_interceptor/auth_interceptor.dart';
 import '../network/session_clock.dart';
@@ -24,7 +26,7 @@ class PushNotificationService {
   final _subscriptions = <StreamSubscription<dynamic>>[];
   bool _started = false;
   bool _sessionBootstrapCompleted = false;
-  String? _pendingOpenRoute;
+  NotificationOpenTarget? _pendingOpenTarget;
 
   /// Must match `default_notification_channel_id` in AndroidManifest.xml
   /// and backend `FcmPush::ANDROID_CHANNEL_ID`. System default sound for all pushes.
@@ -63,9 +65,16 @@ class PushNotificationService {
   Future<void> start() async {
     if (_started || Firebase.apps.isEmpty) return;
     _started = true;
+    final messaging = FirebaseMessaging.instance;
+    _subscriptions.add(
+      FirebaseMessaging.onMessageOpenedApp.listen(openFromMessage),
+    );
 
-    // Background tray uses [_channel]. Foreground uses the glass banner plus
-    // a sound-only local alert so the system default still plays.
+    final initial = await messaging.getInitialMessage();
+    if (initial != null) openFromMessage(initial);
+
+    // Background pushes use [_channel]. Campaigns get a visible local alert in
+    // the foreground; other pushes use the glass banner and sound-only alert.
     await _localNotifications.initialize(
       settings: const InitializationSettings(
         android: AndroidInitializationSettings('@mipmap/ic_launcher'),
@@ -75,23 +84,26 @@ class PushNotificationService {
           requestSoundPermission: false,
         ),
       ),
+      onDidReceiveNotificationResponse: (response) {
+        _openCampaignNotification(response.payload);
+      },
     );
-    final androidNotifications = _localNotifications
-        .resolvePlatformSpecificImplementation<
+    final androidNotifications =
+        _localNotifications.resolvePlatformSpecificImplementation<
             AndroidFlutterLocalNotificationsPlugin>();
     await androidNotifications?.createNotificationChannel(_channel);
     await androidNotifications?.createNotificationChannel(_inAppSoundChannel);
 
-    final messaging = FirebaseMessaging.instance;
-    await messaging.requestPermission();
+    final localLaunch =
+        await _localNotifications.getNotificationAppLaunchDetails();
+    if (localLaunch?.didNotificationLaunchApp == true) {
+      _openCampaignNotification(localLaunch?.notificationResponse?.payload);
+    }
 
     _subscriptions
       ..add(FirebaseMessaging.onMessage.listen(_showForeground))
-      ..add(FirebaseMessaging.onMessageOpenedApp.listen(openFromMessage))
       ..add(messaging.onTokenRefresh.listen(_register));
-
-    final initial = await messaging.getInitialMessage();
-    if (initial != null) openFromMessage(initial);
+    await messaging.requestPermission();
   }
 
   /// Enables authenticated push and inbox calls after session validation.
@@ -101,16 +113,18 @@ class PushNotificationService {
     unawaited(_ref.read(inboxUnreadCountProvider.notifier).refresh());
   }
 
-  String? completeSessionBootstrap({required bool authenticated}) {
+  NotificationOpenTarget? completeSessionBootstrap({
+    required bool authenticated,
+  }) {
     _sessionBootstrapCompleted = true;
     if (!authenticated) {
-      _pendingOpenRoute = null;
+      _pendingOpenTarget = null;
       return null;
     }
 
-    final route = _pendingOpenRoute;
-    _pendingOpenRoute = null;
-    return route;
+    final target = _pendingOpenTarget;
+    _pendingOpenTarget = null;
+    return target;
   }
 
   /// Sends the current FCM token to the backend when the user is signed in.
@@ -153,26 +167,109 @@ class PushNotificationService {
   }
 
   void _showForeground(RemoteMessage message) {
+    final isCampaign = isInboxCampaignNotification(message.data);
+    if (isCampaign) {
+      _ref.invalidate(inboxListControllerProvider);
+    }
+
     final language = _ref.read(languageCodeProvider)();
-    final title = message.data['title_$language'] as String? ??
+    final title = _localizedText(message.data, 'title', language) ??
         message.notification?.title;
     if (title == null || title.isEmpty) return;
-    final body = message.notification?.body;
+    final body = _localizedText(message.data, 'body', language) ??
+        message.notification?.body;
     final now = DateTime.now();
     final unreadCount = int.tryParse(message.data['unread_count'] ?? '');
     if (unreadCount != null) {
       _ref.read(inboxUnreadCountProvider.notifier).setCount(unreadCount);
     }
 
+    if (isCampaign) {
+      unawaited(_showCampaignNotification(message, title, body));
+      return;
+    }
+
+    _showInAppNotice(message, title, body, now);
+  }
+
+  Future<void> _showCampaignNotification(
+    RemoteMessage message,
+    String title,
+    String? body,
+  ) async {
+    final now = DateTime.now();
+    try {
+      await _localNotifications.show(
+        id: now.microsecondsSinceEpoch.remainder(0x7fffffff),
+        title: title,
+        body: body,
+        notificationDetails: const NotificationDetails(
+          android: AndroidNotificationDetails(
+            'cg_net_default',
+            'CG-NET',
+            channelDescription: 'Announcements, promotions and account updates',
+            importance: Importance.high,
+            priority: Priority.high,
+            playSound: true,
+            enableVibration: true,
+          ),
+          iOS: DarwinNotificationDetails(
+            presentAlert: true,
+            presentBanner: true,
+            presentList: true,
+            presentSound: true,
+          ),
+        ),
+        payload: jsonEncode({
+          'type': message.data['type'],
+          'action_type': message.data['action_type'],
+          'action_id': message.data['action_id'],
+          'category': message.data['category'],
+        }),
+      );
+    } catch (error) {
+      debugPrint('[push] campaign notification display failed: $error');
+      _showInAppNotice(message, title, body, now);
+    }
+  }
+
+  void _showInAppNotice(
+    RemoteMessage message,
+    String title,
+    String? body,
+    DateTime now,
+  ) {
     _ref.read(inAppNoticeProvider.notifier).state = InAppNotice(
       id: message.messageId ?? '${now.microsecondsSinceEpoch}',
       title: title,
       // The backend repeats the English title as the body.
       body: body == null || body == message.data['title_en'] ? null : body,
       receivedAt: now,
-      actionType: message.data['action_type'] as String?,
+      notificationType: _dataString(message.data['type']),
+      actionType: _dataString(message.data['action_type']),
+      actionId: _dataString(message.data['action_id']),
+      category: _dataString(message.data['category']),
+      conversationId: _dataString(
+        message.data['conversation_id'] ?? message.data['conversationId'],
+      ),
+      channel: _dataString(message.data['channel']),
     );
     unawaited(_playForegroundSound());
+  }
+
+  String? _localizedText(
+    Map<String, dynamic> data,
+    String field,
+    String language,
+  ) {
+    for (final value in [
+      data['${field}_$language'],
+      data['${field}_en'],
+      data[field],
+    ]) {
+      if (value is String && value.trim().isNotEmpty) return value;
+    }
+    return null;
   }
 
   Future<void> _playForegroundSound() async {
@@ -212,24 +309,88 @@ class PushNotificationService {
   }
 
   void openFromMessage(RemoteMessage message) {
-    openNotification(actionType: message.data['action_type'] as String?);
+    openNotification(
+      notificationType: _dataString(message.data['type']),
+      actionType: _dataString(message.data['action_type']),
+      actionId: _dataString(message.data['action_id']),
+      category: _dataString(message.data['category']),
+      conversationId: _dataString(
+        message.data['conversation_id'] ?? message.data['conversationId'],
+      ),
+      channel: _dataString(message.data['channel']),
+    );
   }
 
   void openInbox() => openNotification();
 
-  void openNotification({String? actionType}) {
-    final route = notificationOpenRoute(actionType);
+  void openNotification({
+    String? notificationType,
+    String? actionType,
+    String? actionId,
+    String? category,
+    String? conversationId,
+    String? channel,
+  }) {
+    final target = notificationOpenTarget(
+      notificationType: notificationType,
+      actionType: actionType,
+      actionId: actionId,
+      category: category,
+      conversationId: conversationId,
+      channel: channel,
+    );
     if (!_sessionBootstrapCompleted) {
-      _pendingOpenRoute = route;
+      _pendingOpenTarget = target;
       return;
     }
 
+    if (target == null) return;
+
     final router = _ref.read(appRouterProvider);
     if (_ref.read(sessionClockProvider).authenticated) {
-      router.goNamed(route);
+      final backRouteName = target.backRouteName;
+      if (backRouteName != null) {
+        router.goNamed(backRouteName);
+      }
+      router.pushNamed(
+        target.routeName,
+        pathParameters: target.pathParameters,
+        queryParameters: target.queryParameters,
+      );
     } else {
       router.go(RoutePaths.login);
     }
+  }
+
+  void _openCampaignNotification(String? payload) {
+    if (payload == null || payload.isEmpty) return;
+    if (payload == 'campaign_inbox') {
+      openInbox();
+      return;
+    }
+
+    try {
+      final decoded = jsonDecode(payload);
+      if (decoded is! Map) {
+        debugPrint('[push] campaign notification payload is not an object');
+        openInbox();
+        return;
+      }
+      openNotification(
+        notificationType: _dataString(decoded['type']),
+        actionType: _dataString(decoded['action_type']),
+        actionId: _dataString(decoded['action_id']),
+        category: _dataString(decoded['category']),
+      );
+    } on FormatException catch (error) {
+      debugPrint('[push] invalid campaign notification payload: $error');
+      openInbox();
+    }
+  }
+
+  String? _dataString(Object? value) {
+    final text = value?.toString().trim();
+    return text == null || text.isEmpty ? null : text;
   }
 
   void dispose() {

@@ -13,17 +13,46 @@ final inboxDetailControllerProvider =
         );
   }
 
+  final campaign = _campaignReference(id);
   final listAsync = ref.watch(inboxListControllerProvider);
   return listAsync.whenData((list) {
+    if (campaign != null) {
+      return list.firstWhere(
+        (message) =>
+            message.actionType == campaign.$1 &&
+            message.actionId == campaign.$2,
+        orElse: () => _fallbackMessage(id),
+      );
+    }
+
     return list.firstWhere(
       (m) => m.id == id,
-      orElse: () => InboxMessageModel(
-        id: id,
-        titleKey: 'inbox.detail_fallback_title',
-        bodyKey: 'inbox.detail_fallback_body',
-        createdAt: DateTime.now(),
-        category: InboxCategory.system,
-      ),
+      orElse: () => _fallbackMessage(id),
     );
   });
 });
+
+(String, String)? _campaignReference(String id) {
+  const prefix = 'campaign-';
+  if (!id.startsWith(prefix)) return null;
+
+  final reference = id.substring(prefix.length);
+  for (final actionType in ['announcement', 'promotion']) {
+    final actionPrefix = '$actionType-';
+    if (reference.startsWith(actionPrefix)) {
+      final actionId = reference.substring(actionPrefix.length);
+      if (actionId.isNotEmpty) return (actionType, actionId);
+    }
+  }
+  return null;
+}
+
+InboxMessageModel _fallbackMessage(String id) {
+  return InboxMessageModel(
+    id: id,
+    titleKey: 'inbox.detail_fallback_title',
+    bodyKey: 'inbox.detail_fallback_body',
+    createdAt: DateTime.now(),
+    category: InboxCategory.system,
+  );
+}
