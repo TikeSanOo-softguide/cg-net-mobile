@@ -532,6 +532,7 @@ final appRouterProvider = Provider<GoRouter>((ref) {
                   GoRoute(
                     path: 'chat',
                     name: RouteNames.supportNewChat,
+                    parentNavigatorKey: _rootNavigatorKey,
                     builder: (context, state) => SupportChatPage(
                       chatType: (state.uri.queryParameters['channel'] ??
                                   state.uri.queryParameters['type']) ==
@@ -543,6 +544,7 @@ final appRouterProvider = Provider<GoRouter>((ref) {
                   GoRoute(
                     path: 'chat/:conversationId',
                     name: RouteNames.supportChat,
+                    parentNavigatorKey: _rootNavigatorKey,
                     builder: (context, state) => SupportChatPage(
                       conversationId: state.pathParameters['conversationId'],
                       chatType: state.uri.queryParameters['channel'] == 'staff'
