@@ -114,9 +114,15 @@ class _CgNetAppState extends ConsumerState<CgNetApp>
           child: NetworkStatusHost(
             router: router,
             child: GlassNotificationHost(
-              onTap: (notice) => ref
-                  .read(pushNotificationServiceProvider)
-                  .openNotification(actionType: notice.actionType),
+              onTap: (notice) =>
+                  ref.read(pushNotificationServiceProvider).openNotification(
+                        notificationType: notice.notificationType,
+                        actionType: notice.actionType,
+                        actionId: notice.actionId,
+                        category: notice.category,
+                        conversationId: notice.conversationId,
+                        channel: notice.channel,
+                      ),
               child: child ?? const SizedBox.shrink(),
             ),
           ),
