@@ -169,6 +169,7 @@ class ProfileRepository {
                     'mobile': profile.accountPhone,
                     'account_status': profile.accountStatus,
                     'status': profile.accountStatus,
+                    'productID': profile.productId,
                     'productName': profile.productName,
                     'productNameEn': profile.productNameEn,
                     'productNameMy': profile.productNameMy,

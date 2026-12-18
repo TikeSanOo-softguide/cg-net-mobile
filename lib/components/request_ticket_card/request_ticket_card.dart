@@ -92,7 +92,7 @@ class _RequestTicketCardState extends State<RequestTicketCard> {
       borderRadius: AppStyle.borderRadiusListCard,
       onTap: widget.onOpen,
       child: Padding(
-        padding: const EdgeInsets.fromLTRB(16, 14, 16, 14),
+        padding: const EdgeInsets.fromLTRB(16, 10, 16, 10),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
@@ -113,7 +113,7 @@ class _RequestTicketCardState extends State<RequestTicketCard> {
                 ),
               ],
             ),
-            const SizedBox(height: 4),
+            const SizedBox(height: 2),
             Text(
               ticket.isEmpty ? '—' : ticket,
               maxLines: 1,
@@ -127,7 +127,7 @@ class _RequestTicketCardState extends State<RequestTicketCard> {
               ),
             ),
             if (description != null) ...[
-              const SizedBox(height: 8),
+              const SizedBox(height: 6),
               Text(
                 description,
                 maxLines: 2,
@@ -194,9 +194,7 @@ class _RequestTicketCardState extends State<RequestTicketCard> {
               ),
             ],
             if (opensPage) ...[
-              const SizedBox(height: 12),
-              const Divider(height: 1, thickness: 1, color: AppColors.borderLight),
-              const SizedBox(height: 10),
+              const SizedBox(height: 8),
               Row(
                 children: [
                   if (canEdit || canCancel) ...[

@@ -466,6 +466,9 @@ class _RelocationRequestCardState extends State<_RelocationRequestCard> {
         statusColor: _statusColor,
         ticketNumber: request.ticketNumber,
         createdAt: createdAt,
+        nearestLocation: request.locationDescription,
+        latitude: request.latitude,
+        longitude: request.longitude,
         lines: [
           RequestDetailLine(
             label: 'requests.broadband_account'.tr(),

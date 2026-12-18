@@ -16,7 +16,13 @@ void main() {
       'package_detail': {
         'product_id': '249',
         'product_name': '办公移动网_100M_月',
+        'product_name_en': 'Office mobile 100M',
+        'product_name_my': 'ရုံးမိုဘိုင်း 100M',
+        'product_name_zh': '办公移动网_100M_月',
         'product_line': '移动网_办公',
+        'product_line_en': 'Office mobile',
+        'product_line_my': 'ရုံးမိုဘိုင်း',
+        'product_line_zh': '移动网_办公',
         'product_speed': '100M',
         'product_price': 2000,
         'installation_fee': 500,
@@ -43,6 +49,10 @@ void main() {
     expect(model.name, 'Applicant Name');
     expect(model.productId, '249');
     expect(model.productName, '办公移动网_100M_月');
+    expect(model.productNameFor('my'), 'ရုံးမိုဘိုင်း 100M');
+    expect(model.productNameFor('en'), 'Office mobile 100M');
+    expect(model.productLineFor('my'), 'ရုံးမိုဘိုင်း');
+    expect(model.productLineFor('en'), 'Office mobile');
     expect(model.packageDetail?['product_speed'], '100M');
     expect(model.latitude, 16.8661);
     expect(model.longitude, 96.1951);
@@ -57,7 +67,13 @@ void main() {
       'package_detail': {
         'product_id': '249',
         'product_name': '办公移动网_100M_月',
+        'product_name_en': 'Office mobile 100M',
+        'product_name_my': 'ရုံးမိုဘိုင်း 100M',
+        'product_name_zh': '办公移动网_100M_月',
         'product_line': '移动网_办公',
+        'product_line_en': 'Office mobile',
+        'product_line_my': 'ရုံးမိုဘိုင်း',
+        'product_line_zh': '移动网_办公',
         'product_speed': '100M',
         'product_price': 2000,
         'installation_fee': 500,
@@ -193,6 +209,8 @@ void main() {
         requests.add(options);
         return _jsonResponse(
           '{"ErrCode":0,"result":[{"productID":"249","productName":"办公移动网_100M_月",'
+          '"productNameEn":"Office mobile 100M",'
+          '"productNameMy":"ရုံးမိုဘိုင်း 100M","productNameZh":"办公移动网_100M_月",'
           '"productPrice":2000.0,"monthCycle":1,"monthCycleUnit":"月",'
           '"productLine":"移动网_办公","productLineEn":"Office mobile",'
           '"productLineMy":"ရုံးမိုဘိုင်း","productLineZh":"移动网_办公",'
@@ -205,6 +223,7 @@ void main() {
 
     expect(options.single.productId, '249');
     expect(options.single.productName, '办公移动网_100M_月');
+    expect(options.single.nameLabelFor('my'), 'ရုံးမိုဘိုင်း 100M');
     expect(options.single.productSpeed, '100M');
     expect(options.single.productLine, '移动网_办公');
     expect(options.single.lineLabelFor('my'), 'ရုံးမိုဘိုင်း');

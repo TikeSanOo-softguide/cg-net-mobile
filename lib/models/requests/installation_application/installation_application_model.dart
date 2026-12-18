@@ -137,6 +137,56 @@ class InstallationApplicationModel {
         'status': status,
       };
 
+  String productNameFor(String locale) => _localizedDetailValue(
+        locale,
+        keyPrefix: 'product_name',
+        camelPrefix: 'productName',
+        fallback: productName ?? '',
+      );
+
+  String productLineFor(String locale) => _localizedDetailValue(
+        locale,
+        keyPrefix: 'product_line',
+        camelPrefix: 'productLine',
+        fallback: packageDetail?['product_line']?.toString() ??
+            packageDetail?['productLine']?.toString() ??
+            '',
+      );
+
+  String _localizedDetailValue(
+    String locale, {
+    required String keyPrefix,
+    required String camelPrefix,
+    required String fallback,
+  }) {
+    final detail = packageDetail;
+    if (detail == null) return fallback.trim();
+
+    final code = locale.trim().toLowerCase();
+    final snakeKey = switch (code) {
+      'my' => '${keyPrefix}_my',
+      'zh' => '${keyPrefix}_zh',
+      _ => '${keyPrefix}_en',
+    };
+    final camelKey = switch (code) {
+      'my' => '${camelPrefix}My',
+      'zh' => '${camelPrefix}Zh',
+      _ => '${camelPrefix}En',
+    };
+
+    final localized =
+        detail[snakeKey]?.toString().trim() ??
+        detail[camelKey]?.toString().trim() ??
+        '';
+    if (localized.isNotEmpty) return localized;
+
+    final base = detail[keyPrefix]?.toString().trim() ??
+        detail[camelPrefix]?.toString().trim() ??
+        '';
+    if (base.isNotEmpty) return base;
+    return fallback.trim();
+  }
+
   static String? _decimalString(double? value, int places) {
     if (value == null) return null;
     return value.toStringAsFixed(places);
@@ -170,6 +220,7 @@ class InstallationApplicationOption {
     required this.productName,
     this.productSpeed,
     this.productLine = '',
+    this.localizedName,
     this.localizedLine,
     this.productPrice = 0,
     this.monthCycle = 1,
@@ -181,6 +232,7 @@ class InstallationApplicationOption {
   final String productName;
   final String? productSpeed;
   final String productLine;
+  final Map<String, String>? localizedName;
   final Map<String, String>? localizedLine;
   final double productPrice;
   final int monthCycle;
@@ -222,10 +274,16 @@ class InstallationApplicationOption {
       productSpeed:
           trimmedSpeed == null || trimmedSpeed.isEmpty ? null : trimmedSpeed,
       productLine: productLine,
+      localizedName: _localizedCatalogMap(
+        en: json['productNameEn'] ?? json['product_name_en'],
+        my: json['productNameMy'] ?? json['product_name_my'],
+        zh: json['productNameZh'] ?? json['product_name_zh'],
+        fallback: productName,
+      ),
       localizedLine: _localizedCatalogMap(
-        en: json['productLineEn'],
-        my: json['productLineMy'],
-        zh: json['productLineZh'],
+        en: json['productLineEn'] ?? json['product_line_en'],
+        my: json['productLineMy'] ?? json['product_line_my'],
+        zh: json['productLineZh'] ?? json['product_line_zh'],
         fallback: productLine,
       ),
       productPrice: InstallationApplicationModel._toDouble(
@@ -244,18 +302,27 @@ class InstallationApplicationOption {
 
   double get totalInitialPayment => productPrice + installationFee;
 
-  String lineLabelFor(String locale) {
-    final values = localizedLine;
-    if (values == null || values.isEmpty) return productLine;
-    final code = locale.trim().toLowerCase();
-    final direct = values[code]?.trim();
-    if (direct != null && direct.isNotEmpty) return direct;
-    for (final key in ['en', 'zh', 'my']) {
-      final value = values[key]?.trim();
-      if (value != null && value.isNotEmpty) return value;
-    }
-    return productLine;
+  String nameLabelFor(String locale) =>
+      _labelForLocale(localizedName, locale, productName);
+
+  String lineLabelFor(String locale) =>
+      _labelForLocale(localizedLine, locale, productLine);
+}
+
+String _labelForLocale(
+  Map<String, String>? values,
+  String locale,
+  String fallback,
+) {
+  if (values == null || values.isEmpty) return fallback;
+  final code = locale.trim().toLowerCase();
+  final direct = values[code]?.trim();
+  if (direct != null && direct.isNotEmpty) return direct;
+  for (final key in ['en', 'zh', 'my']) {
+    final value = values[key]?.trim();
+    if (value != null && value.isNotEmpty) return value;
   }
+  return fallback;
 }
 
 Map<String, String>? _localizedCatalogMap({

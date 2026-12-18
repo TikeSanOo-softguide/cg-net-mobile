@@ -222,6 +222,7 @@ class UserProfileModel {
     this.address = '',
     this.area = '',
     this.onlineStatus = '',
+    this.productId = '',
     this.productLine = '',
     this.productLineEn = '',
     this.productLineMy = '',
@@ -251,6 +252,9 @@ class UserProfileModel {
   final String onlineStatus;
   final String address;
   final String area;
+
+  /// Broadband account `productID` from profile `data.account`.
+  final String productId;
   final String productLine;
   final String productLineEn;
   final String productLineMy;
@@ -395,6 +399,9 @@ class UserProfileModel {
       address: accountData['address']?.toString() ?? '',
       area: accountData['area']?.toString() ?? '',
       onlineStatus: accountData['onlineStatus']?.toString() ?? '',
+      productId: accountData['productID']?.toString() ??
+          accountData['product_id']?.toString() ??
+          '',
       productLine: accountData['productLine']?.toString() ?? '',
       productLineEn: accountData['productLineEn']?.toString() ?? '',
       productLineMy: accountData['productLineMy']?.toString() ?? '',
@@ -426,6 +433,7 @@ class UserProfileModel {
     String? address,
     String? area,
     String? onlineStatus,
+    String? productId,
     String? productLine,
     String? productLineEn,
     String? productLineMy,
@@ -453,6 +461,7 @@ class UserProfileModel {
       accountPhone: accountPhone ?? this.accountPhone,
       accountStatus: accountStatus ?? this.accountStatus,
       onlineStatus: onlineStatus ?? this.onlineStatus,
+      productId: productId ?? this.productId,
       productLine: productLine ?? this.productLine,
       productLineEn: productLineEn ?? this.productLineEn,
       productLineMy: productLineMy ?? this.productLineMy,

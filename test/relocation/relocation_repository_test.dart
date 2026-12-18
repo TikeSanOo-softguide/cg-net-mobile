@@ -155,17 +155,43 @@ void main() {
     expect(model.broadbandAccountNumber, isNull);
     expect(model.preferredDate, isNull);
     expect(model.details, isNull);
+    expect(model.latitude, isNull);
     expect(model.toJson(), {
       'user_id': 8,
-      'broadband_account_number': null,
       'current_address': 'Old address',
       'new_address': 'New address',
-      'preferred_date': null,
       'contact_name': 'Alex Example',
       'contact_phone': '09977456789',
-      'details': null,
       'status': 'under_review',
     });
+  });
+
+  test('parses and serializes optional relocation location fields', () {
+    final model = RelocationRequestModel.fromJson({
+      'id': 13,
+      'user_id': 8,
+      'current_address': 'Old address',
+      'new_address': 'New address',
+      'contact_name': 'Alex Example',
+      'contact_phone': '09977456789',
+      'latitude': 16.8661123,
+      'longitude': 96.1951123,
+      'accuracy': 12.5,
+      'location_source': 'custom',
+      'location_description': 'Near the market gate',
+      'status': 'under_review',
+    });
+
+    expect(model.latitude, 16.8661123);
+    expect(model.longitude, 96.1951123);
+    expect(model.accuracyMeters, 12.5);
+    expect(model.locationSource, 'custom');
+    expect(model.locationDescription, 'Near the market gate');
+    expect(model.toJson()['latitude'], '16.8661123');
+    expect(model.toJson()['longitude'], '96.1951123');
+    expect(model.toJson()['accuracy'], '12.50');
+    expect(model.toJson()['location_source'], 'custom');
+    expect(model.toJson()['location_description'], 'Near the market gate');
   });
 
   test('uses the relocation API routes and request payload', () async {

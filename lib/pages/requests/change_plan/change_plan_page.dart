@@ -517,13 +517,17 @@ String _packageLabel(Map<String, dynamic> detail, String locale) {
   final speed = detail['speed'] is Map
       ? (detail['speed'] as Map)['mbps']?.toString()
       : null;
+  final endTime = detail['end_time']?.toString().trim() ?? '';
   final months = detail['term'] is Map
       ? (detail['term'] as Map)['months']?.toString()
       : null;
+  final endLabel =
+      endTime.isNotEmpty ? formatReceiptDateTimeText(endTime) : '';
   final parts = [
     if (network.trim().isNotEmpty) network.trim(),
     if (speed != null && speed.isNotEmpty) '${speed}M',
-    if (months != null && months.isNotEmpty) '${months}mo',
+    if (endLabel.isNotEmpty && endLabel != '—') endLabel,
+    if (endLabel.isEmpty && months != null && months.isNotEmpty) '${months}mo',
   ];
   return parts.join(' · ');
 }

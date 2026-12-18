@@ -22,7 +22,10 @@ import '../../../data/requests/relocation/relocation_repository.dart';
 import '../../../models/requests/relocation/relocation_request_model.dart';
 import '../../../models/user_model/user_model.dart';
 import '../../profile/profile/profile_controller.dart';
+import '../installation_application/installation_current_location.dart';
+import '../installation_application/installation_request_draft.dart';
 import 'relocation_controller.dart';
+import 'relocation_location_fields.dart';
 
 class RelocationFormPage extends ConsumerStatefulWidget {
   const RelocationFormPage({super.key, this.request});
@@ -55,8 +58,10 @@ class _RelocationFormPageState extends ConsumerState<RelocationFormPage>
   DateTime? _preferredDate;
   AutovalidateMode _autovalidateMode = AutovalidateMode.disabled;
   bool _submitting = false;
+  bool _locationBlocksSubmit = false;
   String? _accountGapError;
   String? _addressGapError;
+  RelocationLocationValue? _location;
 
   @override
   void initState() {
@@ -85,6 +90,19 @@ class _RelocationFormPageState extends ConsumerState<RelocationFormPage>
     _detailsController = TextEditingController(text: request?.details ?? '');
     _preferredDate = request?.preferredDate;
     _preferredDateController = TextEditingController();
+    if (request?.latitude != null && request?.longitude != null) {
+      final source = request!.locationSource == 'custom'
+          ? InstallationLocationSource.custom
+          : InstallationLocationSource.current;
+      _location = RelocationLocationValue(
+        latitude: request.latitude!,
+        longitude: request.longitude!,
+        source: source,
+        accuracyMeters: request.accuracyMeters,
+        capturedAt: request.capturedAt,
+        description: request.locationDescription,
+      );
+    }
   }
 
   @override
@@ -141,7 +159,7 @@ class _RelocationFormPageState extends ConsumerState<RelocationFormPage>
   }
 
   Future<void> _submit() async {
-    if (_submitting) return;
+    if (_submitting || _locationBlocksSubmit) return;
     final profile = ref.read(profileControllerProvider);
     final accountGap = profile.accountNumber.isNotEmpty
         ? _accountError(_accountController.text)
@@ -164,6 +182,7 @@ class _RelocationFormPageState extends ConsumerState<RelocationFormPage>
       _addressGapError = null;
     });
 
+    final location = _location;
     final request = RelocationRequestModel(
       id: widget.request?.id ?? '',
       userId: widget.request?.userId ?? int.tryParse(profile.id) ?? 0,
@@ -178,6 +197,14 @@ class _RelocationFormPageState extends ConsumerState<RelocationFormPage>
       details: _detailsController.text.trim().isEmpty
           ? null
           : _detailsController.text.trim(),
+      latitude: location?.latitude,
+      longitude: location?.longitude,
+      accuracyMeters: location?.accuracyMeters,
+      capturedAt: location?.capturedAt,
+      locationSource: location?.source.name,
+      locationDescription: location == null
+          ? null
+          : installationLocationLabelForSubmit(location.description ?? ''),
       status: widget.request?.status ?? 'under_review',
     );
 
@@ -387,6 +414,16 @@ class _RelocationFormPageState extends ConsumerState<RelocationFormPage>
                                 key: _newAddressFieldKey,
                               ),
                             ),
+                            const SizedBox(height: AppStyle.spaceLg),
+                            RelocationLocationFields(
+                              initial: _location,
+                              onChanged: (value) =>
+                                  setState(() => _location = value),
+                              onBlocksSubmitChanged: (blocks) {
+                                if (_locationBlocksSubmit == blocks) return;
+                                setState(() => _locationBlocksSubmit = blocks);
+                              },
+                            ),
                             const SizedBox(height: AppStyle.spaceXs),
                             AppInput(
                               controller: _preferredDateController,
@@ -459,7 +496,9 @@ class _RelocationFormPageState extends ConsumerState<RelocationFormPage>
                   padding: const EdgeInsets.fromLTRB(20, 12, 20, 16),
                   child: AppButton(
                     label: 'common.submit'.tr(),
-                    onPressed: isSubmitting ? null : _submit,
+                    onPressed: (isSubmitting || _locationBlocksSubmit)
+                        ? null
+                        : _submit,
                   ),
                 ),
               ),

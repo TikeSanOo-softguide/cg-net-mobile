@@ -9,17 +9,49 @@ import 'package:dio/dio.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
-  test('current package details include monthly term fields', () {
+  test('current package details include end_time from account', () {
     final profile = UserProfileModel.fromJson({
       'data': {
-        'account': {'productName': 'CG-NET_20M_月'},
+        'account': {
+          'productName': 'CG-NET_20M_月',
+          'endtime': '2026-12-31 23:59:59',
+        },
       },
     });
 
-    expect(
-      ChangePlanRequestModel.currentDetailFrom(profile)['term'],
-      {'months': 1, 'cycle': 1, 'cycle_unit': '月'},
-    );
+    final detail = ChangePlanRequestModel.currentDetailFrom(profile);
+    expect(detail['end_time'], '2026-12-31 23:59:59');
+    expect(detail.containsKey('term'), isFalse);
+  });
+
+  test('profile account productID is used to exclude the current package', () {
+    final profile = UserProfileModel.fromJson({
+      'data': {
+        'account': {
+          'productID': 218,
+          'productName': '村_缅甸网_10M_月',
+        },
+      },
+    });
+    final options = [
+      const InstallationApplicationOption(
+        productId: '218',
+        productName: 'Current plan',
+        productLine: '缅甸网_村',
+      ),
+      const InstallationApplicationOption(
+        productId: '249',
+        productName: 'Other plan',
+        productLine: '缅甸网_村',
+      ),
+    ];
+    final currentProductId = profile.productId.trim();
+    final filtered = options
+        .where((product) => product.productId.trim() != currentProductId)
+        .toList(growable: false);
+
+    expect(profile.productId, '218');
+    expect(filtered.map((item) => item.productId), ['249']);
   });
 
   test('current package details come from the broadband account', () {
@@ -30,6 +62,7 @@ void main() {
           'productLine': '缅甸网_村',
           'productSpeed': '10M',
           'productPrice': 128,
+          'endtime': '2026-06-01 00:00:00',
         },
         'packages': [
           {
@@ -55,7 +88,8 @@ void main() {
     });
     expect(detail['speed'], {'mbps': 10});
     expect(detail['price'], 128);
-    expect(detail['term'], {'months': 1, 'cycle': 1, 'cycle_unit': '月'});
+    expect(detail['end_time'], '2026-06-01 00:00:00');
+    expect(detail.containsKey('term'), isFalse);
   });
 
   test('current package detail preserves localized network names', () {

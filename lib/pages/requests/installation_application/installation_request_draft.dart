@@ -326,7 +326,11 @@ class InstallationRequestDraftNotifier
   }
 
   void clearLocation() {
-    state = state.copyWith(clearLocation: true, locationLabel: '');
+    state = state.copyWith(
+      clearLocation: true,
+      clearLocationSource: true,
+      locationLabel: '',
+    );
   }
 
   void setQuantity(int quantity) {

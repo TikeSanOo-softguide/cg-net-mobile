@@ -114,7 +114,7 @@ class ChangePlanRequestModel {
       RegExp(r'\d+').firstMatch(profile.productSpeed)?.group(0) ?? '',
     );
     final price = num.tryParse(profile.productPrice.trim()) ?? 0;
-    final termMonths = accountTermMonths(profile.productName);
+    final endTime = profile.endTime.trim();
 
     return {
       'price': price,
@@ -125,25 +125,8 @@ class ChangePlanRequestModel {
           'zh': networkZh.isNotEmpty ? networkZh : network,
         },
       if (speed != null) 'speed': {'mbps': speed},
-      if (termMonths != null)
-        'term': {
-          'months': termMonths,
-          'cycle': termMonths,
-          'cycle_unit': '月',
-        },
+      if (endTime.isNotEmpty) 'end_time': endTime,
     };
-  }
-
-  static int? accountTermMonths(String productName) {
-    final name = productName.toLowerCase();
-    final numericMonths = RegExp(
-      r'(\d+)\s*(?:个月|月|months?|mos?|mo)',
-    ).firstMatch(name);
-    if (numericMonths != null) {
-      return int.tryParse(numericMonths.group(1)!);
-    }
-    if (name.contains('月') || name.contains('monthly')) return 1;
-    return null;
   }
 
   static Map<String, dynamic> newDetailFrom(

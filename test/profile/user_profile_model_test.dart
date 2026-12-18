@@ -64,6 +64,7 @@ void main() {
     expect(profile.serviceType, 'FTTH');
     expect(profile.address, 'Moengla');
     expect(profile.area, '勐拉区');
+    expect(profile.productId, '218');
     expect(profile.productName, '村_缅甸网_10M_月');
     expect(profile.productLine, '缅甸网_村');
     expect(profile.productSpeed, '10M');

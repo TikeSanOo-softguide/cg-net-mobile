@@ -288,6 +288,8 @@ class _AppInputState extends State<AppInput> {
               maxLines: widget.obscureText ? 1 : widget.maxLines,
               enabled: widget.enabled,
               readOnly: widget.readOnly,
+              showCursor: !widget.readOnly,
+              enableInteractiveSelection: !widget.readOnly,
               inputFormatters: widget.inputFormatters,
               autofocus: widget.autofocus,
               autofillHints: widget.autofillHints,

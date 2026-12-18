@@ -51,29 +51,56 @@ class _BindBroadbandPageState extends ConsumerState<BindBroadbandPage> {
     Future.microtask(_loadAccountDetails);
   }
 
-  Future<void> _loadAccountDetails({bool showSkeleton = true}) async {
-    if (mounted) {
-      final bound = ref.read(boundBroadbandProvider);
-      setState(() {
-        _loadingBoundDetails = showSkeleton && bound != null;
-        if (showSkeleton) _boundDetailsUnavailable = false;
-      });
-    }
-
-    try {
-      await ref.read(profileControllerProvider.notifier).fetchProfile();
-    } catch (_) {
-      // ProfileController keeps the last known profile when refresh fails.
-    }
+  Future<void> _loadAccountDetails() async {
+    final bound = ref.read(boundBroadbandProvider);
     if (!mounted) return;
 
-    final bound = ref.read(boundBroadbandProvider);
-    final profile = ref.read(profileControllerProvider);
+    if (bound == null) {
+      setState(() {
+        _loadingBoundDetails = false;
+        _boundDetailsUnavailable = false;
+      });
+      return;
+    }
+
     setState(() {
-      _loadingBoundDetails = false;
-      _boundDetailsUnavailable = bound != null &&
-          profile.accountNumber.trim() != bound.account.trim();
+      _loadingBoundDetails = true;
+      _boundDetailsUnavailable = false;
     });
+
+    try {
+      final user = await ref.read(profileRepositoryProvider).fetchProfile();
+      if (!mounted) return;
+
+      await ref.read(profileControllerProvider.notifier).updateProfile(user);
+      _syncBoundFromProfile(user);
+      ref.invalidate(cachedUserProfileProvider);
+
+      // Fresh profile only — never keep showing a cached detail card.
+      setState(() {
+        _loadingBoundDetails = false;
+        _boundDetailsUnavailable = false;
+      });
+    } catch (_) {
+      if (!mounted) return;
+      setState(() {
+        _loadingBoundDetails = false;
+        _boundDetailsUnavailable = true;
+      });
+    }
+  }
+
+  void _syncBoundFromProfile(UserProfileModel profile) {
+    final account = profile.accountNumber.trim();
+    final serviceType = profile.serviceType?.trim();
+    if (account.isEmpty || serviceType == null || serviceType.isEmpty) {
+      ref.read(boundBroadbandProvider.notifier).state = null;
+      return;
+    }
+    ref.read(boundBroadbandProvider.notifier).state = BoundBroadband(
+      account: account,
+      serviceType: serviceType,
+    );
   }
 
   @override
@@ -489,7 +516,7 @@ class _BindBroadbandPageState extends ConsumerState<BindBroadbandPage> {
       ),
       showBack: true,
       body: AppRefreshIndicator(
-        onRefresh: () => _loadAccountDetails(showSkeleton: false),
+        onRefresh: _loadAccountDetails,
         child: ListView(
           physics: const AlwaysScrollableScrollPhysics(),
           padding: const EdgeInsets.fromLTRB(16, 16, 16, 24),
@@ -719,6 +746,12 @@ class _BoundAccountCard extends StatelessWidget {
     final productSpeed = profile.productSpeed.trim().isNotEmpty
         ? '${profile.productSpeed.trim().replaceAll(RegExp(r'M$', caseSensitive: false), '')} Mbps'
         : '';
+    final parsedPrice = num.tryParse(profile.productPrice.trim());
+    final productPriceLabel = parsedPrice == null
+        ? (profile.productPrice.trim().isEmpty
+            ? ''
+            : '${profile.productPrice.trim()} Pts')
+        : '${NumberFormat('#,##0.0', 'en').format(parsedPrice)} Pts';
 
     return AppCard(
       elevated: false,
@@ -788,10 +821,10 @@ class _BoundAccountCard extends StatelessWidget {
                   label: context.tr('broadband.duration'),
                   value: duration.trim(),
                 ),
-                if (profile.productPrice.trim().isNotEmpty)
+                if (productPriceLabel.isNotEmpty)
                   _DetailRow(
                     label: context.tr('broadband.detail_price'),
-                    value: '${profile.productPrice.trim()} Pts',
+                    value: productPriceLabel,
                   ),
                 if (profile.endTime.trim().isNotEmpty)
                   _DetailRow(

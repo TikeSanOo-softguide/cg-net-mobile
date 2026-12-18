@@ -463,7 +463,7 @@ class _InstallationApplicationCardState
       ),
       RequestDetailLine(
         label: 'requests.package'.tr(),
-        value: request.productName ?? '',
+        value: request.productNameFor(context.locale.languageCode),
       ),
       RequestDetailLine(
         label: 'installationApplication.quantity'.tr(),
@@ -471,7 +471,7 @@ class _InstallationApplicationCardState
       ),
       RequestDetailLine(
         label: 'installationApplication.network_provider'.tr(),
-        value: _requestProductLineLabel(detail, context.locale.languageCode),
+        value: request.productLineFor(context.locale.languageCode),
       ),
       RequestDetailLine(
         label: 'installationApplication.internet_speed'.tr(),
@@ -524,16 +524,6 @@ class _InstallationApplicationCardState
   }
 }
 
-String _requestProductLineLabel(Map<String, dynamic>? detail, String locale) {
-  if (detail == null) return '';
-  final normalizedLocale = locale.trim().toLowerCase();
-  final localized =
-      detail['product_line_${normalizedLocale}']?.toString().trim();
-  return localized == null || localized.isEmpty
-      ? detail['product_line']?.toString() ?? ''
-      : localized;
-}
-
 String _serviceLabel(String? type) {
   if (type == null || type.trim().isEmpty) return '';
   if (type == 'CG') return 'installationApplication.cg_router'.tr();
@@ -569,5 +559,5 @@ String _pointsLabel(Object? value) {
   if (value == null) return '';
   final amount = value is num ? value.toDouble() : double.tryParse('$value');
   if (amount == null) return '';
-  return '${NumberFormat('#,##0').format(amount)} ${'topup.pts'.tr()}';
+  return '${NumberFormat('#,##0.0', 'en').format(amount)} ${'topup.pts'.tr()}';
 }
