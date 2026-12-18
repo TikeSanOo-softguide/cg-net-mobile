@@ -59,6 +59,11 @@ void main() {
       productId: '1',
       productName: 'fiber_100M',
       productLine: 'fiber',
+      localizedName: {
+        'en': 'Fiber 100M',
+        'my': 'ဖိုင်ဘာ 100M',
+        'zh': '光纤_100M',
+      },
       localizedLine: {
         'en': 'Fiber',
         'my': 'ဖိုင်ဘာ',
@@ -71,6 +76,7 @@ void main() {
 
     expect(availableProviderLines([fiber]), ['fiber']);
     expect(providerLineLabel([fiber], 'fiber', 'my'), 'ဖိုင်ဘာ');
+    expect(fiber.nameLabelFor('my'), 'ဖိုင်ဘာ 100M');
     expect(
       matchedProduct(
         products: [fiber],

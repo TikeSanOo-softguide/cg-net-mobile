@@ -10,6 +10,12 @@ class RelocationRequestModel {
     required this.contactPhone,
     this.preferredDate,
     this.details,
+    this.latitude,
+    this.longitude,
+    this.accuracyMeters,
+    this.capturedAt,
+    this.locationSource,
+    this.locationDescription,
     this.status = 'under_review',
     this.createdAt,
     this.updatedAt,
@@ -25,6 +31,12 @@ class RelocationRequestModel {
   final String contactName;
   final String contactPhone;
   final String? details;
+  final double? latitude;
+  final double? longitude;
+  final double? accuracyMeters;
+  final DateTime? capturedAt;
+  final String? locationSource;
+  final String? locationDescription;
   final String status;
   final DateTime? createdAt;
   final DateTime? updatedAt;
@@ -46,6 +58,12 @@ class RelocationRequestModel {
       contactName: data['contact_name']?.toString() ?? '',
       contactPhone: data['contact_phone']?.toString() ?? '',
       details: data['details']?.toString(),
+      latitude: _toNullableDouble(data['latitude']),
+      longitude: _toNullableDouble(data['longitude']),
+      accuracyMeters: _toNullableDouble(data['accuracy']),
+      capturedAt: DateTime.tryParse(data['captured_at']?.toString() ?? ''),
+      locationSource: data['location_source']?.toString(),
+      locationDescription: data['location_description']?.toString(),
       status: data['status']?.toString() ?? 'under_review',
       createdAt: DateTime.tryParse(data['created_at']?.toString() ?? ''),
       updatedAt: DateTime.tryParse(data['updated_at']?.toString() ?? ''),
@@ -64,28 +82,59 @@ class RelocationRequestModel {
       contactPhone: contactPhone,
       preferredDate: preferredDate,
       details: details,
+      latitude: latitude,
+      longitude: longitude,
+      accuracyMeters: accuracyMeters,
+      capturedAt: capturedAt,
+      locationSource: locationSource,
+      locationDescription: locationDescription,
       status: status ?? this.status,
       createdAt: createdAt,
       updatedAt: updatedAt,
     );
   }
 
-  Map<String, dynamic> toJson() => {
-        'user_id': userId,
-        'broadband_account_number': broadbandAccountNumber,
-        'current_address': currentAddress,
-        'new_address': newAddress,
-        'preferred_date': preferredDate?.toIso8601String().split('T').first,
-        'contact_name': contactName,
-        'contact_phone': contactPhone,
-        'details': details,
-        'status': status,
-      };
+  Map<String, dynamic> toJson() {
+    final payload = <String, dynamic>{
+      'user_id': userId,
+      'broadband_account_number': broadbandAccountNumber,
+      'current_address': currentAddress,
+      'new_address': newAddress,
+      'preferred_date': preferredDate?.toIso8601String().split('T').first,
+      'contact_name': contactName,
+      'contact_phone': contactPhone,
+      'details': details,
+      'status': status,
+      'latitude': _decimalString(latitude, 7),
+      'longitude': _decimalString(longitude, 7),
+      'accuracy': _decimalString(accuracyMeters, 2),
+      'captured_at': capturedAt?.toUtc().toIso8601String(),
+      'location_source': locationSource,
+      'location_description': locationDescription,
+    };
+    payload.removeWhere(
+      (key, value) =>
+          value == null || (value is String && value.trim().isEmpty),
+    );
+    return payload;
+  }
+
+  static String? _decimalString(double? value, int places) {
+    if (value == null) return null;
+    return value.toStringAsFixed(places);
+  }
 
   static int? _toInt(Object? value) {
     if (value is int) return value;
     if (value is num) return value.round();
     if (value is String) return int.tryParse(value);
+    return null;
+  }
+
+  static double? _toNullableDouble(Object? value) {
+    if (value is double) return value;
+    if (value is num) return value.toDouble();
+    if (value is String) return double.tryParse(value);
     return null;
   }
 }

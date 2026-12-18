@@ -2,7 +2,6 @@ Home quick-action icons — Flaticon sources, secondary accent colors.
 
 Sources:
 - top_up: plus_10024212 — https://www.flaticon.com/free-icon/plus_10024212
-- payment: cashback_7412808 — https://www.flaticon.com/free-icon/cashback_7412808
 - history: medical-record_9450510 — https://www.flaticon.com/free-icon/medical-record_9450510
 - bind: wifi-router_2876838 — https://www.flaticon.com/free-icon/wifi-router_2876838
 - package: all-inclusive_17209043 — https://www.flaticon.com/free-icon/all-inclusive_17209043
@@ -13,5 +12,5 @@ Sources:
 - top_up_history: price-up_10929064 — https://www.flaticon.com/free-icon/price-up_10929064
 
 Icons by Flaticon authors — https://www.flaticon.com
-Recolored: top up #0100CA, payment #FFD51E, history #7C3AED, package #DA3D20, bill #0E9F8A, refund #FFD51E, review #F57C00, fail #DC2626, processing #0288D1.
+Recolored: top up #0100CA, history #7C3AED, package #DA3D20, bill #0E9F8A, refund #FFD51E, review #F57C00, fail #DC2626, processing #0288D1.
 Soft chips behind icons match each accent; bill chip `#E6F5F2`.

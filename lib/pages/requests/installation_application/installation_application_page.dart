@@ -380,7 +380,7 @@ List<Widget> _requestCards(
   return [
     for (var i = 0; i < requests.length; i++) ...[
       cardFor(requests[i]),
-      if (i != requests.length - 1) const SizedBox(height: 8),
+      if (i != requests.length - 1) const SizedBox(height: 2),
     ],
   ];
 }
@@ -463,7 +463,7 @@ class _InstallationApplicationCardState
       ),
       RequestDetailLine(
         label: 'requests.package'.tr(),
-        value: request.productName ?? '',
+        value: request.productNameFor(context.locale.languageCode),
       ),
       RequestDetailLine(
         label: 'installationApplication.quantity'.tr(),
@@ -471,7 +471,7 @@ class _InstallationApplicationCardState
       ),
       RequestDetailLine(
         label: 'installationApplication.network_provider'.tr(),
-        value: detail?['product_line']?.toString() ?? '',
+        value: request.productLineFor(context.locale.languageCode),
       ),
       RequestDetailLine(
         label: 'installationApplication.internet_speed'.tr(),
@@ -559,5 +559,5 @@ String _pointsLabel(Object? value) {
   if (value == null) return '';
   final amount = value is num ? value.toDouble() : double.tryParse('$value');
   if (amount == null) return '';
-  return '${NumberFormat('#,##0').format(amount)} ${'topup.pts'.tr()}';
+  return '${NumberFormat('#,##0.0', 'en').format(amount)} ${'topup.pts'.tr()}';
 }

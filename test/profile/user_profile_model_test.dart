@@ -2,6 +2,30 @@ import 'package:cg_net_mobile/models/user_model/user_model.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
+  test('selects localized broadband product names and lines by locale', () {
+    final profile = UserProfileModel.fromJson({
+      'data': {
+        'account': {
+          'productName': '原始套餐',
+          'productNameEn': 'Original plan',
+          'productNameMy': 'မူရင်းအစီအစဉ်',
+          'productNameZh': '原始套餐',
+          'productLine': '原始网络',
+          'productLineEn': 'Original network',
+          'productLineMy': 'မူရင်းကွန်ရက်',
+          'productLineZh': '原始网络',
+        },
+      },
+    });
+
+    expect(profile.productNameFor('en'), 'Original plan');
+    expect(profile.productNameFor('my'), 'မူရင်းအစီအစဉ်');
+    expect(profile.productNameFor('zh'), '原始套餐');
+    expect(profile.productLineFor('en'), 'Original network');
+    expect(profile.productLineFor('my'), 'မူရင်းကွန်ရက်');
+    expect(profile.productLineFor('zh'), '原始网络');
+  });
+
   test('parses profile fields from nested account response', () {
     final profile = UserProfileModel.fromJson({
       'data': {
@@ -40,6 +64,7 @@ void main() {
     expect(profile.serviceType, 'FTTH');
     expect(profile.address, 'Moengla');
     expect(profile.area, '勐拉区');
+    expect(profile.productId, '218');
     expect(profile.productName, '村_缅甸网_10M_月');
     expect(profile.productLine, '缅甸网_村');
     expect(profile.productSpeed, '10M');

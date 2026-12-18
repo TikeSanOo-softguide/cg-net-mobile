@@ -8,6 +8,9 @@ void main() {
       expect(isPublicRouteLocation(RoutePaths.login), isTrue);
       expect(isPublicRouteLocation(RoutePaths.loginQa), isTrue);
       expect(isPublicRouteLocation(RoutePaths.terms), isTrue);
+      expect(isPublicRouteLocation(RoutePaths.privacy), isTrue);
+      expect(isAuthOnlyRouteLocation(RoutePaths.terms), isFalse);
+      expect(isAuthOnlyRouteLocation(RoutePaths.privacy), isFalse);
       expect(isPublicRouteLocation(RoutePaths.forceUpdate), isTrue);
       expect(isPublicRouteLocation(RoutePaths.home), isFalse);
     });

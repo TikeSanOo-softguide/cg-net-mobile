@@ -391,7 +391,7 @@ class _ChangeWifiPasswordPageState extends ConsumerState<ChangeWifiPasswordPage>
         AppStyle.listPaddingAboveFab,
       ),
       itemCount: requests.length + (hasError ? 1 : 0),
-      separatorBuilder: (_, __) => const SizedBox(height: 8),
+      separatorBuilder: (_, __) => const SizedBox(height: 2),
       itemBuilder: (context, index) {
         if (hasError && index == 0) {
           return AppCard(

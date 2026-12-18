@@ -1,6 +1,4 @@
-Flaticon free icons (PNG) used under Flaticon license.
-Downloaded for CG-NET package detail feature list.
+Package feature PNGs were removed on 2026-12-15 (unused in Dart).
 
+Previously bundled (Flaticon, retired):
 - feature_check: success_5935059 — https://www.flaticon.com/free-icon/success_5935059
-
-Icons by Flaticon authors — https://www.flaticon.com

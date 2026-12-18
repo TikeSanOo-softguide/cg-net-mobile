@@ -24,7 +24,6 @@ class QuickActionIconChip extends StatelessWidget {
   static const topUpHistoryAsset =
       'assets/images/quick_actions/price_up.png';
   static const historyAsset = 'assets/images/quick_actions/history.png';
-  static const paymentAsset = 'assets/images/quick_actions/payment.png';
   static const bindAsset = 'assets/images/quick_actions/bind.png';
   static const packageAsset = 'assets/images/quick_actions/package.png';
   static const billAsset = 'assets/images/quick_actions/transfer.png';

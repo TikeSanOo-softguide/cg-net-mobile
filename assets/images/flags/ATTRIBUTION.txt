@@ -1,0 +1,5 @@
+Language-picker flags used in production (en.png, my.png, zh.png).
+
+Source URLs and authors were not recorded. Treat as unverified until
+confirmed (possible flag packs / Flaticon / other). Not listed as Flaticon
+on the About screen as a named product.

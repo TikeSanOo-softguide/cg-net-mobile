@@ -662,9 +662,11 @@ Future<void> _openDetail(
   }
 
   if (type == 'wifi_package') {
-    final title = detail.productName.trim().isEmpty
+    final localizedProductName =
+        detail.productNameFor(context.locale.languageCode);
+    final title = localizedProductName.isEmpty
         ? 'history.tab_package'.tr()
-        : detail.productName.trim();
+        : localizedProductName;
     final duration =
         _packageDuration(detail.monthCycle, detail.monthCycleUnit);
     final review = PackageBuyResult.isReviewStatus(status);
@@ -748,9 +750,9 @@ Future<void> _openDetail(
       occurredAt: detail.createdAt,
       remark: detail.remark,
       accountName: detail.accountName,
-      packageType: detail.productLine.trim().isNotEmpty
-          ? detail.productLine
-          : detail.productName,
+      packageType: detail.productLineFor(context.locale.languageCode).isNotEmpty
+          ? detail.productLineFor(context.locale.languageCode)
+          : detail.productNameFor(context.locale.languageCode),
       monthCycle: int.tryParse(detail.monthCycle) ?? 0,
       monthCycleUnit: detail.monthCycleUnit,
       endTime: detail.endTime,

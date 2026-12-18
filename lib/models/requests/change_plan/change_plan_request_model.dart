@@ -47,7 +47,8 @@ class ChangePlanRequestModel {
       ticketNumber: data['ticket_number']?.toString(),
       currentPackageDetail: _map(data['current_package_detail']),
       newPackageDetail: _map(data['new_package_detail']),
-      preferredDate: DateTime.tryParse(data['preferred_date']?.toString() ?? ''),
+      preferredDate:
+          DateTime.tryParse(data['preferred_date']?.toString() ?? ''),
       contactName: data['contact_name']?.toString() ?? '',
       contactPhone: data['contact_phone']?.toString() ?? '',
       note: data['note']?.toString(),
@@ -100,42 +101,39 @@ class ChangePlanRequestModel {
     final line = profile.productLine.trim();
     final name = profile.productName.trim();
     final network = line.isNotEmpty ? line : name;
+    final networkEn = line.isNotEmpty
+        ? profile.productLineEn.trim()
+        : profile.productNameEn.trim();
+    final networkMy = line.isNotEmpty
+        ? profile.productLineMy.trim()
+        : profile.productNameMy.trim();
+    final networkZh = line.isNotEmpty
+        ? profile.productLineZh.trim()
+        : profile.productNameZh.trim();
     final speed = num.tryParse(
       RegExp(r'\d+').firstMatch(profile.productSpeed)?.group(0) ?? '',
     );
     final price = num.tryParse(profile.productPrice.trim()) ?? 0;
-    final termMonths = accountTermMonths(profile.productName);
+    final endTime = profile.endTime.trim();
 
     return {
       'price': price,
       if (network.isNotEmpty)
-        'network_name': {'en': network, 'my': network, 'zh': network},
-      if (speed != null) 'speed': {'mbps': speed},
-      if (termMonths != null)
-        'term': {
-          'months': termMonths,
-          'cycle': termMonths,
-          'cycle_unit': '月',
+        'network_name': {
+          'en': networkEn.isNotEmpty ? networkEn : network,
+          'my': networkMy.isNotEmpty ? networkMy : network,
+          'zh': networkZh.isNotEmpty ? networkZh : network,
         },
+      if (speed != null) 'speed': {'mbps': speed},
+      if (endTime.isNotEmpty) 'end_time': endTime,
     };
-  }
-
-  static int? accountTermMonths(String productName) {
-    final name = productName.toLowerCase();
-    final numericMonths = RegExp(
-      r'(\d+)\s*(?:个月|月|months?|mos?|mo)',
-    ).firstMatch(name);
-    if (numericMonths != null) {
-      return int.tryParse(numericMonths.group(1)!);
-    }
-    if (name.contains('月') || name.contains('monthly')) return 1;
-    return null;
   }
 
   static Map<String, dynamic> newDetailFrom(
     InstallationApplicationOption product,
   ) {
     final line = product.productLine.trim();
+    final localizedLine = product.localizedLine ?? const <String, String>{};
     final speed = int.tryParse(
           RegExp(r'\d+').firstMatch(product.productSpeed ?? '')?.group(0) ?? '',
         ) ??
@@ -144,7 +142,12 @@ class ChangePlanRequestModel {
     return {
       'price': product.productPrice,
       if (line.isNotEmpty)
-        'network_name': {'en': line, 'my': line, 'zh': line},
+        'network_name': {
+          for (final locale in ['en', 'my', 'zh'])
+            locale: localizedLine[locale]?.trim().isNotEmpty == true
+                ? localizedLine[locale]!.trim()
+                : line,
+        },
       if (speed > 0) 'speed': {'mbps': speed},
       'term': {
         if (!isDay && product.monthCycle > 0) 'months': product.monthCycle,

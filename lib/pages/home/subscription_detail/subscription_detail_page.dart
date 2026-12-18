@@ -20,7 +20,11 @@ import '../../../core/network/offline_navigation.dart';
 import '../../../core/theme/app_colors/app_colors.dart';
 import '../../../core/theme/app_style/app_style.dart';
 import '../../../core/theme/app_theme/app_theme.dart';
+import '../../../core/utils/date_time_format.dart';
 import '../../../data/profile/profile_repository.dart';
+import '../../../models/package_model/package_model.dart';
+import '../../package/package_list/package_catalog.dart';
+import '../../package/package_list/package_list_repository.dart';
 
 /// Active plans. Each plan keeps its own expiry and WiFi credentials.
 class SubscriptionDetailPage extends ConsumerStatefulWidget {
@@ -63,9 +67,14 @@ class _SubscriptionDetailPageState
     try {
       final repository = ref.read(profileRepositoryProvider);
       final ids = await repository.fetchCustomerPackageIds();
-      final loaded = await Future.wait(
-        ids.map(repository.fetchPackageCredentials),
-      );
+      final loadedFuture =
+          Future.wait(ids.map(repository.fetchPackageCredentials));
+      final catalogFuture = ref
+          .read(packageListRepositoryProvider)
+          .fetchCatalog(PackageCatalog.cgNet)
+          .catchError((_) => <PackageModel>[]);
+      final loaded = await loadedFuture;
+      final catalog = await catalogFuture;
       if (!mounted) return;
       setState(() {
         _credentials
@@ -80,10 +89,9 @@ class _SubscriptionDetailPageState
             if (item.customerPackageId != null)
               _SubscriptionPlan(
                 id: item.customerPackageId!,
-                title: (item.productName ?? '').trim().isEmpty
-                    ? 'home.my_subscription'.tr()
-                    : item.productName!.trim(),
-                expiry: _expiryLabel(item.expiresAt),
+                productName: item.productName,
+                localizedName: _localizedNameFor(item, catalog),
+                expiry: item.expiresAt,
               ),
         ];
         _pageLoading = false;
@@ -134,11 +142,6 @@ class _SubscriptionDetailPageState
     setState(() {
       if (!_shown.add(key)) _shown.remove(key);
     });
-  }
-
-  String _expiryLabel(DateTime? expiry) {
-    if (expiry == null) return '—';
-    return DateFormat('yyyy.MM.dd HH:mm').format(expiry.toLocal());
   }
 
   @override
@@ -258,13 +261,41 @@ class _SubscriptionDetailPageState
 class _SubscriptionPlan {
   const _SubscriptionPlan({
     required this.id,
-    required this.title,
+    required this.productName,
+    this.localizedName,
     required this.expiry,
   });
 
   final int id;
-  final String title;
-  final String expiry;
+  final String? productName;
+  final Map<String, String>? localizedName;
+  final DateTime? expiry;
+
+  String titleFor(String locale) {
+    final code = locale.trim().toLowerCase();
+    final localized = localizedName?[code]?.trim();
+    if (localized != null && localized.isNotEmpty) return localized;
+    final fallback = productName?.trim() ?? '';
+    return fallback.isEmpty ? 'home.my_subscription'.tr() : fallback;
+  }
+}
+
+Map<String, String>? _localizedNameFor(
+  PackageCredentials credentials,
+  List<PackageModel> catalog,
+) {
+  final productId = credentials.productId?.trim();
+  final productName = credentials.productName?.trim().toLowerCase();
+  for (final product in catalog) {
+    final idMatches = productId != null &&
+        productId.isNotEmpty &&
+        product.id.trim() == productId;
+    final names = product.localizedName?.values ?? const <String>[];
+    final nameMatches = productName != null &&
+        names.any((name) => name.trim().toLowerCase() == productName);
+    if (idMatches || nameMatches) return product.localizedName;
+  }
+  return null;
 }
 
 class _PlanCard extends StatelessWidget {
@@ -288,25 +319,16 @@ class _PlanCard extends StatelessWidget {
   final VoidCallback onToggleUsername;
   final VoidCallback onTogglePassword;
 
-  static DateTime? _parseExpiry(String raw) {
-    final parts = raw.split(' ').first.split(RegExp(r'[.\-/]'));
-    if (parts.length != 3) return null;
-    final year = int.tryParse(parts[0]);
-    final month = int.tryParse(parts[1]);
-    final day = int.tryParse(parts[2]);
-    if (year == null || month == null || day == null) return null;
-    return DateTime(year, month, day);
-  }
-
   static int _daysLeft(DateTime expiry) {
     final now = DateTime.now();
     final today = DateTime(now.year, now.month, now.day);
-    return expiry.difference(today).inDays;
+    final expiryDay = DateTime(expiry.year, expiry.month, expiry.day);
+    return expiryDay.difference(today).inDays;
   }
 
   @override
   Widget build(BuildContext context) {
-    final expiryDate = _parseExpiry(plan.expiry);
+    final expiryDate = plan.expiry?.toLocal();
     final daysLeft = expiryDate == null ? null : _daysLeft(expiryDate);
     final active = daysLeft == null || daysLeft >= 0;
     final remaining = !active
@@ -350,7 +372,7 @@ class _PlanCard extends StatelessWidget {
               const SizedBox(width: 8),
               Expanded(
                 child: Text(
-                  plan.title,
+                  plan.titleFor(context.locale.languageCode),
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: AppTheme.english(
@@ -387,7 +409,7 @@ class _PlanCard extends StatelessWidget {
               children: [
                 _DetailLine(
                   label: 'home.valid_until'.tr(),
-                  value: plan.expiry,
+                  value: formatReceiptDateTime(expiryDate),
                 ),
                 const SizedBox(height: 12),
                 _DetailLine(

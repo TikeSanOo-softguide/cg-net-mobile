@@ -138,17 +138,29 @@ class _InstallationApplicationFormPageState
 
   bool get _accuracyBlocksSubmit {
     final meters = _accuracyMeters;
-    if (_locationSource != InstallationLocationSource.current || meters == null) {
+    if (_locationSource != InstallationLocationSource.current ||
+        meters == null) {
       return false;
     }
     return installationAccuracyBand(meters) == InstallationAccuracyBand.retry;
   }
 
+  bool get _hasLocationInput =>
+      _locationSource != null || _selectedLocation != null;
+
   bool get _hasResolvedLocation {
     if (_loadingLocation || _resolvingLocationName) return false;
     if (_selectedLocation == null || _locationFailure != null) return false;
     if (_accuracyBlocksSubmit) return false;
-    return !installationLocationLabelIsPlaceholder(_locationController.text);
+    return true;
+  }
+
+  /// Optional location: empty is fine. Only block a bad/incomplete selection.
+  bool get _locationBlocksContinue {
+    if (!_hasLocationInput) return false;
+    if (_accuracyBlocksSubmit) return true;
+    if (_loadingLocation || _resolvingLocationName) return true;
+    return false;
   }
 
   String? _locationFieldError(String? value) {
@@ -160,15 +172,28 @@ class _InstallationApplicationFormPageState
         namedArgs: {'meters': _accuracyMeters!.round().toString()},
       );
     }
-    if (_locationSource == null) {
-      return 'installationApplication.location_mode_required'.tr();
-    }
+    // Location is optional when nothing was chosen.
+    if (!_hasLocationInput) return null;
     if (_loadingLocation || _resolvingLocationName) return null;
-    if (_selectedLocation == null ||
-        installationLocationLabelIsPlaceholder(value ?? '')) {
+    if (_selectedLocation == null) {
       return 'installationApplication.location_required'.tr();
     }
     return null;
+  }
+
+  void _clearLocationSelection() {
+    ref.read(installationRequestDraftProvider.notifier).clearLocation();
+    setState(() {
+      _locationSource = null;
+      _selectedLocation = null;
+      _accuracyMeters = null;
+      _locationError = null;
+      _locationFailure = null;
+      _locationNameWarning = null;
+      _loadingLocation = false;
+      _resolvingLocationName = false;
+    });
+    _setLocationLabel('');
   }
 
   InstallationApplicationOption? get _matchedProduct => matchedProduct(
@@ -299,12 +324,15 @@ class _InstallationApplicationFormPageState
     }
     if (_step == 2) {
       final valid = _formKey.currentState?.validate() ?? false;
-      if (!valid || !_hasResolvedLocation) {
+      if (!valid || _locationBlocksContinue) {
         setState(
           () => _customerAutovalidate = AutovalidateMode.onUserInteraction,
         );
         _locationFieldKey.currentState?.validate();
         return;
+      }
+      if (!_hasResolvedLocation) {
+        _clearLocationSelection();
       }
       final quantity = int.tryParse(_quantityController.text.trim());
       if (quantity == null || quantity < 1 || quantity > 20) return;
@@ -317,7 +345,9 @@ class _InstallationApplicationFormPageState
       setState(() => _step = 3);
       return;
     }
-    if (!_hasResolvedLocation) return;
+    if (!_hasResolvedLocation) {
+      _clearLocationSelection();
+    }
     final request = ref.read(installationRequestDraftProvider).toRequest();
     try {
       final saved = await LoadingHelper.runWithLoading(
@@ -598,7 +628,7 @@ class _InstallationApplicationFormPageState
   }
 
   String _points(double amount) {
-    return '${NumberFormat('#,##0').format(amount)} ${'topup.pts'.tr()}';
+    return '${NumberFormat('#,##0.0', 'en').format(amount)} ${'topup.pts'.tr()}';
   }
 
   String _periodLabel(int cycle, String unit) {
@@ -652,8 +682,8 @@ class _InstallationApplicationFormPageState
         actionLabel: _step == 3 ? 'common.submit'.tr() : 'common.continue'.tr(),
         actionEnabled: switch (_step) {
           1 => !_loadingOptions && product != null,
-          2 => _hasResolvedLocation,
-          _ => !submitting && _hasResolvedLocation,
+          2 => !_locationBlocksContinue,
+          _ => !submitting && !_locationBlocksContinue,
         },
         onAction: _continue,
         onBack: _goBack,
@@ -827,7 +857,7 @@ class _InstallationApplicationFormPageState
               ),
               const SizedBox(height: AppStyle.spaceSm),
               _SelectedPackageSummary(
-                provider: providerLineOf(product),
+                provider: product.lineLabelFor(context.locale.languageCode),
                 speed: 'installationApplication.speed_mbps'.tr(
                   namedArgs: {
                     'speed': '${productSpeedMbps(product)}',
@@ -850,7 +880,7 @@ class _InstallationApplicationFormPageState
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         _SectionLabel(
-          label: '${'installationApplication.installation_location'.tr()} *',
+          label: 'installationApplication.installation_location'.tr(),
         ),
         const SizedBox(height: AppStyle.spaceSm),
         AppChoiceGrid(
@@ -874,10 +904,11 @@ class _InstallationApplicationFormPageState
           label: 'installationApplication.location_description'.tr(),
           hint: 'installationApplication.location_hint'.tr(),
           prefixIcon: LucideIcons.map_pin,
-          keyboardType: TextInputType.text,
+          keyboardType: TextInputType.none,
           maxLines: 2,
           maxLength: 255,
           readOnly: true,
+          fillColor: AppColors.primarySoft,
           onTap: _onLocationFieldTap,
           validator: _locationFieldError,
         ),
@@ -1009,8 +1040,6 @@ class _InstallationApplicationFormPageState
               },
             ),
             const SizedBox(height: AppStyle.spaceXs),
-            _buildLocationSection(),
-            const SizedBox(height: AppStyle.spaceXs),
             AppInput(
               controller: _addressController,
               formFieldKey: _addressFieldKey,
@@ -1031,6 +1060,8 @@ class _InstallationApplicationFormPageState
                     .setAddress(value);
               },
             ),
+            const SizedBox(height: AppStyle.spaceXs),
+            _buildLocationSection(),
             const SizedBox(height: AppStyle.spaceXs),
             AppInput(
               controller: _noteController,
@@ -1117,25 +1148,32 @@ class _InstallationApplicationFormPageState
               label: 'requests.phone'.tr(),
               value: draft.phone,
             ),
+            _ReviewRow(
+              label: 'requests.address'.tr(),
+              value: draft.address,
+            ),
             if (draft.locationSource != null)
               _ReviewRow(
                 label: 'installationApplication.installation_location'.tr(),
-                value: draft.locationSource == InstallationLocationSource.current
-                    ? 'installationApplication.current_location'.tr()
-                    : 'installationApplication.custom_location'.tr(),
+                value:
+                    draft.locationSource == InstallationLocationSource.current
+                        ? 'installationApplication.current_location'.tr()
+                        : 'installationApplication.custom_location'.tr(),
               ),
             _ReviewRow(
               label: 'installationApplication.location_description'.tr(),
               value: installationLocationLabelForSubmit(draft.locationLabel) ??
                   (draft.latitude == null
                       ? ''
-                      : 'installationApplication.location_name_unavailable'.tr()),
+                      : 'installationApplication.location_name_unavailable'
+                          .tr()),
             ),
             if (draft.locationSource == InstallationLocationSource.current &&
                 draft.accuracyMeters != null)
               _ReviewRow(
                 label: 'installationApplication.location_accuracy'.tr(),
-                value: switch (installationAccuracyBand(draft.accuracyMeters!)) {
+                value:
+                    switch (installationAccuracyBand(draft.accuracyMeters!)) {
                   InstallationAccuracyBand.good =>
                     'installationApplication.location_accuracy_good',
                   InstallationAccuracyBand.warning =>
@@ -1143,16 +1181,12 @@ class _InstallationApplicationFormPageState
                   InstallationAccuracyBand.retry =>
                     'installationApplication.location_accuracy_retry',
                 }
-                    .tr(
+                        .tr(
                   namedArgs: {
                     'meters': draft.accuracyMeters!.round().toString(),
                   },
                 ),
               ),
-            _ReviewRow(
-              label: 'requests.address'.tr(),
-              value: draft.address,
-            ),
             _ReviewRow(
               label: 'installationApplication.quantity'.tr(),
               value: '${draft.quantity}',
@@ -1490,9 +1524,8 @@ class _LocationSourceOption extends StatelessWidget {
                   overflow: TextOverflow.ellipsis,
                   style: AppTheme.body(
                     weight: selected ? FontWeight.w700 : FontWeight.w500,
-                    color: selected
-                        ? AppColors.primary
-                        : AppColors.textSecondary,
+                    color:
+                        selected ? AppColors.primary : AppColors.textSecondary,
                   ).copyWith(
                     fontSize: 13,
                     height: AppTheme.lineHeightMyanmarSafe,

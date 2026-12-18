@@ -187,12 +187,15 @@ String payBillDurationLabel(PayBillQuote quote) {
 }
 
 List<Widget> payBillAccountLines(
+  BuildContext context,
   PayBillQuote quote, {
   bool emphasizeDuration = false,
   bool compact = false,
 }) {
-  final plan = quote.productLine.trim().isNotEmpty
-      ? quote.productLine
+  final localizedProductLine =
+      quote.productLineFor(context.locale.languageCode);
+  final plan = localizedProductLine.isNotEmpty
+      ? localizedProductLine
       : quote.productName;
   return [
     payBillDetailLine(

@@ -187,9 +187,9 @@ class ServiceHistoryPage extends ConsumerWidget {
       occurredAt: detail.createdAt,
       remark: detail.remark,
       accountName: detail.accountName,
-      packageType: detail.productLine.trim().isNotEmpty
-          ? detail.productLine
-          : detail.productName,
+      packageType: detail.productLineFor(context.locale.languageCode).isNotEmpty
+          ? detail.productLineFor(context.locale.languageCode)
+          : detail.productNameFor(context.locale.languageCode),
       monthCycle: int.tryParse(detail.monthCycle) ?? 0,
       monthCycleUnit: detail.monthCycleUnit,
       endTime: detail.endTime,

@@ -17,6 +17,7 @@ class ApiEndpoints {
     'DEV_API_BASE_URL',
     defaultValue: 'https://cg-wallet-backend.chocobot.site:48443/api',
   );
+//  defaultValue: 'https://cg-wallet-backend.chocobot.site:48443/api',
   static const _healthOverride =
       String.fromEnvironment('API_HEALTHCHECK_PATH', defaultValue: '');
 
@@ -80,6 +81,7 @@ class ApiEndpoints {
   static const String promotions = '/web-app/promotions';
   static String promotion(String idOrSlug) => '$promotions/$idOrSlug';
   static const String showrooms = '/offices';
+  static const String socialLinks = '/web-app/social-links';
   static const String updateProfile = '/customer/profile';
   static const String notificationPreferences =
       '/customer/notification-preferences';
@@ -121,6 +123,7 @@ class ApiEndpoints {
   static String cancelInstallationRequest(String requestId) =>
       '${installationApplicationRequest(requestId)}/cancel';
   static const String complaintCreate = '/failure-reports/create';
+  static const String complaintTypes = '/failure-reports/types';
   static const String complaints = '/failure-reports';
   static String complaintDetail(String reportId) => '$complaints/$reportId';
   static String cancelComplaint(String reportId) =>
@@ -130,6 +133,8 @@ class ApiEndpoints {
   static const String chatSelectOption = '/chat/select-option';
   static const String chatNavigate = '/chat/navigate';
   static const String chatSendMessage = '/chat/messages';
+  static String chatRead(String conversationId) =>
+      '/chat/conversations/$conversationId/read';
   static const String chatClose = '/chat/close';
   static const _reverbHostOverride = String.fromEnvironment('REVERB_HOST');
   static const _reverbPortOverride = int.fromEnvironment(

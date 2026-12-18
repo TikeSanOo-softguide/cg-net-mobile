@@ -382,7 +382,7 @@ List<Widget> _relocationCards(
   return [
     for (var index = 0; index < requests.length; index++) ...[
       cardFor(requests[index]),
-      if (index != requests.length - 1) const SizedBox(height: 8),
+      if (index != requests.length - 1) const SizedBox(height: 2),
     ],
   ];
 }
@@ -466,6 +466,9 @@ class _RelocationRequestCardState extends State<_RelocationRequestCard> {
         statusColor: _statusColor,
         ticketNumber: request.ticketNumber,
         createdAt: createdAt,
+        nearestLocation: request.locationDescription,
+        latitude: request.latitude,
+        longitude: request.longitude,
         lines: [
           RequestDetailLine(
             label: 'requests.broadband_account'.tr(),

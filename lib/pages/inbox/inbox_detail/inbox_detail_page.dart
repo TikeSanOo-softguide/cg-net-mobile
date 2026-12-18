@@ -2,11 +2,13 @@ import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_lucide/flutter_lucide.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 
 import '../../../components/app_card/app_card.dart';
 import '../../../components/app_curved_scaffold/app_curved_scaffold.dart';
 import '../../../components/app_refresh_indicator/app_refresh_indicator.dart';
 import '../../../components/inbox_category_icon/inbox_category_icon.dart';
+import '../../../core/router/route_names/route_names.dart';
 import '../../../core/theme/app_colors/app_colors.dart';
 import '../../../core/theme/app_style/app_style.dart';
 import '../../../core/theme/app_theme/app_theme.dart';
@@ -66,17 +68,24 @@ class _InboxDetailPageState extends ConsumerState<InboxDetailPage> {
     final item = message.valueOrNull;
     if (item != null) _markReadIfNeeded(item);
 
-    return AppCurvedScaffold(
-      title: Text('inbox.detail_title'.tr()),
-      showBack: true,
-      body: item != null
-          ? _messageList(context, item, _refresh)
-          : message.isLoading
-              ? const Center(child: CircularProgressIndicator())
-              : _refreshableFill(
-                  onRefresh: _refresh,
-                  child: Center(child: Text('${message.error}')),
-                ),
+    return PopScope<Object?>(
+      canPop: false,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop) context.goNamed(RouteNames.inboxList);
+      },
+      child: AppCurvedScaffold(
+        title: Text('inbox.detail_title'.tr()),
+        showBack: true,
+        onBack: () => context.goNamed(RouteNames.inboxList),
+        body: item != null
+            ? _messageList(context, item, _refresh)
+            : message.isLoading
+                ? const Center(child: CircularProgressIndicator())
+                : _refreshableFill(
+                    onRefresh: _refresh,
+                    child: Center(child: Text('${message.error}')),
+                  ),
+      ),
     );
   }
 

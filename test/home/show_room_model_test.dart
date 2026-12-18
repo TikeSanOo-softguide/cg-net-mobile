@@ -16,6 +16,8 @@ void main() {
         'my': 'ကျိုင်းတုံ',
         'zh': '景栋',
       },
+      'latitude': '12.1213112',
+      'longitude': '156.4445545',
       'phone_numbers': ['09445272854', ' ', '09768937274'],
       'social_links': {
         'telegram': 'https://t.me/example',
@@ -31,6 +33,8 @@ void main() {
       expect(showroom.addressFor('my'), 'ကျိုင်းတုံ');
       expect(showroom.nameFor('mm'), 'ကျိုင်းတုံရုံး');
       expect(showroom.nameFor('fr'), 'Kyaing Tong Office');
+      expect(showroom.latitude, 12.1213112);
+      expect(showroom.longitude, 156.4445545);
     });
 
     test('parses phone numbers and social links', () {
@@ -38,6 +42,17 @@ void main() {
       expect(showroom.socialLinks['telegram'], 'https://t.me/example');
       expect(showroom.socialLinks['wechat'], 'weixin://example');
       expect(showroom.socialLinks['viber'], 'viber://example');
+    });
+
+    test('keeps missing coordinates null', () {
+      final showroom = ShowRoom.fromJson({
+        'id': 1,
+        'latitude': null,
+        'longitude': 'not-a-coordinate',
+      });
+
+      expect(showroom.latitude, isNull);
+      expect(showroom.longitude, isNull);
     });
   });
 }

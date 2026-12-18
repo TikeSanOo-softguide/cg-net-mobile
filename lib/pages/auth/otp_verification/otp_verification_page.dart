@@ -411,8 +411,29 @@ class _OtpVerificationPageState extends ConsumerState<OtpVerificationPage>
     if (!mounted) return;
 
     if (next != null) {
+      if (next.isReviewerPasswordStep) {
+        await OtpSmsConsent.instance.stop();
+        if (!mounted) return;
+        context.goNamed(
+          RouteNames.passwordLogin,
+          queryParameters: {
+            'phone': widget.phone,
+            'verification_token': next.verificationToken!,
+            'is_reviewer': 'true',
+          },
+        );
+        return;
+      }
+
+      final challengeId = next.challengeId;
+      if (challengeId == null) {
+        await OtpSmsConsent.instance.stop();
+        await _showOtpContinuationError();
+        return;
+      }
+
       _clearDigits();
-      setState(() => _challengeId = next.challengeId);
+      setState(() => _challengeId = challengeId);
       _startCountdown(next.resendAfter);
       if (kDebugMode && next.debugOtp != null) {
         ScaffoldMessenger.of(context)

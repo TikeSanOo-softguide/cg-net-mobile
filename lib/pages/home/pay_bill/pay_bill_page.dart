@@ -389,6 +389,9 @@ class _PayBillPageState extends ConsumerState<PayBillPage> {
         final note = paid.remark.trim().isNotEmpty
             ? paid.remark.trim()
             : _remark.text.trim();
+        final locale = context.locale.languageCode;
+        final paidProductLine = paid.productLineFor(locale);
+        final quotedProductLine = _quote?.productLineFor(locale) ?? '';
         final result = PayBillResult.fromPayment(
           status: paid.status,
           amountPoints: paid.amountPoints,
@@ -401,9 +404,11 @@ class _PayBillPageState extends ConsumerState<PayBillPage> {
           occurredAt: paid.createdAt,
           remark: note,
           accountName: paid.customerName,
-          packageType: paid.productLine.trim().isNotEmpty
-              ? paid.productLine
-              : paid.productName,
+          packageType: paidProductLine.isNotEmpty
+              ? paidProductLine
+              : quotedProductLine.isNotEmpty
+                  ? quotedProductLine
+                  : paid.productName,
           monthCycle: paid.monthCycle > 0
               ? paid.monthCycle
               : (_quote?.monthCycle ?? 0),
@@ -1151,7 +1156,7 @@ class _ConfirmCard extends StatelessWidget {
       label: 'home.pay_bill_outstanding'.tr(),
       amount: quote.outstandingAmount,
       children: [
-        ...payBillAccountLines(quote),
+        ...payBillAccountLines(context, quote),
         if (showFavorite)
           GestureDetector(
             behavior: HitTestBehavior.opaque,

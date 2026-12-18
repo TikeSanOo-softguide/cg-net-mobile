@@ -16,6 +16,7 @@ class PackageCredentials {
     required this.password,
     this.customerPackageId,
     this.productName,
+    this.productId,
     this.startsAt,
     this.expiresAt,
   });
@@ -24,6 +25,7 @@ class PackageCredentials {
   final String password;
   final int? customerPackageId;
   final String? productName;
+  final String? productId;
   final DateTime? startsAt;
   final DateTime? expiresAt;
 }
@@ -86,7 +88,8 @@ class ProfileRepository {
     }
   }
 
-  Future<PackageCredentials> fetchPackageCredentials(int customerPackageId) async {
+  Future<PackageCredentials> fetchPackageCredentials(
+      int customerPackageId) async {
     try {
       final response = await _dio.get<dynamic>(
         ApiEndpoints.packageCredentials(customerPackageId),
@@ -108,8 +111,13 @@ class ProfileRepository {
       return PackageCredentials(
         account: credentials['account']?.toString() ?? '',
         password: credentials['password']?.toString() ?? '',
-        customerPackageId: int.tryParse('${payload['customer_package_id'] ?? ''}'),
-        productName: productName == null || productName.isEmpty ? null : productName,
+        customerPackageId:
+            int.tryParse('${payload['customer_package_id'] ?? ''}'),
+        productName:
+            productName == null || productName.isEmpty ? null : productName,
+        productId:
+            (package['product_id'] ?? package['productID'] ?? package['id'])
+                ?.toString(),
         startsAt: DateTime.tryParse('${payload['starts_at'] ?? ''}'),
         expiresAt: DateTime.tryParse('${payload['expires_at'] ?? ''}'),
       );
@@ -161,11 +169,18 @@ class ProfileRepository {
                     'mobile': profile.accountPhone,
                     'account_status': profile.accountStatus,
                     'status': profile.accountStatus,
+                    'productID': profile.productId,
                     'productName': profile.productName,
+                    'productNameEn': profile.productNameEn,
+                    'productNameMy': profile.productNameMy,
+                    'productNameZh': profile.productNameZh,
                     'productPrice': profile.productPrice,
                     'starttime': profile.startTime,
                     'endtime': profile.endTime,
                     'productLine': profile.productLine,
+                    'productLineEn': profile.productLineEn,
+                    'productLineMy': profile.productLineMy,
+                    'productLineZh': profile.productLineZh,
                     'productSpeed': profile.productSpeed,
                     'address': profile.address,
                     'area': profile.area,

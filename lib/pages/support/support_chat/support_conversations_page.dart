@@ -28,18 +28,21 @@ class SupportConversationsPage extends ConsumerStatefulWidget {
 class _SupportConversationsPageState
     extends ConsumerState<SupportConversationsPage> {
   final _searchController = TextEditingController();
+  bool _isFirstLoad = true;
 
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted) {
-        unawaited(
-          ref
-              .read(supportConversationsControllerProvider.notifier)
-              .loadLastMessageTimes(),
-        );
-      }
+      if (!mounted) return;
+      final controller =
+          ref.read(supportConversationsControllerProvider.notifier);
+      unawaited(
+        controller.loadLastMessageTimes().whenComplete(() {
+          if (mounted) setState(() => _isFirstLoad = false);
+        }),
+      );
+      unawaited(controller.startRealtime());
     });
   }
 
@@ -60,13 +63,17 @@ class _SupportConversationsPageState
         type: SupportChatType.bot,
         title: 'support.bot_chat_title',
         preview: 'support.bot_chat_description',
+        lastMessage: state.lastMessages[SupportChatType.bot],
         lastMessageAt: state.lastMessageTimes[SupportChatType.bot],
+        unreadCount: state.unreadCounts[SupportChatType.bot] ?? 0,
       ),
       SupportConversationItem(
         type: SupportChatType.staff,
         title: 'support.staff_chat_title',
         preview: 'support.staff_chat_description',
+        lastMessage: state.lastMessages[SupportChatType.staff],
         lastMessageAt: state.lastMessageTimes[SupportChatType.staff],
+        unreadCount: state.unreadCounts[SupportChatType.staff] ?? 0,
       ),
     ];
     final filteredConversations = state.filterConversations(
@@ -74,7 +81,8 @@ class _SupportConversationsPageState
       localizedSearchText: {
         for (final conversation in conversations)
           conversation.type:
-              '${conversation.title.tr()} ${conversation.preview.tr()}',
+              '${conversation.title.tr()} ${conversation.preview.tr()} '
+                  '${conversation.lastMessage?.text ?? ''}',
       },
     );
 
@@ -92,9 +100,8 @@ class _SupportConversationsPageState
               textInputAction: TextInputAction.search,
               reserveErrorSpace: false,
               compact: true,
-              prefixIcon: _searchController.text.isEmpty
-                  ? LucideIcons.search
-                  : null,
+              prefixIcon:
+                  _searchController.text.isEmpty ? LucideIcons.search : null,
               suffix: _searchController.text.isEmpty
                   ? null
                   : AppInput.iconChip(
@@ -158,7 +165,9 @@ class _SupportConversationsPageState
                       final conversation = filteredConversations[index];
                       return SupportConversationTile(
                         conversation: conversation,
+                        isLoading: _isFirstLoad,
                         onTap: () async {
+                          controller.markViewed(conversation.type);
                           await context.pushNamed(
                             RouteNames.supportNewChat,
                             queryParameters: {

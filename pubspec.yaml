@@ -62,10 +62,7 @@ flutter:
   assets:
     - assets/translations/
     - assets/images/
-    - assets/images/packages/
-    - assets/images/banners/
     - assets/images/services/
-    - assets/images/launch/
     - assets/images/branding/
     - assets/images/flags/
     - assets/images/quick_actions/

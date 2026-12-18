@@ -28,6 +28,34 @@ class ChatRealtimeMessageEvent extends ChatRealtimeEvent {
   final ChatMessageModel message;
 }
 
+class ChatMessageReceipt {
+  const ChatMessageReceipt({
+    required this.id,
+    required this.isRead,
+    required this.readAt,
+  });
+
+  final String id;
+  final bool isRead;
+  final DateTime? readAt;
+}
+
+class ChatRealtimeReceiptsUpdatedEvent extends ChatRealtimeEvent {
+  const ChatRealtimeReceiptsUpdatedEvent({
+    required this.conversationId,
+    required this.messages,
+  });
+
+  final String conversationId;
+  final List<ChatMessageReceipt> messages;
+}
+
+class ChatRealtimeTypingEvent extends ChatRealtimeEvent {
+  const ChatRealtimeTypingEvent({required this.conversationId});
+
+  final String conversationId;
+}
+
 class ChatRealtimeConversationEvent extends ChatRealtimeEvent {
   const ChatRealtimeConversationEvent({
     required this.conversationId,
@@ -80,6 +108,7 @@ abstract interface class ChatRealtimeClient {
   Future<void> unsubscribeUser(String userId);
   Future<void> subscribeConversation(String conversationId);
   Future<void> unsubscribeConversation(String conversationId);
+  Future<bool> broadcastTyping(String conversationId);
 }
 
 class ChatRealtimeEventParser {
@@ -90,6 +119,27 @@ class ChatRealtimeEventParser {
     required Object? data,
   }) {
     final normalizedEventName = eventName.replaceFirst(RegExp(r'^\.'), '');
+    if (normalizedEventName == 'client-typing') {
+      try {
+        final decoded = data is String ? jsonDecode(data) : data;
+        if (decoded is! Map) {
+          throw const FormatException('Expected an object event payload.');
+        }
+        final payload = Map<String, dynamic>.from(decoded);
+        final conversationId = _stringValue(payload['conversation_id']);
+        if (conversationId.isEmpty) return null;
+        return ChatRealtimeTypingEvent(conversationId: conversationId);
+      } catch (error, stackTrace) {
+        if (kDebugMode) {
+          debugPrint(
+            '[Chat realtime] Could not parse $normalizedEventName: $error; payload=$data',
+          );
+          debugPrintStack(stackTrace: stackTrace);
+        }
+        return null;
+      }
+    }
+
     if (normalizedEventName == 'conversation.started') {
       try {
         final decoded = data is String ? jsonDecode(data) : data;
@@ -140,6 +190,51 @@ class ChatRealtimeEventParser {
           id: id,
           status: status,
           ticketNumber: ticket == null || ticket.isEmpty ? null : ticket,
+        );
+      } catch (error, stackTrace) {
+        if (kDebugMode) {
+          debugPrint(
+            '[Chat realtime] Could not parse $normalizedEventName: $error; payload=$data',
+          );
+          debugPrintStack(stackTrace: stackTrace);
+        }
+        return null;
+      }
+    }
+
+    if (normalizedEventName == 'chat.message.receipts.updated') {
+      try {
+        final decoded = data is String ? jsonDecode(data) : data;
+        if (decoded is! Map) {
+          throw const FormatException('Expected an object event payload.');
+        }
+        final payload = Map<String, dynamic>.from(decoded);
+        final conversationId = _stringValue(payload['conversation_id']);
+        final rawMessages = payload['messages'];
+        if (conversationId.isEmpty || rawMessages is! List) {
+          throw const FormatException(
+            'Receipt event is missing conversation_id or messages.',
+          );
+        }
+        final messages = <ChatMessageReceipt>[];
+        for (final rawMessage in rawMessages) {
+          if (rawMessage is! Map) continue;
+          final message = Map<String, dynamic>.from(rawMessage);
+          final id = _stringValue(message['id']);
+          if (id.isEmpty) continue;
+          messages.add(
+            ChatMessageReceipt(
+              id: id,
+              isRead: _boolValue(message['is_read']) ?? false,
+              readAt: message['read_at'] == null
+                  ? null
+                  : DateTime.tryParse(_stringValue(message['read_at'])),
+            ),
+          );
+        }
+        return ChatRealtimeReceiptsUpdatedEvent(
+          conversationId: conversationId,
+          messages: messages,
         );
       } catch (error, stackTrace) {
         if (kDebugMode) {
@@ -300,6 +395,8 @@ class ChatRealtimeService implements ChatRealtimeClient {
 
   @override
   Future<void> subscribeUser(String userId) async {
+    if (!_sessionClock.authenticated) return;
+
     try {
       final channelName = 'private-App.Models.User.$userId';
       if (_userChannelSubscriptions.containsKey(userId) &&
@@ -382,6 +479,8 @@ class ChatRealtimeService implements ChatRealtimeClient {
 
   @override
   Future<void> subscribeConversation(String conversationId) async {
+    if (!_sessionClock.authenticated) return;
+
     try {
       final nextChannelName = 'private-chat.conversation.$conversationId';
       if (_channelSubscriptions.containsKey(conversationId) &&
@@ -469,6 +568,79 @@ class ChatRealtimeService implements ChatRealtimeClient {
     }
   }
 
+  @override
+  Future<bool> broadcastTyping(String conversationId) async {
+    final channelName = 'private-chat.conversation.$conversationId';
+    if (!_channelSubscriptions.containsKey(conversationId) ||
+        _reverb.connectionState != reverb.ConnectionState.connected) {
+      return false;
+    }
+
+    final channel = _reverb.getChannel(channelName);
+    if (channel is! reverb.PrivateChannel) {
+      return false;
+    }
+
+    try {
+      if (channel.state != reverb.ChannelState.subscribed &&
+          !await _waitForChannelSubscription(channel)) {
+        if (kDebugMode) {
+          debugPrint(
+            '[Chat realtime] Typing whisper skipped because $channelName did not subscribe.',
+          );
+        }
+        return false;
+      }
+      if (!_channelSubscriptions.containsKey(conversationId) ||
+          _reverb.connectionState != reverb.ConnectionState.connected) {
+        return false;
+      }
+
+      channel.whisper('typing', {
+        'conversation_id': conversationId,
+        'sender_type': 'customer',
+      });
+      return true;
+    } catch (error, stackTrace) {
+      if (kDebugMode) {
+        debugPrint(
+          '[Chat realtime] Could not broadcast typing for $conversationId: $error',
+        );
+        debugPrintStack(stackTrace: stackTrace);
+      }
+      return false;
+    }
+  }
+
+  Future<bool> _waitForChannelSubscription(
+    reverb.PrivateChannel channel,
+  ) async {
+    if (channel.state == reverb.ChannelState.subscribed) return true;
+    if (channel.state != reverb.ChannelState.subscribing) return false;
+
+    final completer = Completer<bool>();
+    void onStateChanged(reverb.ChannelState state) {
+      if (completer.isCompleted) return;
+      if (state == reverb.ChannelState.subscribed) {
+        completer.complete(true);
+      } else if (state == reverb.ChannelState.unsubscribed ||
+          state == reverb.ChannelState.unsubscribing) {
+        completer.complete(false);
+      }
+    }
+
+    channel.addStateListener(onStateChanged);
+    try {
+      if (channel.state == reverb.ChannelState.subscribed) return true;
+      return await completer.future.timeout(
+        const Duration(seconds: 3),
+        onTimeout: () => false,
+      );
+    } finally {
+      channel.removeStateListener(onStateChanged);
+    }
+  }
+
   Future<void> _connect() async {
     if (_reverb.connectionState == reverb.ConnectionState.connected) return;
     if (_connecting != null) return _connecting!;
@@ -541,6 +713,17 @@ class ChatRealtimeService implements ChatRealtimeClient {
           debugPrint(
             '[Chat realtime] Parsed message ${message.id} for conversation ${message.conversationId}',
           );
+        case ChatRealtimeReceiptsUpdatedEvent(
+            :final conversationId,
+            :final messages
+          ):
+          debugPrint(
+            '[Chat realtime] Parsed ${messages.length} receipts for conversation $conversationId',
+          );
+        case ChatRealtimeTypingEvent(:final conversationId):
+          debugPrint(
+            '[Chat realtime] Parsed typing event for conversation $conversationId',
+          );
         case ChatRealtimeConversationEvent(
             :final conversationId,
             :final status
@@ -555,7 +738,11 @@ class ChatRealtimeService implements ChatRealtimeClient {
           debugPrint(
             '[Chat realtime] Parsed conversation start ${conversationId ?? 'unknown'} on ${channel.name}',
           );
-        case ServiceRequestStatusRealtimeEvent(:final type, :final id, :final status):
+        case ServiceRequestStatusRealtimeEvent(
+            :final type,
+            :final id,
+            :final status
+          ):
           debugPrint(
             '[Chat realtime] Parsed service request $type $id status $status',
           );

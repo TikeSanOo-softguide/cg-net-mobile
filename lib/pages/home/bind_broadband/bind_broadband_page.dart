@@ -4,6 +4,7 @@ import 'package:flutter_lucide/flutter_lucide.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../../components/app_refresh_indicator/app_refresh_indicator.dart';
 import '../../../components/app_button/app_button.dart';
 import '../../../components/quick_action_icon_chip/quick_action_icon_chip.dart';
 import '../../../components/app_card/app_card.dart';
@@ -18,6 +19,7 @@ import '../../../core/theme/app_colors/app_colors.dart';
 import '../../../core/theme/app_style/app_style.dart';
 import '../../../core/theme/app_theme/app_theme.dart';
 import '../../../core/utils/date_time_format.dart';
+import '../../../core/widgets/shimmer/shimmer.dart';
 import '../../../data/broadband/broadband_repository.dart';
 import '../../../data/profile/profile_repository.dart';
 import '../../../models/user_model/user_model.dart';
@@ -39,15 +41,66 @@ class _BindBroadbandPageState extends ConsumerState<BindBroadbandPage> {
   String _serviceType = 'FTTH';
   bool _isSubmitting = false;
   bool _isBinding = false;
+  bool _loadingBoundDetails = true;
+  bool _boundDetailsUnavailable = false;
   bool get _isFormValid => _validateAccount(_account.text) == null;
 
   @override
   void initState() {
     super.initState();
-    Future.microtask(() {
-      if (!mounted) return;
-      ref.read(profileControllerProvider.notifier).fetchProfile();
+    Future.microtask(_loadAccountDetails);
+  }
+
+  Future<void> _loadAccountDetails() async {
+    final bound = ref.read(boundBroadbandProvider);
+    if (!mounted) return;
+
+    if (bound == null) {
+      setState(() {
+        _loadingBoundDetails = false;
+        _boundDetailsUnavailable = false;
+      });
+      return;
+    }
+
+    setState(() {
+      _loadingBoundDetails = true;
+      _boundDetailsUnavailable = false;
     });
+
+    try {
+      final user = await ref.read(profileRepositoryProvider).fetchProfile();
+      if (!mounted) return;
+
+      await ref.read(profileControllerProvider.notifier).updateProfile(user);
+      _syncBoundFromProfile(user);
+      ref.invalidate(cachedUserProfileProvider);
+
+      // Fresh profile only — never keep showing a cached detail card.
+      setState(() {
+        _loadingBoundDetails = false;
+        _boundDetailsUnavailable = false;
+      });
+    } catch (_) {
+      if (!mounted) return;
+      setState(() {
+        _loadingBoundDetails = false;
+        _boundDetailsUnavailable = true;
+      });
+    }
+  }
+
+  void _syncBoundFromProfile(UserProfileModel profile) {
+    final account = profile.accountNumber.trim();
+    final serviceType = profile.serviceType?.trim();
+    if (account.isEmpty || serviceType == null || serviceType.isEmpty) {
+      ref.read(boundBroadbandProvider.notifier).state = null;
+      return;
+    }
+    ref.read(boundBroadbandProvider.notifier).state = BoundBroadband(
+      account: account,
+      serviceType: serviceType,
+    );
   }
 
   @override
@@ -194,6 +247,10 @@ class _BindBroadbandPageState extends ConsumerState<BindBroadbandPage> {
             'broadband.detail_address'.tr(),
             _accountDetail(accountDetails, ['address']),
           ),
+          MapEntry(
+            'installationApplication.network_provider'.tr(),
+            _localizedProductLine(accountDetails, context.locale.languageCode),
+          ),
         ],
         cancelLabel: 'common.cancel'.tr(),
         confirmLabel: 'broadband.bind_now'.tr(),
@@ -264,6 +321,52 @@ class _BindBroadbandPageState extends ConsumerState<BindBroadbandPage> {
         debugPrint('Profile refresh after broadband binding failed: $error');
         debugPrintStack(stackTrace: stackTrace);
       }
+      final profileController = ref.read(profileControllerProvider.notifier);
+      final refreshedProfile = ref.read(profileControllerProvider);
+      await profileController.updateProfile(
+        refreshedProfile.copyWith(
+          productName: _accountDetail(
+            accountDetails,
+            ['productName'],
+            fallback: refreshedProfile.productName,
+          ),
+          productNameEn: _accountDetail(
+            accountDetails,
+            ['productNameEn'],
+            fallback: refreshedProfile.productNameEn,
+          ),
+          productNameMy: _accountDetail(
+            accountDetails,
+            ['productNameMy'],
+            fallback: refreshedProfile.productNameMy,
+          ),
+          productNameZh: _accountDetail(
+            accountDetails,
+            ['productNameZh'],
+            fallback: refreshedProfile.productNameZh,
+          ),
+          productLine: _accountDetail(
+            accountDetails,
+            ['productLine'],
+            fallback: refreshedProfile.productLine,
+          ),
+          productLineEn: _accountDetail(
+            accountDetails,
+            ['productLineEn'],
+            fallback: refreshedProfile.productLineEn,
+          ),
+          productLineMy: _accountDetail(
+            accountDetails,
+            ['productLineMy'],
+            fallback: refreshedProfile.productLineMy,
+          ),
+          productLineZh: _accountDetail(
+            accountDetails,
+            ['productLineZh'],
+            fallback: refreshedProfile.productLineZh,
+          ),
+        ),
+      );
     } finally {
       if (mounted) {
         setState(() {
@@ -307,6 +410,15 @@ class _BindBroadbandPageState extends ConsumerState<BindBroadbandPage> {
       if (value != null && value.isNotEmpty) return value;
     }
     return fallback ?? '—';
+  }
+
+  String _localizedProductLine(Map<String, dynamic> details, String locale) {
+    final localizedKey = switch (locale.trim().toLowerCase()) {
+      'my' => 'productLineMy',
+      'zh' => 'productLineZh',
+      _ => 'productLineEn',
+    };
+    return _accountDetail(details, [localizedKey, 'productLine']);
   }
 
   Future<void> _onRemove(BoundBroadband bound) async {
@@ -403,28 +515,135 @@ class _BindBroadbandPageState extends ConsumerState<BindBroadbandPage> {
             : context.tr('home.broadband_account'),
       ),
       showBack: true,
-      body: ListView(
-        padding: const EdgeInsets.fromLTRB(16, 16, 16, 24),
-        children: [
-          if (displayedBound == null)
-            _BindForm(
-              formKey: _formKey,
-              account: _account,
-              serviceType: _serviceType,
-              isSubmitting: _isSubmitting,
-              isFormValid: _isFormValid,
-              onAccountChanged: (_) => setState(() {}),
-              onServiceTypeChanged: _updateServiceType,
-              validateAccount: _validateAccount,
-              onSubmit: _submit,
-            )
-          else
-            _BoundAccountCard(
-              bound: displayedBound,
-              profile: profile,
-              isSubmitting: _isSubmitting,
-              onRemove: () => _onRemove(displayedBound),
+      body: AppRefreshIndicator(
+        onRefresh: _loadAccountDetails,
+        child: ListView(
+          physics: const AlwaysScrollableScrollPhysics(),
+          padding: const EdgeInsets.fromLTRB(16, 16, 16, 24),
+          children: [
+            if (displayedBound == null)
+              _BindForm(
+                formKey: _formKey,
+                account: _account,
+                serviceType: _serviceType,
+                isSubmitting: _isSubmitting,
+                isFormValid: _isFormValid,
+                onAccountChanged: (_) => setState(() {}),
+                onServiceTypeChanged: _updateServiceType,
+                validateAccount: _validateAccount,
+                onSubmit: _submit,
+              )
+            else if (_loadingBoundDetails)
+              const _BoundAccountSkeleton()
+            else if (_boundDetailsUnavailable)
+              _BoundAccountLoadError(
+                onRetry: () => _loadAccountDetails(),
+              )
+            else
+              _BoundAccountCard(
+                bound: displayedBound,
+                profile: profile,
+                isSubmitting: _isSubmitting,
+                onRemove: () => _onRemove(displayedBound),
+              ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _BoundAccountSkeleton extends StatelessWidget {
+  const _BoundAccountSkeleton();
+
+  @override
+  Widget build(BuildContext context) {
+    return AppShimmer(
+      child: AppCard(
+        elevated: false,
+        padding: const EdgeInsets.fromLTRB(16, 16, 16, 16),
+        borderRadius: AppStyle.borderRadiusListCard,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            const Align(
+              alignment: Alignment.center,
+              child: ShimmerBox(width: 36, height: 36, borderRadius: 12),
             ),
+            const SizedBox(height: 8),
+            const Center(child: ShimmerBox(width: 150, height: 16)),
+            const SizedBox(height: 22),
+            Container(
+              padding: const EdgeInsets.all(14),
+              decoration: const BoxDecoration(
+                color: AppColors.primarySoft,
+                borderRadius: AppStyle.borderRadiusListCard,
+              ),
+              child: const Column(
+                children: [
+                  _BoundDetailSkeletonRow(),
+                  SizedBox(height: 14),
+                  _BoundDetailSkeletonRow(),
+                  SizedBox(height: 14),
+                  _BoundDetailSkeletonRow(),
+                  SizedBox(height: 14),
+                  _BoundDetailSkeletonRow(),
+                  SizedBox(height: 14),
+                  _BoundDetailSkeletonRow(),
+                  SizedBox(height: 14),
+                  _BoundDetailSkeletonRow(),
+                  SizedBox(height: 14),
+                  _BoundDetailSkeletonRow(),
+                  SizedBox(height: 14),
+                  _BoundDetailSkeletonRow(),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _BoundDetailSkeletonRow extends StatelessWidget {
+  const _BoundDetailSkeletonRow();
+
+  @override
+  Widget build(BuildContext context) {
+    return const Row(
+      children: [
+        ShimmerBox(width: 82, height: 12),
+        Spacer(),
+        ShimmerBox(width: 104, height: 12),
+      ],
+    );
+  }
+}
+
+class _BoundAccountLoadError extends StatelessWidget {
+  const _BoundAccountLoadError({required this.onRetry});
+
+  final VoidCallback onRetry;
+
+  @override
+  Widget build(BuildContext context) {
+    return AppCard(
+      elevated: false,
+      padding: const EdgeInsets.all(16),
+      borderRadius: AppStyle.borderRadiusListCard,
+      child: Column(
+        children: [
+          Text(
+            'common.error'.tr(),
+            textAlign: TextAlign.center,
+            style: AppTheme.body(color: AppColors.textMuted),
+          ),
+          const SizedBox(height: 8),
+          TextButton(
+            onPressed: onRetry,
+            child: Text('common.retry'.tr()),
+          ),
         ],
       ),
     );
@@ -527,6 +746,12 @@ class _BoundAccountCard extends StatelessWidget {
     final productSpeed = profile.productSpeed.trim().isNotEmpty
         ? '${profile.productSpeed.trim().replaceAll(RegExp(r'M$', caseSensitive: false), '')} Mbps'
         : '';
+    final parsedPrice = num.tryParse(profile.productPrice.trim());
+    final productPriceLabel = parsedPrice == null
+        ? (profile.productPrice.trim().isEmpty
+            ? ''
+            : '${profile.productPrice.trim()} Pts')
+        : '${NumberFormat('#,##0.0', 'en').format(parsedPrice)} Pts';
 
     return AppCard(
       elevated: false,
@@ -572,7 +797,7 @@ class _BoundAccountCard extends StatelessWidget {
                 ),
                 _DetailRow(
                   label: context.tr('installationApplication.network_provider'),
-                  value: profile.productLine.trim(),
+                  value: profile.productLineFor(context.locale.languageCode),
                 ),
                 _DetailRow(
                   label: context.tr('broadband.detail_account'),
@@ -580,8 +805,9 @@ class _BoundAccountCard extends StatelessWidget {
                 ),
                 if (profile.accountName.trim().isNotEmpty)
                   _DetailRow(
-                      label: context.tr('broadband.detail_name'),
-                      value: profile.accountName.trim()),
+                    label: context.tr('broadband.detail_name'),
+                    value: profile.accountName.trim(),
+                  ),
                 if (profile.accountPhone.trim().isNotEmpty)
                   _DetailRow(
                     label: context.tr('broadband.detail_mobile'),
@@ -595,10 +821,10 @@ class _BoundAccountCard extends StatelessWidget {
                   label: context.tr('broadband.duration'),
                   value: duration.trim(),
                 ),
-                if (profile.productPrice.trim().isNotEmpty)
+                if (productPriceLabel.isNotEmpty)
                   _DetailRow(
                     label: context.tr('broadband.detail_price'),
-                    value: '${profile.productPrice.trim()} Pts',
+                    value: productPriceLabel,
                   ),
                 if (profile.endTime.trim().isNotEmpty)
                   _DetailRow(

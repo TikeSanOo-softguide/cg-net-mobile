@@ -2,23 +2,56 @@ import 'dart:typed_data';
 
 import 'package:cg_net_mobile/core/network/api_endpoints/api_endpoints.dart';
 import 'package:cg_net_mobile/data/requests/change_plan/change_plan_repository.dart';
+import 'package:cg_net_mobile/models/requests/installation_application/installation_application_model.dart';
 import 'package:cg_net_mobile/models/requests/change_plan/change_plan_request_model.dart';
 import 'package:cg_net_mobile/models/user_model/user_model.dart';
 import 'package:dio/dio.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
-  test('current package details include monthly term fields', () {
+  test('current package details include end_time from account', () {
     final profile = UserProfileModel.fromJson({
       'data': {
-        'account': {'productName': 'CG-NET_20M_月'},
+        'account': {
+          'productName': 'CG-NET_20M_月',
+          'endtime': '2026-12-31 23:59:59',
+        },
       },
     });
 
-    expect(
-      ChangePlanRequestModel.currentDetailFrom(profile)['term'],
-      {'months': 1, 'cycle': 1, 'cycle_unit': '月'},
-    );
+    final detail = ChangePlanRequestModel.currentDetailFrom(profile);
+    expect(detail['end_time'], '2026-12-31 23:59:59');
+    expect(detail.containsKey('term'), isFalse);
+  });
+
+  test('profile account productID is used to exclude the current package', () {
+    final profile = UserProfileModel.fromJson({
+      'data': {
+        'account': {
+          'productID': 218,
+          'productName': '村_缅甸网_10M_月',
+        },
+      },
+    });
+    final options = [
+      const InstallationApplicationOption(
+        productId: '218',
+        productName: 'Current plan',
+        productLine: '缅甸网_村',
+      ),
+      const InstallationApplicationOption(
+        productId: '249',
+        productName: 'Other plan',
+        productLine: '缅甸网_村',
+      ),
+    ];
+    final currentProductId = profile.productId.trim();
+    final filtered = options
+        .where((product) => product.productId.trim() != currentProductId)
+        .toList(growable: false);
+
+    expect(profile.productId, '218');
+    expect(filtered.map((item) => item.productId), ['249']);
   });
 
   test('current package details come from the broadband account', () {
@@ -29,6 +62,7 @@ void main() {
           'productLine': '缅甸网_村',
           'productSpeed': '10M',
           'productPrice': 128,
+          'endtime': '2026-06-01 00:00:00',
         },
         'packages': [
           {
@@ -54,11 +88,56 @@ void main() {
     });
     expect(detail['speed'], {'mbps': 10});
     expect(detail['price'], 128);
-    expect(detail['term'], {'months': 1, 'cycle': 1, 'cycle_unit': '月'});
+    expect(detail['end_time'], '2026-06-01 00:00:00');
+    expect(detail.containsKey('term'), isFalse);
   });
 
-  test('fetchRequests preserves paginated API order across statuses',
-      () async {
+  test('current package detail preserves localized network names', () {
+    final profile = UserProfileModel.fromJson({
+      'data': {
+        'account': {
+          'productName': '原始套餐',
+          'productNameEn': 'Original plan',
+          'productNameMy': 'မူရင်းအစီအစဉ်',
+          'productNameZh': '原始套餐',
+          'productLine': '原始网络',
+          'productLineEn': 'Original network',
+          'productLineMy': 'မူရင်းကွန်ရက်',
+          'productLineZh': '原始网络',
+        },
+      },
+    });
+
+    expect(
+      ChangePlanRequestModel.currentDetailFrom(profile)['network_name'],
+      {
+        'en': 'Original network',
+        'my': 'မူရင်းကွန်ရက်',
+        'zh': '原始网络',
+      },
+    );
+  });
+
+  test('new package detail preserves localized network names', () {
+    final product = InstallationApplicationOption(
+      productId: '10',
+      productName: 'Original plan',
+      productLine: 'Original network',
+      localizedLine: const {
+        'en': 'Original network',
+        'my': 'မူရင်းကွန်ရက်',
+        'zh': '原始网络',
+      },
+    );
+
+    expect(ChangePlanRequestModel.newDetailFrom(product)['network_name'], {
+      'en': 'Original network',
+      'my': 'မူရင်းကွန်ရက်',
+      'zh': '原始网络',
+    });
+  });
+
+  test('fetchRequests preserves paginated API order across statuses', () async {
     final requests = <RequestOptions>[];
     final repository = ChangePlanRepository(
       _dio((options) {

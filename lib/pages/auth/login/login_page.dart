@@ -19,6 +19,7 @@ import '../../../core/auth/otp_sms_consent.dart';
 import '../../../core/locale/app_locale_provider.dart';
 import '../../../core/network/api_exception.dart';
 import '../../../core/network/api_message_modal.dart';
+import '../../../core/network/auth_api/auth_api.dart';
 import '../../../core/network/message_codes.dart';
 import '../../../core/router/route_names/route_names.dart';
 import '../../../core/theme/app_colors/app_colors.dart';
@@ -40,6 +41,7 @@ class _LoginPageState extends ConsumerState<LoginPage> {
   final _formKey = GlobalKey<FormState>();
   final _phoneController = TextEditingController();
   late final TapGestureRecognizer _termsTap;
+  late final TapGestureRecognizer _privacyTap;
   bool _autovalidate = false;
   bool _submitting = false;
 
@@ -50,11 +52,16 @@ class _LoginPageState extends ConsumerState<LoginPage> {
       ..onTap = () {
         context.pushNamed(RouteNames.terms);
       };
+    _privacyTap = TapGestureRecognizer()
+      ..onTap = () {
+        context.pushNamed(RouteNames.privacy);
+      };
   }
 
   @override
   void dispose() {
     _termsTap.dispose();
+    _privacyTap.dispose();
     _phoneController.dispose();
     super.dispose();
   }
@@ -75,6 +82,7 @@ class _LoginPageState extends ConsumerState<LoginPage> {
     final controller = ref.read(loginControllerProvider.notifier);
     LoginSessionCheck? session;
     String? requestedPhone;
+    OtpChallengeResult? otpRequest;
     try {
       await LoadingHelper.runWithLoading(
         () async {
@@ -82,7 +90,8 @@ class _LoginPageState extends ConsumerState<LoginPage> {
           if (session == null || session!.showAlert) return;
           await OtpSmsConsent.instance.arm();
           try {
-            requestedPhone = await controller.requestOtp(session!.phone);
+            otpRequest = await controller.requestOtp(session!.phone);
+            if (otpRequest != null) requestedPhone = session!.phone;
           } catch (_) {
             await OtpSmsConsent.instance.stop();
             rethrow;
@@ -115,9 +124,23 @@ class _LoginPageState extends ConsumerState<LoginPage> {
       return;
     }
 
-    final challengeId = controller.challengeId;
+    if (requestedPhone != null && otpRequest?.isReviewerPasswordStep == true) {
+      await OtpSmsConsent.instance.stop();
+      if (!mounted) return;
+      context.goNamed(
+        RouteNames.passwordLogin,
+        queryParameters: {
+          'phone': requestedPhone!,
+          'verification_token': otpRequest!.verificationToken!,
+          'is_reviewer': 'true',
+        },
+      );
+      return;
+    }
+
+    final challengeId = otpRequest?.challengeId;
     if (requestedPhone != null && challengeId != null) {
-      final debugOtp = controller.debugOtp;
+      final debugOtp = otpRequest?.debugOtp;
       if (kDebugMode && debugOtp != null) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(content: Text('OTP $debugOtp')),
@@ -128,7 +151,7 @@ class _LoginPageState extends ConsumerState<LoginPage> {
         queryParameters: {
           'phone': requestedPhone,
           'challenge_id': challengeId,
-          'resend_after': '${controller.resendAfter}',
+          'resend_after': '${otpRequest!.resendAfter}',
         },
       );
       return;
@@ -161,7 +184,6 @@ class _LoginPageState extends ConsumerState<LoginPage> {
 
   @override
   Widget build(BuildContext context) {
-    final queryParameters = GoRouterState.of(context).uri.queryParameters;
     final state = ref.watch(loginControllerProvider);
     final isSubmitting = state.isLoading || _submitting;
     final controller = ref.read(loginControllerProvider.notifier);
@@ -201,7 +223,10 @@ class _LoginPageState extends ConsumerState<LoginPage> {
       sheetMiddle: LoginHelpFooter(
         key: ValueKey('login-help-$localeCode'),
       ),
-      sheetBottom: _LoginContinueNotice(termsTap: _termsTap),
+      sheetBottom: _LoginContinueNotice(
+        termsTap: _termsTap,
+        privacyTap: _privacyTap,
+      ),
       card: CommonAuthCard(
         description: 'login.subtitle'.tr(),
         descriptionFontSize: 16,
@@ -329,9 +354,13 @@ class _LoginPageState extends ConsumerState<LoginPage> {
 
 /// Compact legal notice pinned near the bottom of the login sheet.
 class _LoginContinueNotice extends StatelessWidget {
-  const _LoginContinueNotice({required this.termsTap});
+  const _LoginContinueNotice({
+    required this.termsTap,
+    required this.privacyTap,
+  });
 
   final TapGestureRecognizer termsTap;
+  final TapGestureRecognizer privacyTap;
 
   TextStyle get _bodyStyle => AppTheme.english(
         fontSize: 13,
@@ -385,10 +414,26 @@ class _LoginContinueNotice extends StatelessWidget {
         const SizedBox(height: 2),
         Text.rich(
           TextSpan(
-            text:
-                '${'login.continue_terms'.tr()}${'login.continue_suffix'.tr()}',
-            style: _linkStyle,
-            recognizer: termsTap,
+            children: [
+              TextSpan(
+                text: 'login.continue_terms'.tr(),
+                style: _linkStyle,
+                recognizer: termsTap,
+              ),
+              TextSpan(
+                text: 'login.continue_and'.tr(),
+                style: _bodyStyle,
+              ),
+              TextSpan(
+                text: 'login.continue_privacy'.tr(),
+                style: _linkStyle,
+                recognizer: privacyTap,
+              ),
+              TextSpan(
+                text: 'login.continue_suffix'.tr(),
+                style: _bodyStyle,
+              ),
+            ],
           ),
           textAlign: TextAlign.center,
         ),

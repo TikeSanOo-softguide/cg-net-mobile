@@ -17,6 +17,7 @@ class ListSnapshotStore {
   static const installation = 'installation';
   static const serviceHistory = 'service_history';
   static const showroom = 'showroom';
+  static const socialLinks = 'social_links';
 
   static const wifiSecretKeys = {'new_password', 'password'};
 

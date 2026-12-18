@@ -17,6 +17,7 @@ class InstallationRequestDraft {
     this.productSpeed,
     this.monthCycle,
     this.productLine,
+    this.localizedLine,
     this.monthCycleUnit,
     this.fullName = '',
     this.phone = '',
@@ -44,6 +45,7 @@ class InstallationRequestDraft {
   final String? productSpeed;
   final int? monthCycle;
   final String? productLine;
+  final Map<String, String>? localizedLine;
   final String? monthCycleUnit;
   final String fullName;
   final String phone;
@@ -74,6 +76,7 @@ class InstallationRequestDraft {
     String? productSpeed,
     int? monthCycle,
     String? productLine,
+    Map<String, String>? localizedLine,
     String? monthCycleUnit,
     String? fullName,
     String? phone,
@@ -106,6 +109,7 @@ class InstallationRequestDraft {
       productSpeed: clearProduct ? null : productSpeed ?? this.productSpeed,
       monthCycle: clearProduct ? null : monthCycle ?? this.monthCycle,
       productLine: clearProduct ? null : productLine ?? this.productLine,
+      localizedLine: clearProduct ? null : localizedLine ?? this.localizedLine,
       monthCycleUnit:
           clearProduct ? null : monthCycleUnit ?? this.monthCycleUnit,
       fullName: fullName ?? this.fullName,
@@ -123,9 +127,8 @@ class InstallationRequestDraft {
       capturedAt: clearLocation || clearCapturedAt
           ? null
           : capturedAt ?? this.capturedAt,
-      locationSource: clearLocationSource
-          ? null
-          : locationSource ?? this.locationSource,
+      locationSource:
+          clearLocationSource ? null : locationSource ?? this.locationSource,
       locationLabel: locationLabel ?? this.locationLabel,
       quantity: quantity ?? this.quantity,
     );
@@ -145,13 +148,20 @@ class InstallationRequestDraft {
               'product_id': productId,
               'product_name': productName ?? '',
               'product_line': productLine ?? '',
+              if (localizedLine != null)
+                'product_line_en': localizedLine!['en'] ?? '',
+              if (localizedLine != null)
+                'product_line_my': localizedLine!['my'] ?? '',
+              if (localizedLine != null)
+                'product_line_zh': localizedLine!['zh'] ?? '',
               'product_speed': productSpeed ?? '',
               'product_price': productPrice ?? 0,
               'installation_fee': installationFee ?? 0,
               'month_cycle': monthCycle ?? 1,
               'month_cycle_unit': monthCycleUnit ?? '',
               'quantity': quantity,
-              if (locationSource != null) 'location_source': locationSource!.name,
+              if (locationSource != null)
+                'location_source': locationSource!.name,
               if (installationLocationLabelForSubmit(locationLabel) != null)
                 'location_description':
                     installationLocationLabelForSubmit(locationLabel),
@@ -210,6 +220,7 @@ class InstallationRequestDraftNotifier
       productSpeed: detail?['product_speed']?.toString(),
       monthCycle: int.tryParse('${detail?['month_cycle']}'),
       productLine: detail?['product_line']?.toString(),
+      localizedLine: _localizedLineFromDetail(detail),
       monthCycleUnit: detail?['month_cycle_unit']?.toString(),
       fullName: request == null || request.name.trim().isEmpty
           ? profile.fullName
@@ -250,6 +261,7 @@ class InstallationRequestDraftNotifier
       monthCycle: product.monthCycle,
       monthCycleUnit: product.monthCycleUnit,
       productLine: product.productLine,
+      localizedLine: product.localizedLine,
     );
   }
 
@@ -314,7 +326,11 @@ class InstallationRequestDraftNotifier
   }
 
   void clearLocation() {
-    state = state.copyWith(clearLocation: true, locationLabel: '');
+    state = state.copyWith(
+      clearLocation: true,
+      clearLocationSource: true,
+      locationLabel: '',
+    );
   }
 
   void setQuantity(int quantity) {
@@ -343,6 +359,16 @@ InstallationLocationSource? _locationSourceFrom(String? value) {
     default:
       return null;
   }
+}
+
+Map<String, String>? _localizedLineFromDetail(Map<String, dynamic>? detail) {
+  if (detail == null) return null;
+  final values = <String, String>{
+    'en': detail['product_line_en']?.toString() ?? '',
+    'my': detail['product_line_my']?.toString() ?? '',
+    'zh': detail['product_line_zh']?.toString() ?? '',
+  }..removeWhere((_, value) => value.trim().isEmpty);
+  return values.isEmpty ? null : values;
 }
 
 double? _detailDouble(Object? value) {
