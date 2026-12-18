@@ -396,6 +396,8 @@ class ChatRealtimeService implements ChatRealtimeClient {
 
   @override
   Future<void> subscribeUser(String userId) async {
+    if (!_sessionClock.authenticated) return;
+
     try {
       final channelName = 'private-App.Models.User.$userId';
       if (_userChannelSubscriptions.containsKey(userId) &&
@@ -478,6 +480,8 @@ class ChatRealtimeService implements ChatRealtimeClient {
 
   @override
   Future<void> subscribeConversation(String conversationId) async {
+    if (!_sessionClock.authenticated) return;
+
     try {
       final nextChannelName = 'private-chat.conversation.$conversationId';
       if (_channelSubscriptions.containsKey(conversationId) &&

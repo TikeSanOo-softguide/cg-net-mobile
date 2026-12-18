@@ -179,7 +179,14 @@ class _SupportChatPageState extends ConsumerState<SupportChatPage>
     final staffIntroduction =
         isStaffChat ? 'support.staff_introduction'.tr() : null;
 
-    if (isStaffChat) {
+    if (isStaffChat && conversationId != null && conversationId.isNotEmpty) {
+      await controller.loadCurrentConversation(
+        conversationId: conversationId,
+        language: language,
+        startIfMissing: false,
+        useCachedConversationId: false,
+      );
+    } else if (isStaffChat) {
       await controller.refreshStaffConversation(language: language);
     } else {
       await controller.loadCurrentConversation(
@@ -325,7 +332,7 @@ class _SupportChatPageState extends ConsumerState<SupportChatPage>
       return;
     }
 
-        setState(() => _isSendingPendingImages = true);
+    setState(() => _isSendingPendingImages = true);
 
     try {
       final images = List<PlatformFile>.of(_pendingImages);
@@ -734,172 +741,172 @@ class _SupportChatPageState extends ConsumerState<SupportChatPage>
         !state.isClosed &&
         (state.canSendMessage || state.isWaiting);
 
-    return AppCurvedScaffold(
-      title: Row(
-        mainAxisAlignment: MainAxisAlignment.center,
-        children: [
-          Container(
-            width: 34,
-            height: 34,
-            alignment: Alignment.center,
-            decoration: BoxDecoration(
-              color: Colors.white.withValues(alpha: 0.16),
-              borderRadius: BorderRadius.circular(10),
-              border: Border.all(
-                color: Colors.white.withValues(alpha: 0.28),
-                width: 0.6,
+    return PopScope<Object?>(
+      canPop: false,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop) context.goNamed(RouteNames.supportConversations);
+      },
+      child: AppCurvedScaffold(
+        title: Row(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            Container(
+              width: 34,
+              height: 34,
+              alignment: Alignment.center,
+              decoration: BoxDecoration(
+                color: Colors.white.withValues(alpha: 0.16),
+                borderRadius: BorderRadius.circular(10),
+                border: Border.all(
+                  color: Colors.white.withValues(alpha: 0.28),
+                  width: 0.6,
+                ),
               ),
-            ),
-            child: isStaffChat
-                ? const _SupportStaffIcon(
-                    size: 20,
-                    color: AppColors.onPrimary,
-                  )
-                : const _SupportRobotIcon(size: 20),
-          ),
-          const SizedBox(width: 8),
-          Flexible(
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  (isStaffChat
-                          ? 'support.staff_chat_title'
-                          : 'support.bot_chat_title')
-                      .tr(),
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: AppTheme.english(
-                    fontSize: 15,
-                    fontWeight: FontWeight.w600,
-                    color: AppColors.onPrimary,
-                    height: 1.2,
-                    letterSpacing: 0,
-                  ),
-                ),
-                const SizedBox(height: 2),
-                Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    const DecoratedBox(
-                      decoration: BoxDecoration(
-                        color: Color(0xFF35D07F),
-                        shape: BoxShape.circle,
-                      ),
-                      child: SizedBox(width: 6, height: 6),
-                    ),
-                    const SizedBox(width: 5),
-                    Text(
-                      'support.online_status'.tr(),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: AppTheme.english(
-                        fontSize: 11,
-                        fontWeight: FontWeight.w500,
-                        color: AppColors.onPrimary.withValues(alpha: 0.86),
-                        height: 1.2,
-                        letterSpacing: 0,
-                      ),
-                    ),
-                  ],
-                ),
-              ],
-            ),
-          ),
-        ],
-      ),
-      trailing: showCloseMenu || showMainMenuButton
-          ? Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                if (showMainMenuButton)
-                  Tooltip(
-                    message: 'support.main_menu'.tr(),
-                    child: AppCircleIconButton(
-                      icon: LucideIcons.house,
-                      iconSize: 20,
-                      backgroundColor: Colors.white.withValues(alpha: 0.22),
-                      onPressed: !state.isLoading &&
-                              !state.isSubmittingOption &&
-                              !state.isNavigatingToMainMenu
-                          ? () => unawaited(_navigateToMainMenu())
-                          : null,
-                    ),
-                  ),
-                if (showCloseMenu) ...[
-                  if (showMainMenuButton) const SizedBox(width: 8),
-                  PopupMenuButton<String>(
-                    icon: const Icon(
-                      LucideIcons.ellipsis,
+              child: isStaffChat
+                  ? const _SupportStaffIcon(
+                      size: 20,
                       color: AppColors.onPrimary,
-                      size: 22,
+                    )
+                  : const _SupportRobotIcon(size: 20),
+            ),
+            const SizedBox(width: 8),
+            Flexible(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    (isStaffChat
+                            ? 'support.staff_chat_title'
+                            : 'support.bot_chat_title')
+                        .tr(),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: AppTheme.english(
+                      fontSize: 15,
+                      fontWeight: FontWeight.w600,
+                      color: AppColors.onPrimary,
+                      height: 1.2,
+                      letterSpacing: 0,
                     ),
-                    tooltip: '',
-                    color: AppColors.surface,
-                    elevation: 0,
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(8),
-                    ),
-                    offset: const Offset(0, 4),
-                    position: PopupMenuPosition.under,
-                    constraints: const BoxConstraints(
-                      minWidth: 140,
-                      maxWidth: 180,
-                    ),
-                    enabled: !state.isClosingConversation,
-                    onSelected: (value) async {
-                      if (value == 'close') {
-                        await closeConversation();
-                      }
-                    },
-                    itemBuilder: (context) => [
-                      PopupMenuItem<String>(
-                        value: 'close',
-                        height: 32,
-                        padding: const EdgeInsets.symmetric(horizontal: 10),
-                        child: Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            const Icon(
-                              LucideIcons.lock,
-                              color: AppColors.error,
-                              size: 16,
-                            ),
-                            const SizedBox(width: 8),
-                            Text(
-                              context.tr('support.close_conversation'),
-                              style: AppTheme.english(
-                                fontSize: 12,
-                                fontWeight: FontWeight.w600,
-                                color: AppColors.error,
-                              ),
-                            ),
-                          ],
+                  ),
+                  const SizedBox(height: 2),
+                  Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      const DecoratedBox(
+                        decoration: BoxDecoration(
+                          color: Color(0xFF35D07F),
+                          shape: BoxShape.circle,
+                        ),
+                        child: SizedBox(width: 6, height: 6),
+                      ),
+                      const SizedBox(width: 5),
+                      Text(
+                        'support.online_status'.tr(),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: AppTheme.english(
+                          fontSize: 11,
+                          fontWeight: FontWeight.w500,
+                          color: AppColors.onPrimary.withValues(alpha: 0.86),
+                          height: 1.2,
+                          letterSpacing: 0,
                         ),
                       ),
                     ],
                   ),
                 ],
-              ],
-            )
-          : null,
-      topBarContentHeight: 48,
-      showBack: true,
-      onBack: () {
-        if (context.canPop()) {
-          context.pop();
-        } else {
-          context.goNamed(RouteNames.supportConversations);
-        }
-      },
-      body: ColoredBox(
-        color: AppColors.background,
-        child: isStaffChat
-            ? _buildStaffBody(state, inputFocused)
-            : (state.isLoading || state.isStartingChat) && !hasExistingChat
-                ? const SupportChatSkeleton()
-                : _buildBody(state, inputFocused),
+              ),
+            ),
+          ],
+        ),
+        trailing: showCloseMenu || showMainMenuButton
+            ? Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  if (showMainMenuButton)
+                    Tooltip(
+                      message: 'support.main_menu'.tr(),
+                      child: AppCircleIconButton(
+                        icon: LucideIcons.house,
+                        iconSize: 20,
+                        backgroundColor: Colors.white.withValues(alpha: 0.22),
+                        onPressed: !state.isLoading &&
+                                !state.isSubmittingOption &&
+                                !state.isNavigatingToMainMenu
+                            ? () => unawaited(_navigateToMainMenu())
+                            : null,
+                      ),
+                    ),
+                  if (showCloseMenu) ...[
+                    if (showMainMenuButton) const SizedBox(width: 8),
+                    PopupMenuButton<String>(
+                      icon: const Icon(
+                        LucideIcons.ellipsis,
+                        color: AppColors.onPrimary,
+                        size: 22,
+                      ),
+                      tooltip: '',
+                      color: AppColors.surface,
+                      elevation: 0,
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(8),
+                      ),
+                      offset: const Offset(0, 4),
+                      position: PopupMenuPosition.under,
+                      constraints: const BoxConstraints(
+                        minWidth: 140,
+                        maxWidth: 180,
+                      ),
+                      enabled: !state.isClosingConversation,
+                      onSelected: (value) async {
+                        if (value == 'close') {
+                          await closeConversation();
+                        }
+                      },
+                      itemBuilder: (context) => [
+                        PopupMenuItem<String>(
+                          value: 'close',
+                          height: 32,
+                          padding: const EdgeInsets.symmetric(horizontal: 10),
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              const Icon(
+                                LucideIcons.lock,
+                                color: AppColors.error,
+                                size: 16,
+                              ),
+                              const SizedBox(width: 8),
+                              Text(
+                                context.tr('support.close_conversation'),
+                                style: AppTheme.english(
+                                  fontSize: 12,
+                                  fontWeight: FontWeight.w600,
+                                  color: AppColors.error,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ],
+                    ),
+                  ],
+                ],
+              )
+            : null,
+        topBarContentHeight: 48,
+        showBack: true,
+        onBack: () => context.goNamed(RouteNames.supportConversations),
+        body: ColoredBox(
+          color: AppColors.background,
+          child: isStaffChat
+              ? _buildStaffBody(state, inputFocused)
+              : (state.isLoading || state.isStartingChat) && !hasExistingChat
+                  ? const SupportChatSkeleton()
+                  : _buildBody(state, inputFocused),
+        ),
       ),
     );
   }
