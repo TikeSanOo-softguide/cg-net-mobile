@@ -155,6 +155,7 @@ class ApiEndpoints {
   static int get reverbPort => AppEnvironment.resolveReverbPort(
         isRelease: kReleaseMode,
         portOverride: _reverbPortOverride,
+        apiBaseUrl: baseUrl,
       );
 
   static String get reverbAppKey => AppEnvironment.resolveReverbAppKey(
@@ -166,6 +167,7 @@ class ApiEndpoints {
   static String get reverbScheme => AppEnvironment.resolveReverbScheme(
         isRelease: kReleaseMode,
         schemeOverride: _reverbSchemeOverride,
+        apiBaseUrl: baseUrl,
       );
 
   static bool get reverbUsesTls => reverbScheme == 'https';
