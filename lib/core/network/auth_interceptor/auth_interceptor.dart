@@ -26,7 +26,6 @@ class AuthInterceptor extends Interceptor {
     '/locations',
     '/states',
     '/announcements',
-    '/inbox',
     '/app-version',
   };
   static const List<String> _publicPrefixes = [
@@ -138,10 +137,12 @@ final authInterceptorProvider = Provider<AuthInterceptor>((ref) {
     ref.read(sessionClockProvider),
     () async {
       final preferences = ref.read(sharedPreferencesProvider);
-      preferences
-        ..remove(LocalPrefs.inboxCacheKey)
-        ..remove(LocalPrefs.chatCacheKey);
       await preferences.remove(LocalPrefs.sessionUserIdKey);
+      await preferences.remove(LocalPrefs.inboxCacheKey);
+      await preferences.remove(LocalPrefs.inboxUnreadCountKey);
+      await preferences.remove(LocalPrefs.chatCacheKey);
+      await preferences.remove(LocalPrefs.botChatCacheKey);
+      await preferences.remove(LocalPrefs.staffChatCacheKey);
       ref.read(currentUserIdProvider.notifier).state = null;
       await ListSnapshotStore(preferences).clear();
       ref.read(sessionClockProvider).expire();

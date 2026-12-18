@@ -1,0 +1,6 @@
+# Copy to android/key.properties (gitignored). Never commit this file or the keystore.
+storePassword=REPLACE_ME
+keyPassword=REPLACE_ME
+keyAlias=upload
+storeType=PKCS12
+storeFile=../upload-keystore.p12

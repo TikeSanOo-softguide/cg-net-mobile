@@ -373,8 +373,7 @@ class ChatRealtimeService implements ChatRealtimeClient {
         }
         return {'Authorization': 'Bearer $token'};
       },
-      // production
-      // useTLS: ApiEndpoints.reverbScheme == 'https',
+      useTLS: ApiEndpoints.reverbUsesTls,
       onError: (error) {
         if (kDebugMode) {
           debugPrint('[Chat realtime] Reverb client error: $error');
