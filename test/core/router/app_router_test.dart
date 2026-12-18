@@ -18,5 +18,20 @@ void main() {
       ),
       '/inbox/campaign-announcement-42',
     );
+    expect(
+      router.namedLocation(
+        RouteNames.supportNewChat,
+        queryParameters: {'channel': 'bot'},
+      ),
+      '/support/chat?channel=bot',
+    );
+    expect(
+      router.namedLocation(
+        RouteNames.supportChat,
+        pathParameters: {'conversationId': 'conversation-42'},
+        queryParameters: {'channel': 'staff'},
+      ),
+      '/support/chat/conversation-42?channel=staff',
+    );
   });
 }

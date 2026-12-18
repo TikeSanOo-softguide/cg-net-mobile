@@ -135,6 +135,8 @@ extension _SupportChatPageView on _SupportChatPageState {
     bool allowFlowSelection = true,
   }) {
     final customerLabel = _currentCustomerLabel;
+    final keyboardVisible =
+        inputFocused && MediaQuery.viewInsetsOf(context).bottom > 0;
 
     if (allowFlowSelection && state.canSelectOption) {
       return Column(
@@ -357,9 +359,15 @@ extension _SupportChatPageView on _SupportChatPageState {
             ),
           SafeArea(
             top: false,
-            bottom: false,
-            child: Padding(
-              padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
+            child: AnimatedPadding(
+              duration: const Duration(milliseconds: 160),
+              curve: Curves.easeOut,
+              padding: EdgeInsets.fromLTRB(
+                16,
+                8,
+                16,
+                keyboardVisible ? 8 : 45,
+              ),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
@@ -383,7 +391,7 @@ extension _SupportChatPageView on _SupportChatPageState {
                           duration: const Duration(milliseconds: 160),
                           curve: Curves.easeOut,
                           constraints: const BoxConstraints(
-                            minHeight: 36,
+                            minHeight: 44,
                           ),
                           decoration: BoxDecoration(
                             color: AppColors.surface,
@@ -406,7 +414,7 @@ extension _SupportChatPageView on _SupportChatPageState {
                           ),
                           padding: const EdgeInsets.only(left: 12, right: 10),
                           child: Row(
-                            crossAxisAlignment: CrossAxisAlignment.start,
+                            crossAxisAlignment: CrossAxisAlignment.center,
                             children: [
                               GestureDetector(
                                 onTap: state.isSendingMessage ||
@@ -415,7 +423,7 @@ extension _SupportChatPageView on _SupportChatPageState {
                                     : _onAttachFile,
                                 child: SizedBox(
                                   width: 32,
-                                  height: 36,
+                                  height: 44,
                                   child: Center(
                                     child: Icon(
                                       LucideIcons.paperclip,
@@ -437,6 +445,7 @@ extension _SupportChatPageView on _SupportChatPageState {
                                   autofocus: false,
                                   minLines: 1,
                                   maxLines: 4,
+                                  textAlignVertical: TextAlignVertical.center,
                                   textInputAction: TextInputAction.send,
                                   onChanged: _onInputChanged,
                                   onTapOutside: (_) => _inputFocus.unfocus(),
@@ -479,8 +488,8 @@ extension _SupportChatPageView on _SupportChatPageState {
                         child: AnimatedContainer(
                           duration: const Duration(milliseconds: 160),
                           curve: Curves.easeOut,
-                          width: 36,
-                          height: 36,
+                          width: 44,
+                          height: 44,
                           decoration: BoxDecoration(
                             borderRadius: AppStyle.borderRadiusSm,
                             color: state.composerEnabled
