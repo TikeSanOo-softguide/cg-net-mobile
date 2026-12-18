@@ -138,7 +138,8 @@ class _InstallationApplicationFormPageState
 
   bool get _accuracyBlocksSubmit {
     final meters = _accuracyMeters;
-    if (_locationSource != InstallationLocationSource.current || meters == null) {
+    if (_locationSource != InstallationLocationSource.current ||
+        meters == null) {
       return false;
     }
     return installationAccuracyBand(meters) == InstallationAccuracyBand.retry;
@@ -827,7 +828,7 @@ class _InstallationApplicationFormPageState
               ),
               const SizedBox(height: AppStyle.spaceSm),
               _SelectedPackageSummary(
-                provider: providerLineOf(product),
+                provider: product.lineLabelFor(context.locale.languageCode),
                 speed: 'installationApplication.speed_mbps'.tr(
                   namedArgs: {
                     'speed': '${productSpeedMbps(product)}',
@@ -1120,22 +1121,25 @@ class _InstallationApplicationFormPageState
             if (draft.locationSource != null)
               _ReviewRow(
                 label: 'installationApplication.installation_location'.tr(),
-                value: draft.locationSource == InstallationLocationSource.current
-                    ? 'installationApplication.current_location'.tr()
-                    : 'installationApplication.custom_location'.tr(),
+                value:
+                    draft.locationSource == InstallationLocationSource.current
+                        ? 'installationApplication.current_location'.tr()
+                        : 'installationApplication.custom_location'.tr(),
               ),
             _ReviewRow(
               label: 'installationApplication.location_description'.tr(),
               value: installationLocationLabelForSubmit(draft.locationLabel) ??
                   (draft.latitude == null
                       ? ''
-                      : 'installationApplication.location_name_unavailable'.tr()),
+                      : 'installationApplication.location_name_unavailable'
+                          .tr()),
             ),
             if (draft.locationSource == InstallationLocationSource.current &&
                 draft.accuracyMeters != null)
               _ReviewRow(
                 label: 'installationApplication.location_accuracy'.tr(),
-                value: switch (installationAccuracyBand(draft.accuracyMeters!)) {
+                value:
+                    switch (installationAccuracyBand(draft.accuracyMeters!)) {
                   InstallationAccuracyBand.good =>
                     'installationApplication.location_accuracy_good',
                   InstallationAccuracyBand.warning =>
@@ -1143,7 +1147,7 @@ class _InstallationApplicationFormPageState
                   InstallationAccuracyBand.retry =>
                     'installationApplication.location_accuracy_retry',
                 }
-                    .tr(
+                        .tr(
                   namedArgs: {
                     'meters': draft.accuracyMeters!.round().toString(),
                   },
@@ -1490,9 +1494,8 @@ class _LocationSourceOption extends StatelessWidget {
                   overflow: TextOverflow.ellipsis,
                   style: AppTheme.body(
                     weight: selected ? FontWeight.w700 : FontWeight.w500,
-                    color: selected
-                        ? AppColors.primary
-                        : AppColors.textSecondary,
+                    color:
+                        selected ? AppColors.primary : AppColors.textSecondary,
                   ).copyWith(
                     fontSize: 13,
                     height: AppTheme.lineHeightMyanmarSafe,

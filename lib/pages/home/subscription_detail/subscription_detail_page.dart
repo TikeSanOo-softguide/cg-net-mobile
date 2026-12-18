@@ -22,6 +22,9 @@ import '../../../core/theme/app_style/app_style.dart';
 import '../../../core/theme/app_theme/app_theme.dart';
 import '../../../core/utils/date_time_format.dart';
 import '../../../data/profile/profile_repository.dart';
+import '../../../models/package_model/package_model.dart';
+import '../../package/package_list/package_catalog.dart';
+import '../../package/package_list/package_list_repository.dart';
 
 /// Active plans. Each plan keeps its own expiry and WiFi credentials.
 class SubscriptionDetailPage extends ConsumerStatefulWidget {
@@ -64,9 +67,14 @@ class _SubscriptionDetailPageState
     try {
       final repository = ref.read(profileRepositoryProvider);
       final ids = await repository.fetchCustomerPackageIds();
-      final loaded = await Future.wait(
-        ids.map(repository.fetchPackageCredentials),
-      );
+      final loadedFuture =
+          Future.wait(ids.map(repository.fetchPackageCredentials));
+      final catalogFuture = ref
+          .read(packageListRepositoryProvider)
+          .fetchCatalog(PackageCatalog.cgNet)
+          .catchError((_) => <PackageModel>[]);
+      final loaded = await loadedFuture;
+      final catalog = await catalogFuture;
       if (!mounted) return;
       setState(() {
         _credentials
@@ -81,9 +89,8 @@ class _SubscriptionDetailPageState
             if (item.customerPackageId != null)
               _SubscriptionPlan(
                 id: item.customerPackageId!,
-                title: (item.productName ?? '').trim().isEmpty
-                    ? 'home.my_subscription'.tr()
-                    : item.productName!.trim(),
+                productName: item.productName,
+                localizedName: _localizedNameFor(item, catalog),
                 expiry: item.expiresAt,
               ),
         ];
@@ -254,13 +261,41 @@ class _SubscriptionDetailPageState
 class _SubscriptionPlan {
   const _SubscriptionPlan({
     required this.id,
-    required this.title,
+    required this.productName,
+    this.localizedName,
     required this.expiry,
   });
 
   final int id;
-  final String title;
+  final String? productName;
+  final Map<String, String>? localizedName;
   final DateTime? expiry;
+
+  String titleFor(String locale) {
+    final code = locale.trim().toLowerCase();
+    final localized = localizedName?[code]?.trim();
+    if (localized != null && localized.isNotEmpty) return localized;
+    final fallback = productName?.trim() ?? '';
+    return fallback.isEmpty ? 'home.my_subscription'.tr() : fallback;
+  }
+}
+
+Map<String, String>? _localizedNameFor(
+  PackageCredentials credentials,
+  List<PackageModel> catalog,
+) {
+  final productId = credentials.productId?.trim();
+  final productName = credentials.productName?.trim().toLowerCase();
+  for (final product in catalog) {
+    final idMatches = productId != null &&
+        productId.isNotEmpty &&
+        product.id.trim() == productId;
+    final names = product.localizedName?.values ?? const <String>[];
+    final nameMatches = productName != null &&
+        names.any((name) => name.trim().toLowerCase() == productName);
+    if (idMatches || nameMatches) return product.localizedName;
+  }
+  return null;
 }
 
 class _PlanCard extends StatelessWidget {
@@ -337,7 +372,7 @@ class _PlanCard extends StatelessWidget {
               const SizedBox(width: 8),
               Expanded(
                 child: Text(
-                  plan.title,
+                  plan.titleFor(context.locale.languageCode),
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: AppTheme.english(

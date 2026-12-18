@@ -366,7 +366,7 @@ class _ChangePlanPageState extends ConsumerState<ChangePlanPage>
                 ? () => _confirmCancel(items[i])
                 : null,
           ),
-          if (i != items.length - 1) const SizedBox(height: 8),
+          if (i != items.length - 1) const SizedBox(height: 2),
         ],
       ],
     );
@@ -375,9 +375,7 @@ class _ChangePlanPageState extends ConsumerState<ChangePlanPage>
 
 bool _isUnderReview(ChangePlanRequestModel request) {
   final status = _statusKey(request);
-  return status == 'pending' ||
-      status == 'under_review' ||
-      status == 'review';
+  return status == 'pending' || status == 'under_review' || status == 'review';
 }
 
 String _statusKey(ChangePlanRequestModel request) {
@@ -473,11 +471,17 @@ class _ChangePlanCard extends StatelessWidget {
           ),
           RequestDetailLine(
             label: 'changePlan.current_plan'.tr(),
-            value: _packageLabel(request.currentPackageDetail),
+            value: _packageLabel(
+              request.currentPackageDetail,
+              context.locale.languageCode,
+            ),
           ),
           RequestDetailLine(
             label: 'changePlan.change_plan'.tr(),
-            value: _packageLabel(request.newPackageDetail),
+            value: _packageLabel(
+              request.newPackageDetail,
+              context.locale.languageCode,
+            ),
           ),
           RequestDetailLine(
             label: 'changePlan.preferred_date'.tr(),
@@ -493,14 +497,22 @@ class _ChangePlanCard extends StatelessWidget {
   }
 }
 
-String _packageLabel(Map<String, dynamic> detail) {
+String _packageLabel(Map<String, dynamic> detail, String locale) {
   final names = detail['network_name'];
   var network = '';
   if (names is Map) {
-    network = names['en']?.toString() ??
-        names['my']?.toString() ??
-        names['zh']?.toString() ??
-        '';
+    final localized = names[locale]?.toString().trim() ?? '';
+    if (localized.isNotEmpty) {
+      network = localized;
+    } else {
+      for (final code in ['en', 'my', 'zh']) {
+        final fallback = names[code]?.toString().trim() ?? '';
+        if (fallback.isNotEmpty) {
+          network = fallback;
+          break;
+        }
+      }
+    }
   }
   final speed = detail['speed'] is Map
       ? (detail['speed'] as Map)['mbps']?.toString()

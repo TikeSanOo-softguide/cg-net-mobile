@@ -382,7 +382,7 @@ List<Widget> _relocationCards(
   return [
     for (var index = 0; index < requests.length; index++) ...[
       cardFor(requests[index]),
-      if (index != requests.length - 1) const SizedBox(height: 8),
+      if (index != requests.length - 1) const SizedBox(height: 2),
     ],
   ];
 }

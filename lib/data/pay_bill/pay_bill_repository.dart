@@ -12,7 +12,13 @@ class PayBillQuote {
     required this.serviceType,
     required this.productId,
     required this.productName,
+    this.productNameEn = '',
+    this.productNameMy = '',
+    this.productNameZh = '',
     required this.productLine,
+    this.productLineEn = '',
+    this.productLineMy = '',
+    this.productLineZh = '',
     required this.productPrice,
     required this.productSpeed,
     required this.duration,
@@ -29,7 +35,13 @@ class PayBillQuote {
   final String serviceType;
   final String productId;
   final String productName;
+  final String productNameEn;
+  final String productNameMy;
+  final String productNameZh;
   final String productLine;
+  final String productLineEn;
+  final String productLineMy;
+  final String productLineZh;
   final num productPrice;
   final String productSpeed;
   final String duration;
@@ -46,9 +58,16 @@ class PayBillQuote {
       account: account,
       serviceType: serviceType,
       productId: product.productId,
-      productName:
-          product.productName.trim().isEmpty ? productName : product.productName,
+      productName: product.productName.trim().isEmpty
+          ? productName
+          : product.productName,
+      productNameEn: productNameEn,
+      productNameMy: productNameMy,
+      productNameZh: productNameZh,
       productLine: productLine,
+      productLineEn: productLineEn,
+      productLineMy: productLineMy,
+      productLineZh: productLineZh,
       productPrice: product.productPrice,
       productSpeed: productSpeed,
       duration: duration,
@@ -68,8 +87,22 @@ class PayBillQuote {
       account: json['account']?.toString() ?? '',
       serviceType: json['service_type']?.toString() ?? '',
       productId: json['product_id']?.toString() ?? '',
-      productName: json['product_name']?.toString() ?? '',
-      productLine: json['product_line']?.toString() ?? '',
+      productName:
+          (json['product_name'] ?? json['productName'])?.toString() ?? '',
+      productNameEn:
+          (json['product_name_en'] ?? json['productNameEn'])?.toString() ?? '',
+      productNameMy:
+          (json['product_name_my'] ?? json['productNameMy'])?.toString() ?? '',
+      productNameZh:
+          (json['product_name_zh'] ?? json['productNameZh'])?.toString() ?? '',
+      productLine:
+          (json['product_line'] ?? json['productLine'])?.toString() ?? '',
+      productLineEn:
+          (json['product_line_en'] ?? json['productLineEn'])?.toString() ?? '',
+      productLineMy:
+          (json['product_line_my'] ?? json['productLineMy'])?.toString() ?? '',
+      productLineZh:
+          (json['product_line_zh'] ?? json['productLineZh'])?.toString() ?? '',
       productPrice: _num(json['product_price']),
       productSpeed: json['product_speed']?.toString() ?? '',
       duration: json['duration']?.toString() ?? '',
@@ -78,10 +111,31 @@ class PayBillQuote {
       phone: json['phone']?.toString() ?? '',
       address: json['address']?.toString() ?? '',
       outstandingAmount: _num(json['outstanding_amount']),
-      monthCycle: cycle > 0 ? cycle : _cycleFromDuration(json['duration']?.toString()),
+      monthCycle:
+          cycle > 0 ? cycle : _cycleFromDuration(json['duration']?.toString()),
       monthCycleUnit: json['month_cycle_unit']?.toString() ??
           _unitFromDuration(json['duration']?.toString()),
     );
+  }
+
+  String productLineFor(String locale) {
+    final localized = switch (locale.trim().toLowerCase()) {
+      'my' => productLineMy,
+      'zh' => productLineZh,
+      _ => productLineEn,
+    }
+        .trim();
+    return localized.isNotEmpty ? localized : productLine.trim();
+  }
+
+  String productNameFor(String locale) {
+    final localized = switch (locale.trim().toLowerCase()) {
+      'my' => productNameMy,
+      'zh' => productNameZh,
+      _ => productNameEn,
+    }
+        .trim();
+    return localized.isNotEmpty ? localized : productName.trim();
   }
 }
 
@@ -97,6 +151,9 @@ class PayBillReceipt {
     this.productId = '',
     this.productSpeed = '',
     this.productLine = '',
+    this.productLineEn = '',
+    this.productLineMy = '',
+    this.productLineZh = '',
     this.monthCycle = 0,
     this.monthCycleUnit = '',
     this.customerName = '',
@@ -115,6 +172,9 @@ class PayBillReceipt {
   final String productId;
   final String productSpeed;
   final String productLine;
+  final String productLineEn;
+  final String productLineMy;
+  final String productLineZh;
   final int monthCycle;
   final String monthCycleUnit;
   final String customerName;
@@ -139,7 +199,17 @@ class PayBillReceipt {
       productName: package['product_name']?.toString() ?? '',
       productId: package['product_id']?.toString() ?? '',
       productSpeed: package['product_speed']?.toString() ?? '',
-      productLine: package['product_line']?.toString() ?? '',
+      productLine:
+          (package['product_line'] ?? package['productLine'])?.toString() ?? '',
+      productLineEn: (package['product_line_en'] ?? package['productLineEn'])
+              ?.toString() ??
+          '',
+      productLineMy: (package['product_line_my'] ?? package['productLineMy'])
+              ?.toString() ??
+          '',
+      productLineZh: (package['product_line_zh'] ?? package['productLineZh'])
+              ?.toString() ??
+          '',
       monthCycle: _num(package['month_cycle']).round(),
       monthCycleUnit: package['month_cycle_unit']?.toString() ?? '',
       customerName: _text(data['customer_name'] ?? data['account_name']),
@@ -155,6 +225,16 @@ class PayBillReceipt {
     if (name.isEmpty) return id;
     if (id.isEmpty) return name;
     return '$name · $id';
+  }
+
+  String productLineFor(String locale) {
+    final localized = switch (locale.trim().toLowerCase()) {
+      'my' => productLineMy,
+      'zh' => productLineZh,
+      _ => productLineEn,
+    }
+        .trim();
+    return localized.isNotEmpty ? localized : productLine.trim();
   }
 
   int get amountPoints {

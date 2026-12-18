@@ -1,6 +1,6 @@
 # CG Net Mobile
 
-Customer app for CG-NET subscribers. The Android display name is YNO.
+Customer app for CG-NET subscribers. The app display name is Chen Guang.
 
 ## Stack
 

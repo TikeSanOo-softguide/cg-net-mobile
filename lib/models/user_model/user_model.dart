@@ -155,12 +155,11 @@ class UserPackageSnapshot {
     final term = details['term'] is Map
         ? Map<String, dynamic>.from(details['term'] as Map)
         : const <String, dynamic>{};
-    final cycleUnit =
-        (term['cycle_unit'] ??
-                details['month_cycle_unit'] ??
-                details['monthCycleUnit'] ??
-                '')
-            .toString();
+    final cycleUnit = (term['cycle_unit'] ??
+            details['month_cycle_unit'] ??
+            details['monthCycleUnit'] ??
+            '')
+        .toString();
     final cycle = term['cycle'] ??
         details['month_cycle'] ??
         details['monthCycle'] ??
@@ -211,6 +210,9 @@ class UserProfileModel {
     this.walletBalance = '',
     this.serviceType,
     this.productName = '',
+    this.productNameEn = '',
+    this.productNameMy = '',
+    this.productNameZh = '',
     this.productPrice = '',
     this.startTime = '',
     this.endTime = '',
@@ -221,6 +223,9 @@ class UserProfileModel {
     this.area = '',
     this.onlineStatus = '',
     this.productLine = '',
+    this.productLineEn = '',
+    this.productLineMy = '',
+    this.productLineZh = '',
     this.productSpeed = '',
     this.packages = const [],
   });
@@ -237,6 +242,9 @@ class UserProfileModel {
   final String accountPhone;
   final String accountStatus;
   final String productName;
+  final String productNameEn;
+  final String productNameMy;
+  final String productNameZh;
   final String startTime;
   final String endTime;
   final String productPrice;
@@ -244,6 +252,9 @@ class UserProfileModel {
   final String address;
   final String area;
   final String productLine;
+  final String productLineEn;
+  final String productLineMy;
+  final String productLineZh;
   final String productSpeed;
   final List<UserPackageSnapshot> packages;
 
@@ -258,8 +269,8 @@ class UserProfileModel {
     if (cycleUnit.contains('天') || cycleUnit.contains('day')) return null;
 
     final name = productName.toLowerCase();
-    final numericMonths = RegExp(r'(\d+)\s*(?:个月|月|months?|mos?|mo)')
-        .firstMatch(name);
+    final numericMonths =
+        RegExp(r'(\d+)\s*(?:个月|月|months?|mos?|mo)').firstMatch(name);
     if (numericMonths != null) {
       return int.tryParse(numericMonths.group(1)!);
     }
@@ -268,6 +279,26 @@ class UserProfileModel {
   }
 
   String get displayPhone => formatLocalPhone(phone);
+
+  String productNameFor(String locale) {
+    final localized = switch (locale.trim().toLowerCase()) {
+      'my' => productNameMy,
+      'zh' => productNameZh,
+      _ => productNameEn,
+    }
+        .trim();
+    return localized.isNotEmpty ? localized : productName.trim();
+  }
+
+  String productLineFor(String locale) {
+    final localized = switch (locale.trim().toLowerCase()) {
+      'my' => productLineMy,
+      'zh' => productLineZh,
+      _ => productLineEn,
+    }
+        .trim();
+    return localized.isNotEmpty ? localized : productLine.trim();
+  }
 
   static String formatLocalPhone(String rawPhone) {
     var value = rawPhone.trim().replaceAll(RegExp(r'[\s().-]+'), '');
@@ -351,6 +382,9 @@ class UserProfileModel {
       walletBalance: wallet['balance']?.toString().trim() ?? '',
       serviceType: broadbandAccount['service_type']?.toString(),
       productName: accountData['productName']?.toString() ?? '',
+      productNameEn: accountData['productNameEn']?.toString() ?? '',
+      productNameMy: accountData['productNameMy']?.toString() ?? '',
+      productNameZh: accountData['productNameZh']?.toString() ?? '',
       startTime: accountData['starttime']?.toString() ?? '',
       endTime: accountData['endtime']?.toString() ?? '',
       accountName: accountData['name']?.toString() ?? '',
@@ -362,6 +396,9 @@ class UserProfileModel {
       area: accountData['area']?.toString() ?? '',
       onlineStatus: accountData['onlineStatus']?.toString() ?? '',
       productLine: accountData['productLine']?.toString() ?? '',
+      productLineEn: accountData['productLineEn']?.toString() ?? '',
+      productLineMy: accountData['productLineMy']?.toString() ?? '',
+      productLineZh: accountData['productLineZh']?.toString() ?? '',
       productSpeed: accountData['productSpeed']?.toString() ?? '',
       productPrice: accountData['productPrice']?.toString() ?? '',
       packages: packages,
@@ -378,6 +415,9 @@ class UserProfileModel {
     String? walletBalance,
     String? serviceType,
     String? productName,
+    String? productNameEn,
+    String? productNameMy,
+    String? productNameZh,
     String? startTime,
     String? endTime,
     String? accountName,
@@ -387,6 +427,9 @@ class UserProfileModel {
     String? area,
     String? onlineStatus,
     String? productLine,
+    String? productLineEn,
+    String? productLineMy,
+    String? productLineZh,
     String? productSpeed,
     String? productPrice,
     List<UserPackageSnapshot>? packages,
@@ -401,6 +444,9 @@ class UserProfileModel {
       walletBalance: walletBalance ?? this.walletBalance,
       serviceType: serviceType ?? this.serviceType,
       productName: productName ?? this.productName,
+      productNameEn: productNameEn ?? this.productNameEn,
+      productNameMy: productNameMy ?? this.productNameMy,
+      productNameZh: productNameZh ?? this.productNameZh,
       startTime: startTime ?? this.startTime,
       endTime: endTime ?? this.endTime,
       accountName: accountName ?? this.accountName,
@@ -408,6 +454,9 @@ class UserProfileModel {
       accountStatus: accountStatus ?? this.accountStatus,
       onlineStatus: onlineStatus ?? this.onlineStatus,
       productLine: productLine ?? this.productLine,
+      productLineEn: productLineEn ?? this.productLineEn,
+      productLineMy: productLineMy ?? this.productLineMy,
+      productLineZh: productLineZh ?? this.productLineZh,
       productSpeed: productSpeed ?? this.productSpeed,
       productPrice: productPrice ?? this.productPrice,
       address: address ?? this.address,

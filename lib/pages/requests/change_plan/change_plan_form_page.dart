@@ -254,9 +254,27 @@ class _ChangePlanFormPageState extends ConsumerState<ChangePlanFormPage>
         productLine: quote.productLine.trim().isNotEmpty
             ? quote.productLine
             : profile.productLine,
+        productLineEn: quote.productLineEn.trim().isNotEmpty
+            ? quote.productLineEn
+            : profile.productLineEn,
+        productLineMy: quote.productLineMy.trim().isNotEmpty
+            ? quote.productLineMy
+            : profile.productLineMy,
+        productLineZh: quote.productLineZh.trim().isNotEmpty
+            ? quote.productLineZh
+            : profile.productLineZh,
         productName: quote.productName.trim().isNotEmpty
             ? quote.productName
             : profile.productName,
+        productNameEn: quote.productNameEn.trim().isNotEmpty
+            ? quote.productNameEn
+            : profile.productNameEn,
+        productNameMy: quote.productNameMy.trim().isNotEmpty
+            ? quote.productNameMy
+            : profile.productNameMy,
+        productNameZh: quote.productNameZh.trim().isNotEmpty
+            ? quote.productNameZh
+            : profile.productNameZh,
         productSpeed: quote.productSpeed.trim().isNotEmpty
             ? quote.productSpeed
             : profile.productSpeed,
@@ -266,7 +284,8 @@ class _ChangePlanFormPageState extends ConsumerState<ChangePlanFormPage>
       ),
     );
     if (quote.monthCycle <= 0) return detail;
-    final unit = quote.monthCycleUnit.trim().isEmpty ? '月' : quote.monthCycleUnit;
+    final unit =
+        quote.monthCycleUnit.trim().isEmpty ? '月' : quote.monthCycleUnit;
     detail['term'] = {
       if (!unit.contains('天')) 'months': quote.monthCycle,
       'cycle': quote.monthCycle,
@@ -693,7 +712,7 @@ class _ChangePlanFormPageState extends ConsumerState<ChangePlanFormPage>
                   ),
                   const SizedBox(height: AppStyle.spaceSm),
                   _SelectedPackageSummary(
-                    provider: providerLineOf(product),
+                    provider: product.lineLabelFor(context.locale.languageCode),
                     speed: 'installationApplication.speed_mbps'.tr(
                       namedArgs: {'speed': '${productSpeedMbps(product)}'},
                     ),
@@ -852,8 +871,13 @@ class _CurrentPackageSummary extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final quote = accountPlan;
-    final line = (quote?.productLine ?? profile.productLine).trim();
-    final name = (quote?.productName ?? profile.productName).trim();
+    final locale = context.locale.languageCode;
+    final quotedLine = quote?.productLineFor(locale) ?? '';
+    final line =
+        quotedLine.isNotEmpty ? quotedLine : profile.productLineFor(locale);
+    final quotedName = quote?.productNameFor(locale) ?? '';
+    final name =
+        quotedName.isNotEmpty ? quotedName : profile.productNameFor(locale);
     final network = line.isNotEmpty ? line : name;
     final speedSource = (quote?.productSpeed ?? profile.productSpeed).trim();
     final speed = RegExp(r'\d+').firstMatch(speedSource)?.group(0) ?? '';

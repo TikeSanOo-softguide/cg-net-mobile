@@ -64,10 +64,11 @@ class PayBillTermSheet extends StatelessWidget {
   Widget build(BuildContext context) {
     final speedMbps = payBillSpeedMbps(quote.productSpeed);
     final line = quote.productLine.trim();
+    final localizedLine = quote.productLineFor(context.locale.languageCode);
     final cycles = line.isEmpty || speedMbps <= 0
         ? const <int>[]
         : availableCycles(packages, line, speedMbps);
-    final plan = line.isNotEmpty ? line : quote.productName;
+    final plan = localizedLine.isNotEmpty ? localizedLine : quote.productName;
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,

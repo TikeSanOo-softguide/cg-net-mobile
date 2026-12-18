@@ -18,7 +18,13 @@ class HistoryModel {
     this.orderNo = '',
     this.remark = '',
     this.productName = '',
+    this.productNameEn = '',
+    this.productNameMy = '',
+    this.productNameZh = '',
     this.productLine = '',
+    this.productLineEn = '',
+    this.productLineMy = '',
+    this.productLineZh = '',
     this.productSpeed = '',
     this.endTime = '',
     this.totalData = '',
@@ -44,7 +50,13 @@ class HistoryModel {
   final String orderNo;
   final String remark;
   final String productName;
+  final String productNameEn;
+  final String productNameMy;
+  final String productNameZh;
   final String productLine;
+  final String productLineEn;
+  final String productLineMy;
+  final String productLineZh;
   final String productSpeed;
   final String endTime;
   final String totalData;
@@ -56,10 +68,32 @@ class HistoryModel {
   bool get isCredit => direction.toLowerCase() == 'credit';
   bool get isDebit => direction.toLowerCase() == 'debit';
 
+  String productNameFor(String locale) =>
+      _localizedValue(
+        locale,
+        productNameEn,
+        productNameMy,
+        productNameZh,
+        productName,
+      );
+
+  String productLineFor(String locale) =>
+      _localizedValue(
+        locale,
+        productLineEn,
+        productLineMy,
+        productLineZh,
+        productLine,
+      );
+
   factory HistoryModel.fromJson(Map<String, dynamic> json) {
     final package = json['package'];
     final packageMap = package is Map ? package : const {};
-    final packageName = packageMap['product_name']?.toString().trim() ?? '';
+    final packageName =
+        (packageMap['product_name'] ?? packageMap['productName'])
+                ?.toString()
+                .trim() ??
+            '';
     final productSpeed = packageMap['product_speed']?.toString().trim() ?? '';
     final totalData = packageMap['total_data']?.toString().trim() ??
         packageMap['totalData']?.toString().trim() ??
@@ -107,7 +141,19 @@ class HistoryModel {
       orderNo: json['order_no']?.toString() ?? '',
       remark: remark,
       productName: packageName,
-      productLine: packageMap['product_line']?.toString().trim() ?? '',
+      productNameEn:
+          _readPackageText(packageMap, 'product_name_en', 'productNameEn'),
+      productNameMy:
+          _readPackageText(packageMap, 'product_name_my', 'productNameMy'),
+      productNameZh:
+          _readPackageText(packageMap, 'product_name_zh', 'productNameZh'),
+      productLine: _readPackageText(packageMap, 'product_line', 'productLine'),
+      productLineEn:
+          _readPackageText(packageMap, 'product_line_en', 'productLineEn'),
+      productLineMy:
+          _readPackageText(packageMap, 'product_line_my', 'productLineMy'),
+      productLineZh:
+          _readPackageText(packageMap, 'product_line_zh', 'productLineZh'),
       productSpeed: productSpeed,
       endTime: json['end_time']?.toString().trim() ?? '',
       totalData: totalData,
@@ -116,6 +162,28 @@ class HistoryModel {
       productId: packageMap['product_id']?.toString().trim() ?? '',
       serialMasked: json['serial_masked']?.toString().trim() ?? '',
     );
+  }
+
+  static String _readPackageText(
+        Map package,
+        String snakeCase,
+        String camelCase,
+      ) =>
+      (package[snakeCase] ?? package[camelCase])?.toString().trim() ?? '';
+
+  static String _localizedValue(
+    String locale,
+    String english,
+    String myanmar,
+    String chinese,
+    String fallback,
+  ) {
+    final localized = switch (locale.trim().toLowerCase()) {
+      'my' => myanmar,
+      'zh' => chinese,
+      _ => english,
+    }.trim();
+    return localized.isNotEmpty ? localized : fallback.trim();
   }
 
   static String? _messageCodeForStatus(String status) {

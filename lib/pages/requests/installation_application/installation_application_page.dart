@@ -380,7 +380,7 @@ List<Widget> _requestCards(
   return [
     for (var i = 0; i < requests.length; i++) ...[
       cardFor(requests[i]),
-      if (i != requests.length - 1) const SizedBox(height: 8),
+      if (i != requests.length - 1) const SizedBox(height: 2),
     ],
   ];
 }
@@ -471,7 +471,7 @@ class _InstallationApplicationCardState
       ),
       RequestDetailLine(
         label: 'installationApplication.network_provider'.tr(),
-        value: detail?['product_line']?.toString() ?? '',
+        value: _requestProductLineLabel(detail, context.locale.languageCode),
       ),
       RequestDetailLine(
         label: 'installationApplication.internet_speed'.tr(),
@@ -522,6 +522,16 @@ class _InstallationApplicationCardState
       ),
     );
   }
+}
+
+String _requestProductLineLabel(Map<String, dynamic>? detail, String locale) {
+  if (detail == null) return '';
+  final normalizedLocale = locale.trim().toLowerCase();
+  final localized =
+      detail['product_line_${normalizedLocale}']?.toString().trim();
+  return localized == null || localized.isEmpty
+      ? detail['product_line']?.toString() ?? ''
+      : localized;
 }
 
 String _serviceLabel(String? type) {

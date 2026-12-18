@@ -2,6 +2,7 @@ import 'dart:typed_data';
 
 import 'package:cg_net_mobile/core/network/api_endpoints/api_endpoints.dart';
 import 'package:cg_net_mobile/data/requests/change_plan/change_plan_repository.dart';
+import 'package:cg_net_mobile/models/requests/installation_application/installation_application_model.dart';
 import 'package:cg_net_mobile/models/requests/change_plan/change_plan_request_model.dart';
 import 'package:cg_net_mobile/models/user_model/user_model.dart';
 import 'package:dio/dio.dart';
@@ -57,8 +58,52 @@ void main() {
     expect(detail['term'], {'months': 1, 'cycle': 1, 'cycle_unit': '月'});
   });
 
-  test('fetchRequests preserves paginated API order across statuses',
-      () async {
+  test('current package detail preserves localized network names', () {
+    final profile = UserProfileModel.fromJson({
+      'data': {
+        'account': {
+          'productName': '原始套餐',
+          'productNameEn': 'Original plan',
+          'productNameMy': 'မူရင်းအစီအစဉ်',
+          'productNameZh': '原始套餐',
+          'productLine': '原始网络',
+          'productLineEn': 'Original network',
+          'productLineMy': 'မူရင်းကွန်ရက်',
+          'productLineZh': '原始网络',
+        },
+      },
+    });
+
+    expect(
+      ChangePlanRequestModel.currentDetailFrom(profile)['network_name'],
+      {
+        'en': 'Original network',
+        'my': 'မူရင်းကွန်ရက်',
+        'zh': '原始网络',
+      },
+    );
+  });
+
+  test('new package detail preserves localized network names', () {
+    final product = InstallationApplicationOption(
+      productId: '10',
+      productName: 'Original plan',
+      productLine: 'Original network',
+      localizedLine: const {
+        'en': 'Original network',
+        'my': 'မူရင်းကွန်ရက်',
+        'zh': '原始网络',
+      },
+    );
+
+    expect(ChangePlanRequestModel.newDetailFrom(product)['network_name'], {
+      'en': 'Original network',
+      'my': 'မူရင်းကွန်ရက်',
+      'zh': '原始网络',
+    });
+  });
+
+  test('fetchRequests preserves paginated API order across statuses', () async {
     final requests = <RequestOptions>[];
     final repository = ChangePlanRepository(
       _dio((options) {
