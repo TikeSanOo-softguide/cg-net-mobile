@@ -683,6 +683,21 @@ void main() {
       expect(statusEvent.ticketNumber, 'REL-1');
     });
 
+    test('parses legacy installation application status change', () {
+      final event = ChatRealtimeEventParser.parse(
+        eventName: 'installation_application.status_changed',
+        data:
+            '{"id":9,"status":"approved","ticket_number":"INS-1"}',
+      );
+
+      expect(event, isA<ServiceRequestStatusRealtimeEvent>());
+      final statusEvent = event! as ServiceRequestStatusRealtimeEvent;
+      expect(statusEvent.type, 'installation_application');
+      expect(statusEvent.id, '9');
+      expect(statusEvent.status, 'approved');
+      expect(statusEvent.ticketNumber, 'INS-1');
+    });
+
     test('returns no event for malformed payload without a UI stream error',
         () {
       expect(

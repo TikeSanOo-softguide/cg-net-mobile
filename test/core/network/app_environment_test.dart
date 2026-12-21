@@ -70,12 +70,34 @@ void main() {
       );
     });
 
-    test('requires a Reverb host in release', () {
+    test('inherits Reverb host from API_BASE_URL in release', () {
+      expect(
+        AppEnvironment.resolveReverbHost(
+          isRelease: true,
+          hostOverride: '',
+          apiBaseUrl: 'https://api.example.com/api',
+        ),
+        'api.example.com',
+      );
+    });
+
+    test('requires a Reverb host in release when API URL has none', () {
       expect(
         () => AppEnvironment.resolveReverbHost(
           isRelease: true,
           hostOverride: '',
-          apiBaseUrl: 'https://api.example.com/api',
+          apiBaseUrl: '',
+        ),
+        throwsA(isA<StateError>()),
+      );
+    });
+
+    test('requires a Reverb app key in release', () {
+      expect(
+        () => AppEnvironment.resolveReverbAppKey(
+          isRelease: true,
+          keyOverride: '',
+          devDefault: 'cgnet-reverb-key',
         ),
         throwsA(isA<StateError>()),
       );
@@ -96,6 +118,7 @@ void main() {
         AppEnvironment.resolveReverbScheme(
           isRelease: false,
           schemeOverride: '',
+          apiBaseUrl: 'http://192.168.0.1:8080/api',
         ),
         'http',
       );
@@ -103,8 +126,36 @@ void main() {
         AppEnvironment.resolveReverbPort(
           isRelease: false,
           portOverride: 0,
+          apiBaseUrl: 'http://192.168.0.1:8080/api',
         ),
         8081,
+      );
+    });
+
+    test('inherits HTTPS scheme and port from a remote API URL', () {
+      expect(
+        AppEnvironment.resolveReverbScheme(
+          isRelease: false,
+          schemeOverride: '',
+          apiBaseUrl: 'https://staging.example.com:48443/api',
+        ),
+        'https',
+      );
+      expect(
+        AppEnvironment.resolveReverbPort(
+          isRelease: false,
+          portOverride: 0,
+          apiBaseUrl: 'https://staging.example.com:48443/api',
+        ),
+        48443,
+      );
+      expect(
+        AppEnvironment.resolveReverbPort(
+          isRelease: false,
+          portOverride: 0,
+          apiBaseUrl: 'https://staging.example.com/api',
+        ),
+        443,
       );
     });
   });
