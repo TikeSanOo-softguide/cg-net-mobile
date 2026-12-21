@@ -467,6 +467,7 @@ class _OtpVerificationPageState extends ConsumerState<OtpVerificationPage>
     final subtitleSize = authSubtitleFontSize(context);
 
     return AuthBackgroundScaffold(
+      showBack: true,
       compactTop: true,
       overlayKeyboard: true,
       card: CommonAuthCard(

@@ -202,6 +202,20 @@ class ProfileController extends StateNotifier<UserProfileModel> {
     await _clearLocalSession();
   }
 
+  /// Tokens are already revoked after deletion, so local session data must be
+  /// cleared even when the logout API cannot succeed.
+  Future<void> logoutAfterAccountDeletion() async {
+    try {
+      await _push.unregister();
+    } catch (_) {}
+
+    try {
+      await _authApi.logout();
+    } catch (_) {}
+
+    await _clearLocalSession();
+  }
+
   Future<void> _clearLocalSession() async {
     _sessionGeneration++;
     ++_fetchSeq;
@@ -214,6 +228,7 @@ class ProfileController extends StateNotifier<UserProfileModel> {
     await preferences.remove(LocalPrefs.chatCacheKey);
     await preferences.remove(LocalPrefs.botChatCacheKey);
     await preferences.remove(LocalPrefs.staffChatCacheKey);
+    await preferences.remove('pay_bill_favorites_v1');
     await ListSnapshotStore(preferences).clear();
     _ref.read(currentUserIdProvider.notifier).state = null;
     _ref.read(sessionClockProvider).clearAuthentication();

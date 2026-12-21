@@ -11,7 +11,6 @@ import '../../../components/app_input/app_input.dart';
 import '../../../core/theme/app_colors/app_colors.dart';
 import '../../../core/theme/app_style/app_style.dart';
 import '../../../core/theme/app_theme/app_theme.dart';
-import '../../../core/router/route_names/route_names.dart';
 import '../../../core/utils/loading_helper.dart';
 import '../../../core/utils/max_length_limiter.dart';
 import '../../../models/user_model/user_model.dart';
@@ -78,7 +77,7 @@ class _EditProfilePageState extends ConsumerState<EditProfilePage> {
     final isSubmitting = editState.isLoading || _submitting;
 
     return AppCurvedScaffold(
-      title: Text('profile.account_settings'.tr()),
+      title: Text('profile.edit'.tr()),
       showBack: true,
       body: SafeArea(
         top: false,
@@ -112,7 +111,7 @@ class _EditProfilePageState extends ConsumerState<EditProfilePage> {
                         const SizedBox(width: AppStyle.spaceMd),
                         Expanded(
                           child: Text(
-                            'profile.account_settings'.tr(),
+                            'profile.edit'.tr(),
                             style: AppTheme.english(
                               fontSize: 15,
                               fontWeight: FontWeight.w600,
@@ -194,65 +193,6 @@ class _EditProfilePageState extends ConsumerState<EditProfilePage> {
                                 context.pop();
                               }
                             },
-                    ),
-                  ],
-                ),
-              ),
-              const SizedBox(height: 32),
-              Container(
-                padding: const EdgeInsets.all(14),
-                decoration: BoxDecoration(
-                  color: AppColors.error.withValues(alpha: 0.10),
-                  borderRadius: BorderRadius.circular(12),
-                ),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      'profile.deactivate_account_title'.tr(),
-                      style: const TextStyle(
-                        fontSize: 15,
-                        fontWeight: FontWeight.w600,
-                        color: Color(0xFFB42318),
-                      ),
-                    ),
-                    const SizedBox(height: 8),
-                    Text(
-                      'profile.deactivate_account_description'.tr(),
-                      style: const TextStyle(
-                        fontSize: 13,
-                        fontWeight: FontWeight.w600,
-                        height: 1.35,
-                        color: Color(0xFF626262),
-                      ),
-                    ),
-                    const SizedBox(height: 10),
-                    Align(
-                      alignment: Alignment.centerRight,
-                      child: TextButton.icon(
-                        onPressed: () => context.pushNamed(
-                          RouteNames.deactivateAccount,
-                        ),
-                        iconAlignment: IconAlignment.end,
-                        icon: const Icon(
-                          Icons.chevron_right,
-                          size: 20,
-                        ),
-                        label: Text(
-                          'profile.deactivate_account'.tr(),
-                        ),
-                        style: TextButton.styleFrom(
-                          foregroundColor: const Color(0xFFB42318),
-                          textStyle: const TextStyle(
-                            fontSize: 14,
-                            fontWeight: FontWeight.w600,
-                          ),
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 4,
-                            vertical: 4,
-                          ),
-                        ),
-                      ),
                     ),
                   ],
                 ),

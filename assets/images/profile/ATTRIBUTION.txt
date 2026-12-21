@@ -7,6 +7,8 @@ Sources:
 - notification: ringing_3602136 — https://www.flaticon.com/free-icon/ringing_3602136
 - logout: logout_5509651 — https://www.flaticon.com/free-icon/logout_5509651
 - edit: compose_10747217 — https://www.flaticon.com/free-icon/compose_10747217
+- deactivate_account: block-user_7542133 — https://www.flaticon.com/free-icon/block-user_7542133
+- delete_account: delete_11931109 — https://www.flaticon.com/free-icon/delete_11931109
 
 Icons by Flaticon authors — https://www.flaticon.com
-Recolored: language, account setting, change password, notification, and edit #0100CA. Logout #B3261E.
+Recolored: language, account setting, change password, notification, and edit #0100CA. Logout, deactivate account, and delete account #B3261E.

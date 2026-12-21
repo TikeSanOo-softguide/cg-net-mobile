@@ -110,6 +110,8 @@ IDs and URLs only (authors not recorded in git):
 | notification.png | ringing_3602136 | https://www.flaticon.com/free-icon/ringing_3602136 |
 | logout.png | logout_5509651 | https://www.flaticon.com/free-icon/logout_5509651 |
 | edit.png | compose_10747217 | https://www.flaticon.com/free-icon/compose_10747217 |
+| deactivate_account.png | block-user_7542133 | https://www.flaticon.com/free-icon/block-user_7542133 |
+| delete_account.png | delete_11931109 | https://www.flaticon.com/free-icon/delete_11931109 |
 
 ### support
 

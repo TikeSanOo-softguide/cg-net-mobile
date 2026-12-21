@@ -10,6 +10,7 @@ void main() {
       contains('Chen Guang is the customer app for CG-NET'),
     );
     expect(body, contains('POST /customer/deactivate'));
+    expect(body, contains('POST /customer/delete'));
     expect(body, contains('does not use Google Play Billing'));
     expect(body, contains('Firebase Cloud Messaging'));
     expect(body, contains('OpenStreetMap'));

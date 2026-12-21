@@ -178,7 +178,7 @@ class _ProfilePageState extends ConsumerState<ProfilePage> {
             _SettingsCard(
               asset: 'assets/images/profile/account_settings.png',
               title: 'profile.account_settings'.tr(),
-              onTap: () => context.pushNamed(RouteNames.editProfile),
+              onTap: () => context.pushNamed(RouteNames.accountSettings),
             ),
             const SizedBox(height: 2),
             _SettingsCard(

@@ -540,7 +540,9 @@ Future<String?> showAppPasswordModal(
   BuildContext context, {
   required String title,
   required String body,
+  String? subtitle,
   int? amountPoints,
+  bool expanded = false,
 }) {
   return _showAppDialog<String>(
     context: context,
@@ -548,8 +550,10 @@ Future<String?> showAppPasswordModal(
     builder: (dialogContext) {
       return _AppPasswordDialog(
         title: title,
+        subtitle: subtitle,
         body: body,
         amountPoints: amountPoints,
+        expanded: expanded,
       );
     },
   );
@@ -597,44 +601,44 @@ Future<bool> showOfflineModal(BuildContext context) async {
         }
         return _appDialogShell(
           child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            const OfflineStatusContent(),
-            const SizedBox(height: _gapBodyButton),
-            Row(
-              children: [
-                Expanded(
-                  child: SizedBox(
-                    height: _modalBtnHeight,
-                    child: OutlinedButton(
-                      onPressed: () => Navigator.of(dialogContext).pop(false),
-                      style: _cancelOutlineModalBtnStyle(),
-                      child: Text(
-                        'common.cancel'.tr(),
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: _modalBtnText(
-                          color: _cancelRed,
-                          weight: FontWeight.w700,
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              const OfflineStatusContent(),
+              const SizedBox(height: _gapBodyButton),
+              Row(
+                children: [
+                  Expanded(
+                    child: SizedBox(
+                      height: _modalBtnHeight,
+                      child: OutlinedButton(
+                        onPressed: () => Navigator.of(dialogContext).pop(false),
+                        style: _cancelOutlineModalBtnStyle(),
+                        child: Text(
+                          'common.cancel'.tr(),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: _modalBtnText(
+                            color: _cancelRed,
+                            weight: FontWeight.w700,
+                          ),
                         ),
                       ),
                     ),
                   ),
-                ),
-                const SizedBox(width: 8),
-                Expanded(
-                  child: SizedBox(
-                    height: _modalBtnHeight,
-                    child: _modalPrimaryButton(
-                      onPressed: () => Navigator.of(dialogContext).pop(true),
-                      label: 'common.retry'.tr(),
-                      weight: FontWeight.w700,
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: SizedBox(
+                      height: _modalBtnHeight,
+                      child: _modalPrimaryButton(
+                        onPressed: () => Navigator.of(dialogContext).pop(true),
+                        label: 'common.retry'.tr(),
+                        weight: FontWeight.w700,
+                      ),
                     ),
                   ),
-                ),
-              ],
-            ),
-          ],
+                ],
+              ),
+            ],
           ),
         );
       },
@@ -713,12 +717,16 @@ class _AppPasswordDialog extends StatefulWidget {
   const _AppPasswordDialog({
     required this.title,
     required this.body,
+    this.subtitle,
     this.amountPoints,
+    this.expanded = false,
   });
 
   final String title;
+  final String? subtitle;
   final String body;
   final int? amountPoints;
+  final bool expanded;
 
   @override
   State<_AppPasswordDialog> createState() => _AppPasswordDialogState();
@@ -769,7 +777,8 @@ class _AppPasswordDialogState extends State<_AppPasswordDialog> {
     final node = _focusNodes[index];
     if (!node.hasFocus) node.requestFocus();
     final text = _controllers[index].text;
-    _controllers[index].selection = TextSelection.collapsed(offset: text.length);
+    _controllers[index].selection =
+        TextSelection.collapsed(offset: text.length);
   }
 
   bool get _filled =>
@@ -845,7 +854,9 @@ class _AppPasswordDialogState extends State<_AppPasswordDialog> {
           borderRadius: BorderRadius.circular(_passwordDialogRadius),
         ),
         child: Padding(
-          padding: const EdgeInsets.fromLTRB(20, 12, 20, 12),
+          padding: widget.expanded
+              ? const EdgeInsets.fromLTRB(20, 16, 20, 16)
+              : const EdgeInsets.fromLTRB(20, 12, 20, 12),
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
@@ -888,6 +899,22 @@ class _AppPasswordDialogState extends State<_AppPasswordDialog> {
                   ],
                 ),
               ),
+              if (widget.subtitle != null &&
+                  widget.subtitle!.trim().isNotEmpty) ...[
+                const SizedBox(height: 4),
+                Text(
+                  widget.subtitle!,
+                  textAlign: TextAlign.center,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: AppTheme.english(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w400,
+                    height: 1.3,
+                    color: AppColors.textMuted,
+                  ),
+                ),
+              ],
               if (amount != null) ...[
                 const SizedBox(height: 4),
                 Row(
@@ -911,7 +938,7 @@ class _AppPasswordDialogState extends State<_AppPasswordDialog> {
                   ],
                 ),
               ],
-              const SizedBox(height: 16),
+              SizedBox(height: widget.expanded ? 20 : 16),
               LayoutBuilder(
                 builder: (context, constraints) {
                   const gap = 8.0;
@@ -935,7 +962,7 @@ class _AppPasswordDialogState extends State<_AppPasswordDialog> {
                   );
                 },
               ),
-              const SizedBox(height: 8),
+              SizedBox(height: widget.expanded ? 12 : 8),
               Text(
                 widget.body,
                 textAlign: TextAlign.center,

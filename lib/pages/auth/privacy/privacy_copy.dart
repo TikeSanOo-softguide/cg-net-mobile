@@ -25,7 +25,8 @@ class PrivacyCopy {
       'Support. Chat messages and service tickets (complaints, change plan, relocation, Wi-Fi password, installation) are sent to CG-NET.\n\n'
       'On-device storage. The sign-in token and cached profile use encrypted Android storage. Inbox, chat transcripts, language, and similar caches use app preferences. Android backup is disabled for this app.\n\n'
       'Sharing. CG-NET receives the data above. Google Firebase receives the FCM token to deliver push messages. OpenStreetMap receives map-tile requests when you use the installation map. The system share sheet is used only if you tap Share. This client does not include analytics, ads, or social-login SDKs.\n\n'
-      'Account deactivation. Signed-in users can request deactivation from Account Setting. The app calls POST /customer/deactivate, then signs you out and clears local session data. This client cannot verify whether CG-NET permanently deletes server-side personal data. No public web deletion page is included in this app.\n\n'
+      'Account deactivation. Signed-in users can request deactivation from Account Setting. The app verifies password and OTP, then calls POST /customer/deactivate. Login is disabled and local session data is cleared. Deactivation keeps account data. CG-NET can restore a deactivated login. This client cannot verify whether CG-NET permanently deletes server-side personal data during deactivation.\n\n'
+      'Account deletion. Signed-in users can request permanent deletion from Account Setting. The app verifies password and OTP, then calls POST /customer/delete. Login is disabled and local session data is cleared. A public deletion page is available at /account-deletion on the CG-NET website. Financial records may be retained without original personal identifiers. A legal retention period is not stated until it is confirmed. Deletion cannot be reversed by normal account reactivation.\n\n'
       'Contact. Use in-app support chat or the sign-in help contacts. A dedicated privacy email is not configured in this app.';
 
   static const _zh =
@@ -39,7 +40,8 @@ class PrivacyCopy {
       '支持。聊天与服务工单（故障、改套餐、迁移、Wi-Fi 密码、装机）会发送给 CG-NET。\n\n'
       '本机存储。登录令牌和缓存资料使用 Android 加密存储。收件箱、聊天记录、语言等缓存在应用偏好中。本应用已关闭 Android 备份。\n\n'
       '共享。CG-NET 接收上述数据。Google Firebase 接收 FCM 令牌以投递推送。使用装机地图时 OpenStreetMap 会收到瓦片请求。仅在您点击分享时使用系统分享。本客户端不包含分析、广告或社交登录 SDK。\n\n'
-      '账户停用。已登录用户可在账户设置中申请停用。应用调用 POST /customer/deactivate，然后退出并清除本地会话。本客户端无法核实 CG-NET 是否永久删除服务器上的个人数据。本应用不包含公开的网页删除入口。\n\n'
+      '账户停用。已登录用户可在账户设置中申请停用。应用会验证密码和验证码，然后调用 POST /customer/deactivate。登录将被停用并清除本地会话。停用会保留账户数据，CG-NET 可以恢复已停用的登录。本客户端无法核实停用时 CG-NET 是否永久删除服务器上的个人数据。\n\n'
+      '账户删除。已登录用户可在账户设置中申请永久删除。应用会验证密码和验证码，然后调用 POST /customer/delete。登录将被停用并清除本地会话。CG-NET 网站提供公开删除页面 /account-deletion。财务记录可能在去除原始个人标识后保留。在确认之前不会写明法定保存期限。删除无法通过普通账户恢复来撤销。\n\n'
       '联系。请使用应用内客服聊天或登录帮助联系方式。本应用未配置专用隐私邮箱。';
 
   static const _my =
@@ -53,6 +55,7 @@ class PrivacyCopy {
       'ပံ့ပိုးမှု။ စကားပြောခန်းနှင့် ဝန်ဆောင်မှုလက်မှတ်များ (ညှိနှိုင်းချက်၊ ပလန်ပြောင်း၊ ပြောင်းရွှေ့၊ Wi-Fi စကားဝှက်၊ တပ်ဆင်ခြင်း) ကို CG-NET သို့ ပို့သည်။\n\n'
       'စက်တွင်း သိမ်းဆည်းမှု။ ဝင်ရောက် token နှင့် cache လုပ်ထားသော ပရိုဖိုင်ကို Android စာဝှက်သိုလှောင်မှုတွင် သိမ်းသည်။ Inbox၊ စကားပြောမှတ်တမ်း၊ ဘာသာစကား စသည့် cache များကို app preferences တွင် သိမ်းသည်။ ဤအက်ပ်အတွက် Android backup ပိတ်ထားသည်။\n\n'
       'မျှဝေခြင်း။ အထက်ပါဒေတာကို CG-NET လက်ခံသည်။ Push ပို့ရန် Google Firebase သည် FCM token လက်ခံသည်။ တပ်ဆင်မြေပုံသုံးသည့်အခါ OpenStreetMap သည် tile တောင်းဆိုမှု လက်ခံသည်။ Share ကို နှိပ်မှသာ စနစ် share sheet သုံးသည်။ ဤ client တွင် analytics၊ ကြော်ငြာ သို့မဟုတ် social login SDK မပါပါ။\n\n'
-      'အကောင့်ပိတ်သိမ်းခြင်း။ ဝင်ရောက်ထားသူများသည် Account Setting မှ ပိတ်သိမ်းရန် တောင်းနိုင်သည်။ အက်ပ်က POST /customer/deactivate ခေါ်ပြီး ထွက်ကာ local session ရှင်းသည်။ CG-NET က ဆာဗာပေါ်ရှိ ကိုယ်ရေးဒေတာကို အပြီးဖျက်သည်ကို ဤ client က အတည်မပြုနိုင်ပါ။ ဤအက်ပ်တွင် အများပြည်သူ ဝဘ်စာမျက်နှာ ဖျက်သိမ်းမှု မပါပါ။\n\n'
+      'အကောင့်ပိတ်သိမ်းခြင်း။ ဝင်ရောက်ထားသူများသည် Account Setting မှ ပိတ်သိမ်းရန် တောင်းနိုင်သည်။ အက်ပ်က လျှို့ဝှက်နံပါတ်နှင့် OTP စစ်ပြီး POST /customer/deactivate ခေါ်သည်။ Login ပိတ်ပြီး local session ရှင်းသည်။ ပိတ်သိမ်းခြင်းသည် အကောင့်ဒေတာကို ထိန်းသိမ်းထားသည်။ CG-NET က ပိတ်သိမ်းထားသော login ကို ပြန်ဖွင့်နိုင်သည်။ ပိတ်သိမ်းစဉ် ဆာဗာပေါ်ရှိ ကိုယ်ရေးဒေတာကို အပြီးဖျက်သည်ကို ဤ client က အတည်မပြုနိုင်ပါ။\n\n'
+      'အကောင့်ဖျက်ခြင်း။ ဝင်ရောက်ထားသူများသည် Account Setting မှ အပြီးဖျက်ရန် တောင်းနိုင်သည်။ အက်ပ်က လျှို့ဝှက်နံပါတ်နှင့် OTP စစ်ပြီး POST /customer/delete ခေါ်သည်။ Login ပိတ်ပြီး local session ရှင်းသည်။ CG-NET ဝဘ်ဆိုက်တွင် /account-deletion စာမျက်နှာ ရှိသည်။ ငွေကြေးမှတ်တမ်းများကို မူရင်းကိုယ်ရေးအမှတ်အသား မပါဘဲ သိမ်းနိုင်သည်။ တရားဝင် သိမ်းဆည်းကာလကို အတည်မပြုမချင်း မဖော်ပြပါ။ ပုံမှန် အကောင့်ပြန်ဖွင့်ခြင်းဖြင့် ဖျက်သိမ်းမှုကို ပြန်မရနိုင်ပါ။\n\n'
       'ဆက်သွယ်ရန်။ အက်ပ်အတွင်း စကားပြောခန်း သို့မဟုတ် ဝင်ရောက်ကူညီမှု အဆက်အသွယ်များကို သုံးပါ။ ဤအက်ပ်တွင် သီးသန့် privacy အီးမေးလ် မသတ်မှတ်ထားပါ။';
 }

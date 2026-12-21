@@ -15,7 +15,7 @@ class ApiEndpoints {
   /// `--dart-define=API_BASE_URL=http://127.0.0.1:8080/api`.
   static const _devBaseUrl = String.fromEnvironment(
     'DEV_API_BASE_URL',
-    defaultValue: 'https://cg-wallet-backend.chocobot.site:48443/api',
+    defaultValue: 'https://192.168.10.162/api',
   );
 //  defaultValue: 'https://cg-wallet-backend.chocobot.site:48443/api',
   static const _healthOverride =
@@ -77,7 +77,10 @@ class ApiEndpoints {
   static String packageCredentials(int id) =>
       '/customer/packages/$id/credentials';
   static const String language = '/customer/language';
+  static const String deactivateAccountOtp = '/customer/deactivate/otp';
   static const String deactivateAccount = '/customer/deactivate';
+  static const String deleteAccountOtp = '/customer/delete/otp';
+  static const String deleteAccount = '/customer/delete';
   static const String promotions = '/web-app/promotions';
   static String promotion(String idOrSlug) => '$promotions/$idOrSlug';
   static const String showrooms = '/offices';

@@ -170,7 +170,8 @@ class _LoginPageState extends ConsumerState<LoginPage> {
     }
 
     if (error.code == MessageCodes.userDeactivated ||
-        error.code == MessageCodes.userSuspended) {
+        error.code == MessageCodes.userSuspended ||
+        error.code == MessageCodes.userDeleted) {
       await showAppFailureModal(
         context,
         title: 'common.error'.tr(),

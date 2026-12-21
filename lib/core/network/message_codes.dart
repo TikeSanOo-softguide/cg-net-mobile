@@ -83,6 +83,8 @@ class MessageCodes {
   static const userPasswordIncorrect = 'MSG-USER-002';
   static const userDeactivated = 'MSG-USER-003';
   static const userSuspended = 'MSG-USER-004';
+  static const userDeleted = 'MSG-USER-005';
+  static const userDeletionRequested = 'MSG-USER-006';
 
   static const ftthInsufficientBalance = 'MSG-FTTH-003';
   static const ftthAccountMissing = 'MSG-FTTH-004';
@@ -170,6 +172,8 @@ class MessageCodes {
     userPasswordIncorrect,
     userDeactivated,
     userSuspended,
+    userDeleted,
+    userDeletionRequested,
     ftthInsufficientBalance,
     ftthAccountMissing,
     ftthBillingFailed,

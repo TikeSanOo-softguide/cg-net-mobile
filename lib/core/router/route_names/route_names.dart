@@ -40,8 +40,11 @@ class RouteNames {
   static const supportChat = 'supportChat';
 
   static const profile = 'profile';
+  static const accountSettings = 'accountSettings';
   static const editProfile = 'editProfile';
   static const deactivateAccount = 'deactivateAccount';
+  static const deleteAccount = 'deleteAccount';
+  static const accountActionOtp = 'accountActionOtp';
   static const changePassword = 'changePassword';
   static const verifyChangePasswordOtp = 'verifyChangePasswordOtp';
   static const notificationPreferences = 'notificationPreferences';
@@ -93,8 +96,11 @@ class RoutePaths {
   static const supportChat = '/support/chat/:conversationId';
 
   static const profile = '/profile';
+  static const accountSettings = '/profile/account-settings';
   static const editProfile = '/profile/edit';
   static const deactivateAccount = '/profile/deactivate-account';
+  static const deleteAccount = '/profile/delete-account';
+  static const accountActionOtp = '/profile/account-action-otp';
   static const changePassword = '/profile/change-password';
   static const verifyChangePasswordOtp = '/profile/change-password/verify-otp';
   static const notificationPreferences = '/profile/notifications';

@@ -43,10 +43,14 @@ import '../../../pages/package/package_detail/package_buy_success_page.dart';
 import '../../../pages/package/package_detail/package_detail_page.dart';
 import '../../../pages/package/package_list/package_list_page.dart';
 import '../../../pages/profile/about_app/about_app_page.dart';
+import '../../../pages/profile/account_action/account_action_otp_page.dart';
+import '../../../pages/profile/account_settings/account_settings_page.dart';
 import '../../../pages/profile/change_password/change_password_page.dart';
 import '../../../pages/profile/change_password/verify_change_password_otp_page.dart';
 import '../../../pages/profile/deactivate_account/deactivate_account_page.dart';
+import '../../../pages/profile/delete_account/delete_account_page.dart';
 import '../../../pages/profile/edit_profile/edit_profile_page.dart';
+import '../../../data/account_action/account_action_otp.dart';
 import '../../../pages/profile/notification_preferences/notification_preferences_page.dart';
 import '../../../pages/profile/profile/profile_page.dart';
 import '../../../pages/shared_pages/force_update/force_update_page.dart';
@@ -564,6 +568,15 @@ final appRouterProvider = Provider<GoRouter>((ref) {
                 builder: (context, state) => const ProfilePage(),
                 routes: [
                   GoRoute(
+                    path: 'account-settings',
+                    name: RouteNames.accountSettings,
+                    parentNavigatorKey: _rootNavigatorKey,
+                    pageBuilder: (context, state) => slidePage(
+                      key: state.pageKey,
+                      child: const AccountSettingsPage(),
+                    ),
+                  ),
+                  GoRoute(
                     path: 'edit',
                     name: RouteNames.editProfile,
                     parentNavigatorKey: _rootNavigatorKey,
@@ -580,6 +593,30 @@ final appRouterProvider = Provider<GoRouter>((ref) {
                       key: state.pageKey,
                       child: const DeactivateAccountPage(),
                     ),
+                  ),
+                  GoRoute(
+                    path: 'delete-account',
+                    name: RouteNames.deleteAccount,
+                    parentNavigatorKey: _rootNavigatorKey,
+                    pageBuilder: (context, state) => slidePage(
+                      key: state.pageKey,
+                      child: const DeleteAccountPage(),
+                    ),
+                  ),
+                  GoRoute(
+                    path: 'account-action-otp',
+                    name: RouteNames.accountActionOtp,
+                    parentNavigatorKey: _rootNavigatorKey,
+                    pageBuilder: (context, state) {
+                      final session = state.extra;
+                      final Widget child;
+                      if (session is! AccountActionOtpSession) {
+                        child = const NotFoundPage();
+                      } else {
+                        child = AccountActionOtpPage(session: session);
+                      }
+                      return slidePage(key: state.pageKey, child: child);
+                    },
                   ),
                   GoRoute(
                     path: 'change-password',

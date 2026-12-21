@@ -251,6 +251,44 @@ void main() {
     expect(push.syncCalls, 0);
     expect(events, ['unregister', 'logout']);
   });
+
+  test('clears the local session after account deletion even if logout fails',
+      () async {
+    TestWidgetsFlutterBinding.ensureInitialized();
+    SharedPreferences.setMockInitialValues({});
+    final preferences = await SharedPreferences.getInstance();
+    const error = ApiException(ApiFailure.unauthorized);
+    final events = <String>[];
+    final storage = _TestSecureStorage();
+    final push = _TestPushNotificationService(events);
+    final container = ProviderContainer(
+      overrides: [
+        secureStorageProvider.overrideWithValue(storage),
+        authApiProvider.overrideWithValue(_TestAuthApi(error, events)),
+        pushNotificationServiceProvider.overrideWithValue(push),
+        profileRepositoryProvider.overrideWithValue(_TestProfileRepository()),
+        sharedPreferencesProvider.overrideWithValue(preferences),
+      ],
+    );
+    addTearDown(container.dispose);
+
+    final controller = container.read(profileControllerProvider.notifier);
+    await controller.updateProfile(
+      const UserProfileModel(
+        id: '1',
+        fullName: 'Test User',
+        phone: '123',
+        accountNumber: '456',
+        username: 'test',
+      ),
+    );
+
+    await controller.logoutAfterAccountDeletion();
+
+    expect(storage.clearTokenCalls, 1);
+    expect(container.read(profileControllerProvider).fullName, isEmpty);
+    expect(events, ['unregister', 'logout']);
+  });
 }
 
 Future<SharedPreferences> _mockSharedPreferences() async {

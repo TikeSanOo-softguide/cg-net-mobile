@@ -4,7 +4,8 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
-  testWidgets('password modal closes only from the close button', (tester) async {
+  testWidgets('password modal closes only from the close button',
+      (tester) async {
     await tester.pumpWidget(
       MaterialApp(
         home: Builder(
@@ -121,5 +122,55 @@ void main() {
 
     expect(password, '123456');
     expect(find.text('Password'), findsNothing);
+  });
+
+  testWidgets('expanded password modal is taller and shows a title', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Builder(
+          builder: (context) {
+            return Scaffold(
+              body: TextButton(
+                onPressed: () {
+                  showAppPasswordModal(
+                    context,
+                    title: 'Deactivate Account',
+                    subtitle: 'Deactivate this account?',
+                    body: 'Enter your current password',
+                    expanded: true,
+                  );
+                },
+                child: const Text('open'),
+              ),
+            );
+          },
+        ),
+      ),
+    );
+
+    await tester.tap(find.text('open'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Deactivate Account'), findsOneWidget);
+    expect(find.text('Deactivate this account?'), findsOneWidget);
+    expect(find.text('Enter your current password'), findsOneWidget);
+    expect(
+      tester
+          .widget<Text>(find.text('Deactivate this account?'))
+          .style
+          ?.fontSize,
+      12,
+    );
+    expect(tester.getSize(find.byType(Dialog)).height, greaterThan(160));
+    expect(
+      tester.widget<Text>(find.text('Deactivate Account')).style?.fontSize,
+      16,
+    );
+    expect(
+      tester.widget<Text>(find.text('Deactivate Account')).style?.fontWeight,
+      FontWeight.w500,
+    );
   });
 }

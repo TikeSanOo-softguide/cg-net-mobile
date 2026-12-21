@@ -10,6 +10,7 @@ import 'package:dio/dio.dart';
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_easyloading/flutter_easyloading.dart';
+import 'package:flutter_lucide/flutter_lucide.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
@@ -226,6 +227,7 @@ Future<_OtpFlowHarness> _pumpOtpFlow(
   );
   await tester.pumpAndSettle();
   await pumpUntilFound(tester, find.byType(TextField));
+  expect(find.byIcon(LucideIcons.chevron_left), findsOneWidget);
 
   return _OtpFlowHarness(
     router: router,
