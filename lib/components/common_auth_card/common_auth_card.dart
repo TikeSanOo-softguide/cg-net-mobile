@@ -595,7 +595,7 @@ class _AuthKeyboardOverlaySheetState extends State<_AuthKeyboardOverlaySheet>
                       maintainBottomViewPadding: true,
                       minimum: const EdgeInsets.only(bottom: 8),
                       child: Padding(
-                        padding: const EdgeInsets.only(bottom: 16),
+                        padding: const EdgeInsets.only(bottom: 8),
                         child: widget.bottom!,
                       ),
                     ),

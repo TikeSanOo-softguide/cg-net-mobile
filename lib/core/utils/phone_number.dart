@@ -1,11 +1,10 @@
-/// Canonical phone helpers — keep in sync with backend `App\Support\PhoneNumber`
-/// and admin `resources/js/lib/phone.ts`.
+/// Phone normalization and supported-country validation for the mobile app.
 class PhoneNumber {
   PhoneNumber._();
 
   /// Supported app countries only (canonical digits, no "+").
   static final RegExp supportedPattern = RegExp(
-    r'^(959[2-9]\d{7,10}|66(?:14\d{7}|[689]\d{8})|861[3-9]\d{9})$',
+    r'^(959[2-9]\d{7,10}|861[3-9]\d{9})$',
   );
 
   static final RegExp _generalPattern = RegExp(r'^[1-9][0-9]{7,14}$');
@@ -20,16 +19,12 @@ class PhoneNumber {
 
     if (value.startsWith('09')) {
       value = '+95${value.substring(1)}';
-    } else if (value.startsWith('06') || value.startsWith('08')) {
-      value = '+66${value.substring(1)}';
     }
 
     value = value.replaceFirst(RegExp(r'^\++'), '');
 
     if (value.startsWith('950')) {
       value = '95${value.substring(3)}';
-    } else if (value.startsWith('660')) {
-      value = '66${value.substring(3)}';
     }
 
     if (!_generalPattern.hasMatch(value)) {

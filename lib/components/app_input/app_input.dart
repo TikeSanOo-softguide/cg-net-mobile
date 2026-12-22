@@ -37,6 +37,7 @@ class AppInput extends StatefulWidget {
     this.autofillHints,
     this.reserveErrorSpace = true,
     this.compact = false,
+    this.height,
     this.fontSize = 14,
     this.fontWeight = FontWeight.w500,
   });
@@ -85,6 +86,9 @@ class AppInput extends StatefulWidget {
   /// Slightly shorter field (search bars). Label/hint still float like the
   /// default input.
   final bool compact;
+
+  /// Optional fixed field height. Prefix chips stay independently sized.
+  final double? height;
 
   final double fontSize;
   final FontWeight fontWeight;
@@ -252,10 +256,12 @@ class _AppInputState extends State<AppInput> {
             : _idleFill;
     final reserveError = widget.reserveErrorSpace && widget.validator != null;
     final errorTextStyle = AppTheme.fieldError();
-    final iconMinHeight = widget.compact ? 40.0 : 48.0;
-    final contentPadding = widget.compact
-        ? const EdgeInsets.fromLTRB(14, 10, 14, 10)
-        : const EdgeInsets.fromLTRB(14, 14, 14, 14);
+    final iconMinHeight = widget.height ?? (widget.compact ? 40.0 : 48.0);
+    final contentPadding = widget.height != null
+        ? const EdgeInsets.symmetric(horizontal: 14, vertical: 16)
+        : widget.compact
+            ? const EdgeInsets.fromLTRB(14, 10, 14, 10)
+            : const EdgeInsets.fromLTRB(14, 14, 14, 14);
 
     return FormField<String>(
       key: widget.formFieldKey,
@@ -302,7 +308,7 @@ class _AppInputState extends State<AppInput> {
               cursorColor: AppColors.primary,
               decoration: InputDecoration(
                 isDense: true,
-                constraints: widget.compact
+                constraints: widget.height != null || widget.compact
                     ? BoxConstraints.tightFor(height: iconMinHeight)
                     : null,
                 labelText: widget.label,

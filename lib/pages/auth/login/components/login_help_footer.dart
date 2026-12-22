@@ -1,5 +1,6 @@
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_lucide/flutter_lucide.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../../core/router/route_names/route_names.dart';
@@ -27,26 +28,33 @@ class LoginHelpFooter extends StatelessWidget {
               borderRadius: BorderRadius.circular(8),
             ),
             child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+              padding: const EdgeInsets.fromLTRB(8, 8, 10, 8),
               child: Row(
-                mainAxisAlignment: MainAxisAlignment.center,
-                mainAxisSize: MainAxisSize.min,
                 children: [
-                  Icon(
-                    Icons.help_outline,
-                    size: 13,
-                    color: AppColors.primary.withValues(alpha: 0.85),
+                  Container(
+                    width: 28,
+                    height: 28,
+                    alignment: Alignment.center,
+                    decoration: BoxDecoration(
+                      color: AppColors.accent,
+                      borderRadius: BorderRadius.circular(8),
+                    ),
+                    child: const Icon(
+                      LucideIcons.circle_question_mark,
+                      size: 15,
+                      color: AppColors.primary,
+                    ),
                   ),
-                  const SizedBox(width: 6),
-                  Flexible(
+                  const SizedBox(width: 8),
+                  Expanded(
                     child: Text.rich(
                       TextSpan(
                         style: AppTheme.english(
                           fontSize: 13,
-                          fontWeight: FontWeight.w400,
-                          color: AppColors.textMuted,
+                          fontWeight: FontWeight.w500,
+                          color: AppColors.textSecondary,
                           height: 1.3,
-                          letterSpacing: 0.2,
+                          letterSpacing: 0.1,
                         ),
                         children: [
                           TextSpan(text: 'login.help_prefix'.tr()),
@@ -57,15 +65,20 @@ class LoginHelpFooter extends StatelessWidget {
                               fontWeight: FontWeight.w700,
                               color: AppColors.primary,
                               height: 1.3,
-                              letterSpacing: 0.2,
+                              letterSpacing: 0.1,
                             ),
                           ),
                         ],
                       ),
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      textAlign: TextAlign.center,
                     ),
+                  ),
+                  const SizedBox(width: 6),
+                  const Icon(
+                    LucideIcons.chevron_right,
+                    size: 16,
+                    color: AppColors.primary,
                   ),
                 ],
               ),
