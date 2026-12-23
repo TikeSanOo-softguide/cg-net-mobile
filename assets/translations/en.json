@@ -96,10 +96,10 @@
     "device_conflict_title": "Account already in use",
     "registered_on_another_device": "This account is registered on another device.",
     "terms_prefix": "I agree to the ",
-    "terms_link": "Terms & Conditions",
+    "terms_link": "Terms of Service",
     "terms_suffix": "",
     "continue_prefix": "By continuing, you agree to our ",
-    "continue_terms": "Terms & Conditions",
+    "continue_terms": "Terms of Service",
     "continue_and": " and ",
     "continue_privacy": "Privacy Policy",
     "continue_suffix": ".",
@@ -117,14 +117,14 @@
     "qa_a1": "Myanmar (+95) and China (+86) phone numbers are supported.",
     "qa_q2": "I did not receive the OTP.",
     "qa_a2": "Wait a moment and tap Resend. Check your signal and that the number is correct.",
-    "qa_q3": "Why must I accept Terms & Conditions?",
+    "qa_q3": "Why must I accept the Terms of Service?",
     "qa_a3": "You need to agree before we can send an OTP and create your account.",
     "qa_q4": "Who can I call for help?",
     "qa_a4": "Tap a hotline below for your country — call, Viber, or Telegram.",
     "contact_error": "Unable to open the selected contact method."
   },
   "terms": {
-    "title": "Terms & Conditions",
+    "title": "Terms of Service",
     "body": "By using Chen Guang, the CG-NET customer app, you agree to use CG-NET internet services lawfully and keep your account credentials secure.\n\nYou are responsible for activity under your account. CG-NET may update these terms to improve service quality, security, and compliance.\n\nWe collect only the information needed to provide connectivity, billing, and support. Your data is handled according to the in-app Privacy Policy. A company-hosted policy URL, if required by Google Play, must be provided by CG-NET.\n\nService availability depends on network coverage and package status. For support, use in-app chat or the help contacts shown at sign-in."
   },
   "privacy": {
@@ -673,7 +673,7 @@
     "change_password": "Change password",
     "notifications": "Notification Preferences",
     "about": "About App",
-    "terms": "Terms & Conditions",
+    "terms": "Terms of Service",
     "privacy_policy": "Privacy Policy",
     "share_app": "Share App",
     "share_subject": "Chen Guang",

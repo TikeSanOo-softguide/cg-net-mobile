@@ -94,7 +94,6 @@ class ApiEndpoints {
   static const String states = '/states';
   static String stateRegions(int stateId) => '/states/$stateId/regions';
   static String regionAreas(int regionId) => '/regions/$regionId/areas';
-  static const String termAndCondition = '/general-settings/term-and-condition';
   static const String faq = '/general-settings/faq';
   static const String supportContact = '/general-settings/support-contact';
   static const String changePlanRequests = '/change-plan-requests';
@@ -142,8 +141,7 @@ class ApiEndpoints {
     defaultValue: 0,
   );
   static const _reverbAppKeyOverride = String.fromEnvironment('REVERB_APP_KEY');
-  static const _reverbSchemeOverride =
-      String.fromEnvironment('REVERB_SCHEME');
+  static const _reverbSchemeOverride = String.fromEnvironment('REVERB_SCHEME');
   static const _devReverbAppKey = 'cgnet-reverb-key';
 
   static String get reverbHost => AppEnvironment.resolveReverbHost(

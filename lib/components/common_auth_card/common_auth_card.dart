@@ -187,6 +187,7 @@ class AuthBackgroundScaffold extends StatelessWidget {
   const AuthBackgroundScaffold({
     super.key,
     required this.card,
+    this.expandedContent,
     this.showBack = false,
     this.onBack,
     this.trailing,
@@ -195,6 +196,9 @@ class AuthBackgroundScaffold extends StatelessWidget {
     this.headerTitleGap,
     this.headerBodyTopGap,
     this.topBarTitle,
+    this.topBarBackgroundColor = AppColors.primary,
+    this.topBarForegroundColor = AppColors.onPrimary,
+    this.topBarShadow = false,
     this.compactTop = false,
     this.headerTopPadding,
     this.headerBottomPadding,
@@ -205,6 +209,9 @@ class AuthBackgroundScaffold extends StatelessWidget {
   });
 
   final Widget card;
+
+  /// Fills the curved content sheet below the existing auth top bar.
+  final Widget? expandedContent;
   final bool showBack;
   final VoidCallback? onBack;
   final Widget? trailing;
@@ -222,6 +229,9 @@ class AuthBackgroundScaffold extends StatelessWidget {
 
   /// Centered title inside the compact top bar (OTP / Create account).
   final String? topBarTitle;
+  final Color topBarBackgroundColor;
+  final Color topBarForegroundColor;
+  final bool topBarShadow;
 
   /// Tighter blue header (less top/bottom padding).
   final bool compactTop;
@@ -256,143 +266,163 @@ class AuthBackgroundScaffold extends StatelessWidget {
 
     final scaffoldBody = Column(
       children: [
-        ColoredBox(
-          color: AppColors.primary,
+        Container(
+          decoration: BoxDecoration(
+            color: topBarBackgroundColor,
+            border: topBarShadow
+                ? const Border(
+                    bottom: BorderSide(color: AppColors.borderLight),
+                  )
+                : null,
+            boxShadow: topBarShadow
+                ? [
+                    BoxShadow(
+                      color: Colors.black.withValues(alpha: 0.05),
+                      blurRadius: 8,
+                      offset: const Offset(0, 2),
+                    ),
+                  ]
+                : null,
+          ),
           child: SafeArea(
-          bottom: false,
-          child: Padding(
-            padding: EdgeInsets.fromLTRB(
-              AppStyle.spaceLg,
-              headerTopPadding ??
-                  (compactTop ? AppStyle.spaceSm : AppStyle.spaceXs),
-              AppStyle.spaceLg,
-              headerBottomPadding ??
-                  (useTopBarTitle
-                      ? AppStyle.spaceMd
-                      : (hasHeaderContent
-                          ? (compactTop
-                              ? AppStyle.spaceMd
-                              : AppStyle.spaceLg)
-                          : AppStyle.spaceMd)),
-            ),
-            child: Column(
-              children: [
-                SizedBox(
-                  height: AppStyle.topBarHeight,
-                  child: Row(
-                    children: [
-                      if (showBack)
-                        AppCircleIconButton(
-                          icon: LucideIcons.chevron_left,
-                          iconSize: 24,
-                          backgroundColor: Colors.transparent,
-                          onPressed: onBack ??
-                              () => Navigator.of(context).maybePop(),
-                        )
-                      else
-                        const SizedBox(width: AppStyle.circleButtonSize),
-                      Expanded(
-                        child: useTopBarTitle
-                            ? Text(
-                                topBarTitle!,
-                                textAlign: TextAlign.center,
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: AppTheme.topBarTitle(),
-                              )
-                            : const SizedBox.shrink(),
-                      ),
-                      trailing ??
+            bottom: false,
+            child: Padding(
+              padding: EdgeInsets.fromLTRB(
+                AppStyle.spaceLg,
+                headerTopPadding ??
+                    (compactTop ? AppStyle.spaceSm : AppStyle.spaceXs),
+                AppStyle.spaceLg,
+                headerBottomPadding ??
+                    (useTopBarTitle
+                        ? AppStyle.spaceMd
+                        : (hasHeaderContent
+                            ? (compactTop ? AppStyle.spaceMd : AppStyle.spaceLg)
+                            : AppStyle.spaceMd)),
+              ),
+              child: Column(
+                children: [
+                  SizedBox(
+                    height: AppStyle.topBarHeight,
+                    child: Row(
+                      children: [
+                        if (showBack)
+                          AppCircleIconButton(
+                            icon: LucideIcons.chevron_left,
+                            iconSize: 24,
+                            backgroundColor: Colors.transparent,
+                            foregroundColor: topBarForegroundColor,
+                            onPressed: onBack ??
+                                () => Navigator.of(context).maybePop(),
+                          )
+                        else
                           const SizedBox(width: AppStyle.circleButtonSize),
-                    ],
-                  ),
-                ),
-                if (header != null) ...[
-                  SizedBox(
-                    height: headerBodyTopGap ??
-                        (compactTop ? AppStyle.spaceXs : AppStyle.spaceSm),
-                  ),
-                  header!,
-                ],
-                if (headerTitle != null) ...[
-                  SizedBox(
-                    height: headerTitleGap ??
-                        (header != null
-                            ? AppStyle.spaceXs
-                            : AppStyle.spaceSm),
-                  ),
-                  SizedBox(
-                    height: AppStyle.fontTopBarTitle * 1.15 * 2,
-                    width: double.infinity,
-                    child: Align(
-                      alignment: Alignment.center,
-                      child: Text(
-                        headerTitle!,
-                        textAlign: TextAlign.center,
-                        maxLines: 2,
-                        overflow: TextOverflow.ellipsis,
-                        style: AppTheme.topBarTitle(),
-                      ),
+                        Expanded(
+                          child: useTopBarTitle
+                              ? Text(
+                                  topBarTitle!,
+                                  textAlign: TextAlign.center,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: AppTheme.topBarTitle().copyWith(
+                                    color: topBarForegroundColor,
+                                  ),
+                                )
+                              : const SizedBox.shrink(),
+                        ),
+                        trailing ??
+                            const SizedBox(width: AppStyle.circleButtonSize),
+                      ],
                     ),
                   ),
+                  if (header != null) ...[
+                    SizedBox(
+                      height: headerBodyTopGap ??
+                          (compactTop ? AppStyle.spaceXs : AppStyle.spaceSm),
+                    ),
+                    header!,
+                  ],
+                  if (headerTitle != null) ...[
+                    SizedBox(
+                      height: headerTitleGap ??
+                          (header != null
+                              ? AppStyle.spaceXs
+                              : AppStyle.spaceSm),
+                    ),
+                    SizedBox(
+                      height: AppStyle.fontTopBarTitle * 1.15 * 2,
+                      width: double.infinity,
+                      child: Align(
+                        alignment: Alignment.center,
+                        child: Text(
+                          headerTitle!,
+                          textAlign: TextAlign.center,
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                          style: AppTheme.topBarTitle().copyWith(
+                            color: topBarForegroundColor,
+                          ),
+                        ),
+                      ),
+                    ),
+                  ],
                 ],
-              ],
+              ),
             ),
           ),
-        ),
         ),
         Expanded(
           child: Stack(
             children: [
-              const Positioned(
+              Positioned(
                 top: 0,
                 left: 0,
                 right: 0,
                 height: AppStyle.radiusCurve,
-                child: ColoredBox(color: AppColors.primary),
+                child: ColoredBox(color: topBarBackgroundColor),
               ),
               Container(
-            width: double.infinity,
-            decoration: BoxDecoration(
-              color: AppColors.surface,
-              borderRadius: BorderRadius.vertical(
-                top: Radius.circular(
-                  sheetRadius ?? AppStyle.radiusCurve,
-                ),
-              ),
-            ),
-            clipBehavior: Clip.antiAlias,
-            child: useKeyboardOverlay
-                ? _AuthKeyboardOverlaySheet(
-                    card: card,
-                    middle: sheetMiddle,
-                    bottom: sheetBottom,
-                    cardTopPadding: sheetMiddle != null ? 44 : 28,
-                  )
-                : Column(
-                    children: [
-                      Expanded(
-                        child: SingleChildScrollView(
-                          padding: EdgeInsets.fromLTRB(
-                            24,
-                            28,
-                            24,
-                            sheetBottom != null ? 12 : 16 + bottomSafe,
-                          ),
-                          child: card,
-                        ),
-                      ),
-                      if (sheetBottom != null)
-                        SafeArea(
-                          top: false,
-                          child: Padding(
-                            padding:
-                                const EdgeInsets.fromLTRB(24, 0, 24, 24),
-                            child: sheetBottom!,
-                          ),
-                        ),
-                    ],
+                width: double.infinity,
+                decoration: BoxDecoration(
+                  color: AppColors.surface,
+                  borderRadius: BorderRadius.vertical(
+                    top: Radius.circular(
+                      sheetRadius ?? AppStyle.radiusCurve,
+                    ),
                   ),
+                ),
+                clipBehavior: Clip.antiAlias,
+                child: expandedContent ??
+                    (useKeyboardOverlay
+                        ? _AuthKeyboardOverlaySheet(
+                            card: card,
+                            middle: sheetMiddle,
+                            bottom: sheetBottom,
+                            cardTopPadding: sheetMiddle != null ? 44 : 28,
+                          )
+                        : Column(
+                            children: [
+                              Expanded(
+                                child: SingleChildScrollView(
+                                  padding: EdgeInsets.fromLTRB(
+                                    24,
+                                    28,
+                                    24,
+                                    sheetBottom != null ? 12 : 16 + bottomSafe,
+                                  ),
+                                  child: card,
+                                ),
+                              ),
+                              if (sheetBottom != null)
+                                SafeArea(
+                                  top: false,
+                                  child: Padding(
+                                    padding: const EdgeInsets.fromLTRB(
+                                        24, 0, 24, 24),
+                                    child: sheetBottom!,
+                                  ),
+                                ),
+                            ],
+                          )),
               ),
             ],
           ),
@@ -542,11 +572,9 @@ class _AuthKeyboardOverlaySheetState extends State<_AuthKeyboardOverlaySheet>
       final box = focusContext.findRenderObject();
       if (box is! RenderBox || !box.hasSize) return;
 
-      final fieldBottom =
-          box.localToGlobal(Offset(0, box.size.height)).dy + 24;
+      final fieldBottom = box.localToGlobal(Offset(0, box.size.height)).dy + 24;
       final view = View.of(context);
-      final visibleBottom =
-          view.physicalSize.height / view.devicePixelRatio;
+      final visibleBottom = view.physicalSize.height / view.devicePixelRatio;
 
       if (fieldBottom <= visibleBottom - 12) return;
 
