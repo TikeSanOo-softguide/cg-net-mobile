@@ -36,6 +36,22 @@ void main() {
         ),
       );
 
+      expect(find.text('+95'), findsOneWidget);
+      await tester.tap(find.text('+95'));
+      await tester.pumpAndSettle();
+      expect(find.text('+95'), findsWidgets);
+      expect(find.text('China'), findsOneWidget);
+      expect(find.text('+86'), findsOneWidget);
+      expect(find.text('+66'), findsNothing);
+      await tester.tap(find.text('China'));
+      await tester.pumpAndSettle();
+      expect(find.text('+86'), findsOneWidget);
+      await tester.tap(find.text('+86'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Myanmar'));
+      await tester.pumpAndSettle();
+      expect(find.text('+95'), findsOneWidget);
+
       await _requestOtp(tester);
 
       expect(flow.authApi.requestCalls, 1);

@@ -238,8 +238,8 @@ class _LoginPageState extends ConsumerState<LoginPage> {
         actionTopGap: 0,
         primaryAction: AppButton(
           label: 'login.send_otp'.tr(),
-          height: 44,
-          fontSize: 14,
+          height: 48,
+          fontSize: 15,
           onPressed: isSubmitting ? null : _continueLogin,
         ),
         child: Form(
@@ -251,7 +251,8 @@ class _LoginPageState extends ConsumerState<LoginPage> {
             controller: _phoneController,
             hint: 'login.phone_hint'.tr(),
             hintLetterSpacing: 1,
-            fontSize: 15,
+            height: 52,
+            fontSize: 16,
             fontWeight: FontWeight.w600,
             keyboardType: TextInputType.phone,
             autofillHints: const [AutofillHints.telephoneNumber],
@@ -260,80 +261,12 @@ class _LoginPageState extends ConsumerState<LoginPage> {
               FilteringTextInputFormatter.digitsOnly,
               LengthLimitingTextInputFormatter(15),
             ],
-            prefix: Padding(
-              padding: const EdgeInsets.only(left: 12, right: 6),
-              child: DropdownButtonHideUnderline(
-                child: DropdownButton<CountryDial>(
-                  value: state.country,
-                  isDense: true,
-                  borderRadius: AppStyle.borderRadiusInput,
-                  icon: const Icon(
-                    LucideIcons.chevron_down,
-                    size: 16,
-                    color: AppColors.primary,
-                  ),
-                  items: CountryDial.values
-                      .map(
-                        (c) => DropdownMenuItem(
-                          value: c,
-                          child: Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              Text(
-                                c.flag,
-                                style: const TextStyle(fontSize: 18),
-                              ),
-                              const SizedBox(width: 8),
-                              Text(
-                                c.dialCode,
-                                style: AppTheme.english(
-                                  fontSize: 14,
-                                  fontWeight: FontWeight.w700,
-                                  color: AppColors.primary,
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                      )
-                      .toList(),
-                  selectedItemBuilder: (context) {
-                    return CountryDial.values
-                        .map(
-                          (c) => Align(
-                            alignment: Alignment.centerLeft,
-                            child: Row(
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                Text(
-                                  c.flag,
-                                  style: const TextStyle(fontSize: 18),
-                                ),
-                                const SizedBox(width: 8),
-                                Text(
-                                  c.dialCode,
-                                  style: AppTheme.english(
-                                    fontSize: 14,
-                                    fontWeight: FontWeight.w700,
-                                    color: AppColors.primary,
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
-                        )
-                        .toList();
-                  },
-                  onChanged: (value) {
-                    if (value != null) {
-                      controller.setCountry(value);
-                      if (_autovalidate) {
-                        _formKey.currentState?.validate();
-                      }
-                    }
-                  },
-                ),
-              ),
+            prefix: _CountryDialSelector(
+              country: state.country,
+              onChanged: (value) {
+                controller.setCountry(value);
+                if (_autovalidate) _formKey.currentState?.validate();
+              },
             ),
             suffixIcon: LucideIcons.phone,
             validator: (value) {
@@ -348,6 +281,167 @@ class _LoginPageState extends ConsumerState<LoginPage> {
           ),
         ),
       ),
+    );
+  }
+}
+
+class _CountryDialSelector extends StatelessWidget {
+  const _CountryDialSelector({
+    required this.country,
+    required this.onChanged,
+  });
+
+  static const double _chipHeight = 40;
+  static const double _menuWidth = 168;
+
+  final CountryDial country;
+  final ValueChanged<CountryDial> onChanged;
+
+  Future<void> _openMenu(BuildContext chipContext) async {
+    final chipBox = chipContext.findRenderObject() as RenderBox?;
+    final overlayBox =
+        Overlay.of(chipContext).context.findRenderObject() as RenderBox?;
+    if (chipBox == null || overlayBox == null) return;
+
+    final topLeft = chipBox.localToGlobal(
+      Offset(0, chipBox.size.height + 6),
+      ancestor: overlayBox,
+    );
+    final bottomRight = chipBox.localToGlobal(
+      chipBox.size.bottomRight(const Offset(0, 6)),
+      ancestor: overlayBox,
+    );
+
+    final selected = await showMenu<CountryDial>(
+      context: chipContext,
+      position: RelativeRect.fromRect(
+        Rect.fromPoints(topLeft, bottomRight),
+        Offset.zero & overlayBox.size,
+      ),
+      color: AppColors.surface,
+      elevation: 10,
+      shadowColor: AppColors.primary.withValues(alpha: 0.12),
+      surfaceTintColor: Colors.transparent,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(12),
+      ),
+      constraints: const BoxConstraints.tightFor(width: _menuWidth),
+      items: [
+        for (final option in CountryDial.values)
+          PopupMenuItem<CountryDial>(
+            value: option,
+            height: 44,
+            padding: const EdgeInsets.symmetric(horizontal: 12),
+            child: Row(
+              children: [
+                Text(option.flag, style: const TextStyle(fontSize: 16)),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Text(
+                    chipContext.tr(option.labelKey),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: AppTheme.english(
+                      fontSize: 13,
+                      fontWeight: FontWeight.w500,
+                      color: AppColors.textPrimary,
+                    ),
+                  ),
+                ),
+                Text(
+                  option.dialCode,
+                  style: AppTheme.english(
+                    fontSize: 13,
+                    fontWeight: FontWeight.w700,
+                    color: option == country
+                        ? AppColors.primary
+                        : AppColors.textSecondary,
+                  ),
+                ),
+              ],
+            ),
+          ),
+      ],
+    );
+
+    if (selected != null) onChanged(selected);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.only(left: 10, right: 8),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Tooltip(
+            message: context.tr('login.select_country'),
+            child: Builder(
+              builder: (chipContext) {
+                return Material(
+                  color: Colors.transparent,
+                  child: InkWell(
+                    key: const Key('login_country_dropdown'),
+                    onTap: () => _openMenu(chipContext),
+                    borderRadius: AppStyle.borderRadiusInput,
+                    child: Ink(
+                      height: _chipHeight,
+                      padding: const EdgeInsets.symmetric(horizontal: 10),
+                      decoration: BoxDecoration(
+                        color: AppColors.primarySoft,
+                        borderRadius: AppStyle.borderRadiusInput,
+                      ),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          _CountryDialValue(country: country),
+                          const SizedBox(width: 4),
+                          const Icon(
+                            LucideIcons.chevron_down,
+                            size: 15,
+                            color: AppColors.primary,
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                );
+              },
+            ),
+          ),
+          const SizedBox(width: 8),
+          Container(
+            width: 1,
+            height: 24,
+            color: AppColors.borderLight,
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _CountryDialValue extends StatelessWidget {
+  const _CountryDialValue({required this.country});
+
+  final CountryDial country;
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Text(country.flag, style: const TextStyle(fontSize: 18)),
+        const SizedBox(width: 7),
+        Text(
+          country.dialCode,
+          style: AppTheme.english(
+            fontSize: 14,
+            fontWeight: FontWeight.w700,
+            color: AppColors.primary,
+          ),
+        ),
+      ],
     );
   }
 }
@@ -380,64 +474,66 @@ class _LoginContinueNotice extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Column(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        Row(
-          mainAxisAlignment: MainAxisAlignment.center,
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Container(
-              width: 14,
-              height: 14,
-              alignment: Alignment.center,
-              decoration: BoxDecoration(
-                color: AppColors.primary,
-                borderRadius: BorderRadius.circular(3),
-              ),
-              child: const Icon(
-                LucideIcons.check,
-                size: 9,
-                color: AppColors.onPrimary,
-              ),
-            ),
-            const SizedBox(width: 4),
-            Flexible(
-              child: Text(
-                'login.continue_prefix'.tr().trim(),
-                textAlign: TextAlign.center,
-                style: _bodyStyle,
-              ),
-            ),
-          ],
-        ),
-        const SizedBox(height: 2),
-        Text.rich(
-          TextSpan(
+    return SizedBox(
+      width: double.infinity,
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Row(
+            mainAxisAlignment: MainAxisAlignment.center,
             children: [
-              TextSpan(
-                text: 'login.continue_terms'.tr(),
-                style: _linkStyle,
-                recognizer: termsTap,
+              Container(
+                width: 14,
+                height: 14,
+                alignment: Alignment.center,
+                decoration: BoxDecoration(
+                  color: AppColors.primary,
+                  borderRadius: BorderRadius.circular(3),
+                ),
+                child: const Icon(
+                  LucideIcons.check,
+                  size: 9,
+                  color: AppColors.onPrimary,
+                ),
               ),
-              TextSpan(
-                text: 'login.continue_and'.tr(),
-                style: _bodyStyle,
-              ),
-              TextSpan(
-                text: 'login.continue_privacy'.tr(),
-                style: _linkStyle,
-                recognizer: privacyTap,
-              ),
-              TextSpan(
-                text: 'login.continue_suffix'.tr(),
-                style: _bodyStyle,
+              const SizedBox(width: 4),
+              Flexible(
+                child: Text(
+                  'login.continue_prefix'.tr().trim(),
+                  textAlign: TextAlign.center,
+                  style: _bodyStyle,
+                ),
               ),
             ],
           ),
-          textAlign: TextAlign.center,
-        ),
-      ],
+          const SizedBox(height: 2),
+          Text.rich(
+            TextSpan(
+              children: [
+                TextSpan(
+                  text: 'login.continue_terms'.tr(),
+                  style: _linkStyle,
+                  recognizer: termsTap,
+                ),
+                TextSpan(
+                  text: 'login.continue_and'.tr(),
+                  style: _bodyStyle,
+                ),
+                TextSpan(
+                  text: 'login.continue_privacy'.tr(),
+                  style: _linkStyle,
+                  recognizer: privacyTap,
+                ),
+                TextSpan(
+                  text: 'login.continue_suffix'.tr(),
+                  style: _bodyStyle,
+                ),
+              ],
+            ),
+            textAlign: TextAlign.center,
+          ),
+        ],
+      ),
     );
   }
 }

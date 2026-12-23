@@ -12,6 +12,7 @@ class AppCircleIconButton extends StatelessWidget {
     this.size = AppStyle.circleButtonSize,
     this.iconSize = 16,
     this.backgroundColor,
+    this.foregroundColor = AppColors.onPrimary,
     this.borderRadius = 6,
   });
 
@@ -20,6 +21,7 @@ class AppCircleIconButton extends StatelessWidget {
   final double size;
   final double iconSize;
   final Color? backgroundColor;
+  final Color foregroundColor;
   final double borderRadius;
 
   @override
@@ -35,9 +37,9 @@ class AppCircleIconButton extends StatelessWidget {
         onPressed: onPressed,
         padding: EdgeInsets.zero,
         style: IconButton.styleFrom(
-          foregroundColor: AppColors.onPrimary,
+          foregroundColor: foregroundColor,
           backgroundColor: backgroundColor ?? Colors.transparent,
-          disabledForegroundColor: AppColors.onPrimary,
+          disabledForegroundColor: foregroundColor,
           overlayColor: Colors.transparent,
           shadowColor: Colors.transparent,
           surfaceTintColor: Colors.transparent,
@@ -51,7 +53,7 @@ class AppCircleIconButton extends StatelessWidget {
         icon: Icon(
           icon,
           size: iconSize,
-          color: AppColors.onPrimary,
+          color: foregroundColor,
         ),
       ),
     );

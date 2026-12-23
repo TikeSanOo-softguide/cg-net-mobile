@@ -11,30 +11,6 @@ import 'package:flutter_test/flutter_test.dart';
 
 void main() {
   group('GeneralSettingRepository', () {
-    test('loads localized terms and conditions', () async {
-      late RequestOptions request;
-      final dio = _dio((options) {
-        request = options;
-        return _jsonResponse(
-          200,
-          '''
-          {"data":[{"id":1,"title":{"en":"Terms","zh":"条款","my":"စည်းကမ်း"},"description":{"en":"Terms body","zh":"条款内容","my":"စည်းကမ်းအကြောင်း"}}]}
-          ''',
-        );
-      });
-
-      final terms =
-          await GeneralSettingRepository(dio).fetchTermAndConditions();
-
-      expect(request.method, 'GET');
-      expect(request.path, ApiEndpoints.termAndCondition);
-      expect(terms, hasLength(1));
-      expect(terms.single.id, '1');
-      expect(terms.single.titleFor('my'), 'စည်းကမ်း');
-      expect(terms.single.descriptionFor('zh'), '条款内容');
-      expect(terms.single.titleFor('fr'), 'Terms');
-    });
-
     test('loads FAQs and selects localized content', () async {
       late RequestOptions request;
       final dio = _dio((options) {

@@ -7,13 +7,13 @@ import '../../../core/utils/device_id_service.dart';
 import '../../../core/utils/phone_number.dart';
 
 enum CountryDial {
-  myanmar('+95', '🇲🇲'),
-  thailand('+66', '🇹🇭'),
-  china('+86', '🇨🇳');
+  myanmar('+95', '🇲🇲', 'login.country_myanmar'),
+  china('+86', '🇨🇳', 'login.country_china');
 
-  const CountryDial(this.dialCode, this.flag);
+  const CountryDial(this.dialCode, this.flag, this.labelKey);
   final String dialCode;
   final String flag;
+  final String labelKey;
 
   String get dialCodeDigits => dialCode.replaceAll(RegExp(r'\D'), '');
 

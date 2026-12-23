@@ -29,9 +29,9 @@ class LoginQaPage extends ConsumerWidget {
   ];
 
   static TextStyle get _bodyStyle => AppTheme.english(
-        fontSize: 14,
+        fontSize: 15,
         fontWeight: FontWeight.w400,
-        color: AppColors.textMuted,
+        color: AppColors.textSecondary,
         height: AppTheme.lineHeightMyanmarSafe,
       );
 
@@ -47,10 +47,13 @@ class LoginQaPage extends ConsumerWidget {
 
     for (final contact in items) {
       final digits = contact.phone.replaceAll(RegExp(r'\D'), '');
-      final country = CountryDial.fromPhoneNumber(contact.phone);
+      final country = CountryDial.fromPhoneNumber(contact.phone) ??
+          (digits.startsWith('09') ? CountryDial.myanmar : null);
       if (country == null) continue;
 
-      final localNumber = digits.substring(country.dialCodeDigits.length);
+      final localNumber = digits.startsWith('09')
+          ? digits.substring(1)
+          : digits.substring(country.dialCodeDigits.length);
       hotlineNumbers.add((country, localNumber));
     }
 
@@ -58,7 +61,6 @@ class LoginQaPage extends ConsumerWidget {
 
     return _HotlineSection(
       hotlines: hotlineNumbers,
-      titleStyle: _titleStyle,
       bodyStyle: _bodyStyle,
     );
   }
@@ -136,7 +138,15 @@ class LoginQaPage extends ConsumerWidget {
 
     return AppCurvedScaffold(
       key: ValueKey('login-qa-$localeCode'),
-      title: Text('login.qa_title'.tr()),
+      title: Text(
+        'login.qa_title'.tr(),
+        style: AppTheme.english(
+          fontSize: AppStyle.fontTopBarTitle - 1,
+          fontWeight: FontWeight.w600,
+          color: AppColors.primary,
+          height: AppTheme.lineHeightMyanmarSafe,
+        ),
+      ),
       showBack: true,
       onBack: () => context.pop(),
       body: ListView(
@@ -145,43 +155,44 @@ class LoginQaPage extends ConsumerWidget {
           AppCard(
             elevated: false,
             bordered: false,
-            borderRadius: BorderRadius.circular(12),
-            padding: const EdgeInsets.fromLTRB(14, 14, 14, 14),
-            child: Row(
+            color: AppColors.surface,
+            borderRadius: BorderRadius.circular(8),
+            padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                Container(
-                  width: 38,
-                  height: 38,
-                  alignment: Alignment.center,
-                  decoration: BoxDecoration(
-                    color: AppColors.primarySoft,
-                    borderRadius: BorderRadius.circular(8),
-                  ),
-                  child: const Icon(
-                    LucideIcons.headset,
-                    size: 18,
-                    color: AppColors.primary,
-                  ),
+                _QaSectionHeading(
+                  icon: Icons.help_outline,
+                  title: 'login.qa_title'.tr(),
+                  subtitle: 'login.qa_subtitle'.tr(),
                 ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: Text(
-                    'login.qa_subtitle'.tr(),
-                    style: AppTheme.english(
-                      fontSize: 14,
-                      fontWeight: FontWeight.w500,
-                      color: AppColors.primary,
-                      height: AppTheme.lineHeightMyanmarSafe,
-                    ),
-                  ),
-                ),
+                const SizedBox(height: 10),
+                for (var i = 0; i < qaWidgets.length; i++) ...[
+                  qaWidgets[i],
+                  if (i != qaWidgets.length - 1)
+                    const Divider(height: 1, color: AppColors.borderLight),
+                ],
               ],
             ),
           ),
-          const SizedBox(height: 12),
-          ...qaWidgets,
-          const SizedBox(height: 10),
-          hotlineContent,
+          const SizedBox(height: 2),
+          AppCard(
+            elevated: false,
+            bordered: false,
+            borderRadius: BorderRadius.circular(8),
+            padding: const EdgeInsets.all(16),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                _QaSectionHeading(
+                  icon: LucideIcons.headset,
+                  title: 'login.hotline_title'.tr(),
+                ),
+                const SizedBox(height: 10),
+                hotlineContent,
+              ],
+            ),
+          ),
         ],
       ),
     );
@@ -220,50 +231,140 @@ class _QaItemState extends State<_QaItem> {
 
   @override
   Widget build(BuildContext context) {
-    return AppCard(
+    return InkWell(
       onTap: () => setState(() => _isExpanded = !_isExpanded),
-      elevated: false,
-      bordered: false,
-      borderRadius: BorderRadius.circular(12),
-      padding: const EdgeInsets.fromLTRB(14, 14, 14, 14),
-      margin: const EdgeInsets.only(bottom: 10),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.center,
-            children: [
-              Expanded(
+      borderRadius: BorderRadius.circular(10),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(vertical: 14),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Container(
+                  width: 30,
+                  height: 30,
+                  alignment: Alignment.center,
+                  decoration: BoxDecoration(
+                    color: AppColors.primaryLight,
+                    borderRadius: BorderRadius.circular(8),
+                  ),
+                  child: const Icon(
+                    Icons.help_outline,
+                    size: 17,
+                    color: AppColors.primary,
+                  ),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Text(
+                    widget.question,
+                    style: widget.titleStyle.copyWith(
+                      color: AppColors.primary,
+                      fontWeight: FontWeight.w500,
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 10),
+                Icon(
+                  _isExpanded
+                      ? LucideIcons.chevron_up
+                      : LucideIcons.chevron_down,
+                  size: 18,
+                  color: AppColors.textMuted,
+                ),
+              ],
+            ),
+            if (_isExpanded) ...[
+              const SizedBox(height: 14),
+              Container(
+                width: double.infinity,
+                padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
+                decoration: BoxDecoration(
+                  color: AppColors.primarySoft,
+                  borderRadius: BorderRadius.circular(8),
+                ),
                 child: Text(
-                  widget.question,
-                  style: widget.titleStyle,
+                  widget.answer,
+                  style: widget.bodyStyle.copyWith(
+                    fontSize: 14,
+                    color: AppColors.textSecondary,
+                  ),
                 ),
               ),
-              const SizedBox(width: 8),
-              Icon(
-                _isExpanded ? LucideIcons.chevron_up : LucideIcons.chevron_down,
-                size: 18,
-                color: AppColors.textMuted,
-              ),
             ],
-          ),
-          if (_isExpanded) ...[
-            const SizedBox(height: 12),
-            Text(
-              widget.answer,
-              style: widget.bodyStyle,
-            ),
           ],
-        ],
+        ),
       ),
     );
   }
 }
 
+class _QaSectionHeading extends StatelessWidget {
+  const _QaSectionHeading({
+    required this.icon,
+    required this.title,
+    this.subtitle,
+  });
+
+  final IconData icon;
+  final String title;
+  final String? subtitle;
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Container(
+          width: 36,
+          height: 36,
+          alignment: Alignment.center,
+          decoration: BoxDecoration(
+            color: AppColors.accent,
+            borderRadius: BorderRadius.circular(8),
+          ),
+          child: Icon(icon, size: 20, color: AppColors.primary),
+        ),
+        const SizedBox(width: 12),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                title,
+                style: AppTheme.english(
+                  fontSize: 15,
+                  fontWeight: FontWeight.w600,
+                  color: AppColors.primary,
+                  height: AppTheme.lineHeightMyanmarSafe,
+                ),
+              ),
+              if (subtitle != null) ...[
+                const SizedBox(height: 3),
+                Text(subtitle!, style: _QaHeadingStyles.subtitle),
+              ],
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+class _QaHeadingStyles {
+  static final subtitle = AppTheme.english(
+    fontSize: 13,
+    fontWeight: FontWeight.w400,
+    color: AppColors.textSecondary,
+    height: AppTheme.lineHeightMyanmarSafe,
+  );
+}
+
 class _HotlineSection extends StatelessWidget {
   const _HotlineSection({
     required this.hotlines,
-    required this.titleStyle,
     required this.bodyStyle,
   });
   static const _viberIconAsset = 'assets/images/settings/viber.png';
@@ -271,7 +372,6 @@ class _HotlineSection extends StatelessWidget {
   static const _phoneIconAsset = 'assets/images/settings/phone.png';
 
   final List<(CountryDial, String)> hotlines;
-  final TextStyle titleStyle;
   final TextStyle bodyStyle;
 
   Future<void> _openContactDialog(
@@ -305,8 +405,8 @@ class _HotlineSection extends StatelessWidget {
                   'login.contact_via'.tr(),
                   textAlign: TextAlign.center,
                   style: AppTheme.english(
-                    fontSize: 14,
-                    fontWeight: FontWeight.w700,
+                    fontSize: 13,
+                    fontWeight: FontWeight.w600,
                     color: AppColors.primary,
                     height: 1.3,
                     letterSpacing: -0.2,
@@ -423,87 +523,64 @@ class _HotlineSection extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return AppCard(
-      elevated: false,
-      bordered: false,
-      borderRadius: BorderRadius.circular(12),
-      padding: const EdgeInsets.fromLTRB(14, 14, 14, 14),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-            Row(
-              mainAxisAlignment: MainAxisAlignment.center,
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                const Icon(
-                  LucideIcons.headset,
-                  size: 16,
-                  color: AppColors.primary,
-                ),
-                const SizedBox(width: 8),
-                Text(
-                  'login.hotline_title'.tr(),
-                  style: titleStyle,
-                ),
-              ],
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        for (final entry in hotlines)
+          Padding(
+            padding: const EdgeInsets.symmetric(
+              vertical: AppStyle.spaceXs,
             ),
-            const SizedBox(height: AppStyle.spaceSm),
-            for (final entry in hotlines)
-              Padding(
+            child: InkWell(
+              onTap: () => _openContactDialog(
+                context,
+                country: entry.$1,
+                localNumber: entry.$2,
+              ),
+              borderRadius: AppStyle.borderRadiusInput,
+              child: Padding(
                 padding: const EdgeInsets.symmetric(
+                  horizontal: AppStyle.spaceSm,
                   vertical: AppStyle.spaceXs,
                 ),
-                child: InkWell(
-                  onTap: () => _openContactDialog(
-                    context,
-                    country: entry.$1,
-                    localNumber: entry.$2,
-                  ),
-                  borderRadius: AppStyle.borderRadiusInput,
-                  child: Padding(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: AppStyle.spaceSm,
-                      vertical: AppStyle.spaceXs,
+                child: Row(
+                  children: [
+                    Text(
+                      entry.$1.flag,
+                      style: AppTheme.english(
+                        fontSize: AppStyle.fontBodyLg,
+                        height: AppTheme.lineHeightMyanmarSafe,
+                      ),
                     ),
-                    child: Row(
-                      children: [
-                        Text(
-                          entry.$1.flag,
-                          style: AppTheme.english(
-                            fontSize: AppStyle.fontBodyLg,
-                            height: AppTheme.lineHeightMyanmarSafe,
-                          ),
-                        ),
-                        const SizedBox(width: AppStyle.spaceSm),
-                        Text(
-                          entry.$1.dialCode,
-                          style: bodyStyle.copyWith(
-                            fontWeight: FontWeight.w500,
-                            color: AppColors.primary,
-                          ),
-                        ),
-                        const SizedBox(width: AppStyle.spaceSm),
-                        Expanded(
-                          child: Text(
-                            entry.$2,
-                            style: bodyStyle.copyWith(
-                              color: AppColors.primary,
-                              fontWeight: FontWeight.w500,
-                            ),
-                          ),
-                        ),
-                        const Icon(
-                          LucideIcons.chevron_right,
-                          size: 16,
-                          color: AppColors.textMuted,
-                        ),
-                      ],
+                    const SizedBox(width: AppStyle.spaceSm),
+                    Text(
+                      entry.$1.dialCode,
+                      style: bodyStyle.copyWith(
+                        fontWeight: FontWeight.w500,
+                        color: AppColors.primary,
+                      ),
                     ),
-                  ),
+                    const SizedBox(width: AppStyle.spaceSm),
+                    Expanded(
+                      child: Text(
+                        entry.$2,
+                        style: bodyStyle.copyWith(
+                          color: AppColors.primary,
+                          fontWeight: FontWeight.w500,
+                        ),
+                      ),
+                    ),
+                    const Icon(
+                      LucideIcons.chevron_right,
+                      size: 16,
+                      color: AppColors.textMuted,
+                    ),
+                  ],
                 ),
               ),
-          ],
-        ),
+            ),
+          ),
+      ],
     );
   }
 }
@@ -522,7 +599,7 @@ class _ContactOption extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return InkWell(
-      borderRadius: AppStyle.borderRadiusSm,
+      borderRadius: AppStyle.borderRadiusInput,
       onTap: onTap,
       child: Padding(
         padding: const EdgeInsets.symmetric(
@@ -537,7 +614,7 @@ class _ContactOption extends StatelessWidget {
               height: AppStyle.iconBox,
               decoration: BoxDecoration(
                 color: AppColors.primarySoft,
-                borderRadius: AppStyle.borderRadiusSm,
+                borderRadius: AppStyle.borderRadiusInput,
               ),
               child: Center(
                 child: Image.asset(
