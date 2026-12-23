@@ -137,10 +137,6 @@ class _EditProfilePageState extends ConsumerState<EditProfilePage> {
                           return 'set_credentials.username_required'.tr();
                         }
                         final username = value.trim();
-                        if (username.length < 4) {
-                          return 'set_credentials.username_min'.tr();
-                        }
-
                         if (username.length > 30) {
                           return 'set_credentials.username_max'.tr();
                         }
