@@ -2,6 +2,7 @@ import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_lucide/flutter_lucide.dart';
 
+import '../app_date_picker/app_compact_date_picker.dart';
 import '../../core/theme/app_colors/app_colors.dart';
 import '../../core/theme/app_style/app_style.dart';
 import '../../core/theme/app_theme/app_theme.dart';
@@ -115,13 +116,12 @@ class _ActivityFilterSheetState extends State<_ActivityFilterSheet> {
       await _pickMonth();
       return;
     }
-    final picked = await showDatePicker(
+    final now = DateUtils.dateOnly(DateTime.now());
+    final picked = await showAppCompactDatePicker(
       context: context,
       initialDate: _start,
       firstDate: DateTime(DateTime.now().year - 2),
-      lastDate: DateTime.now(),
-      helpText: 'history.filter_start'.tr(),
-      builder: _pickerTheme,
+      lastDate: now,
     );
     if (picked == null) return;
     setState(() {
@@ -140,13 +140,11 @@ class _ActivityFilterSheetState extends State<_ActivityFilterSheet> {
       await _pickMonth();
       return;
     }
-    final picked = await showDatePicker(
+    final picked = await showAppCompactDatePicker(
       context: context,
       initialDate: _end.isBefore(_start) ? _start : _end,
       firstDate: _start,
-      lastDate: DateTime.now(),
-      helpText: 'history.filter_end'.tr(),
-      builder: _pickerTheme,
+      lastDate: DateUtils.dateOnly(DateTime.now()),
     );
     if (picked == null) return;
     setState(() {
@@ -156,14 +154,11 @@ class _ActivityFilterSheetState extends State<_ActivityFilterSheet> {
 
   Future<void> _pickMonth() async {
     final now = DateTime.now();
-    final picked = await showDatePicker(
+    final picked = await showAppCompactMonthPicker(
       context: context,
       initialDate: _start,
       firstDate: DateTime(now.year - 2),
-      lastDate: now,
-      helpText: 'history.filter_month'.tr(),
-      initialDatePickerMode: DatePickerMode.year,
-      builder: _pickerTheme,
+      lastDate: DateUtils.dateOnly(now),
     );
     if (picked == null) return;
     final start = DateTime(picked.year, picked.month, 1);
@@ -175,27 +170,6 @@ class _ActivityFilterSheetState extends State<_ActivityFilterSheet> {
       _start = start;
       _end = end;
     });
-  }
-
-  Widget _pickerTheme(BuildContext context, Widget? child) {
-    return Theme(
-      data: Theme.of(context).copyWith(
-        colorScheme: Theme.of(context).colorScheme.copyWith(
-              primary: AppColors.primary,
-              onPrimary: AppColors.onPrimary,
-              surface: AppColors.surface,
-            ),
-        datePickerTheme: DatePickerThemeData(
-          backgroundColor: AppColors.surface,
-          headerBackgroundColor: AppColors.primary,
-          headerForegroundColor: AppColors.onPrimary,
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(AppStyle.radiusLg),
-          ),
-        ),
-      ),
-      child: child!,
-    );
   }
 
   String _fmt(DateTime d) =>

@@ -27,10 +27,6 @@ String? usernameValidationErrorKey(String? value) {
   }
 
   final username = raw.trim();
-  if (username.length < 4) {
-    return 'set_credentials.username_min';
-  }
-
   if (username.length > 30) {
     return 'set_credentials.username_max';
   }

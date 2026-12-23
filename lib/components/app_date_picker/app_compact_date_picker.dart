@@ -5,7 +5,7 @@ import 'package:flutter_lucide/flutter_lucide.dart';
 import '../../core/theme/app_colors/app_colors.dart';
 import '../../core/theme/app_theme/app_theme.dart';
 
-/// Opens the compact month calendar used by request forms.
+/// Opens the shared compact date calendar.
 Future<DateTime?> showAppCompactDatePicker({
   required BuildContext context,
   required DateTime initialDate,
@@ -23,17 +23,38 @@ Future<DateTime?> showAppCompactDatePicker({
   );
 }
 
+/// Opens the shared compact month-only picker.
+Future<DateTime?> showAppCompactMonthPicker({
+  required BuildContext context,
+  required DateTime initialDate,
+  required DateTime firstDate,
+  required DateTime lastDate,
+}) {
+  return showDialog<DateTime>(
+    context: context,
+    barrierColor: AppColors.textPrimary.withValues(alpha: 0.28),
+    builder: (context) => AppCompactDatePickerDialog(
+      initialDate: initialDate,
+      firstDate: firstDate,
+      lastDate: lastDate,
+      monthOnly: true,
+    ),
+  );
+}
+
 class AppCompactDatePickerDialog extends StatefulWidget {
   const AppCompactDatePickerDialog({
     super.key,
     required this.initialDate,
     required this.firstDate,
     required this.lastDate,
+    this.monthOnly = false,
   });
 
   final DateTime initialDate;
   final DateTime firstDate;
   final DateTime lastDate;
+  final bool monthOnly;
 
   @override
   State<AppCompactDatePickerDialog> createState() =>
@@ -48,17 +69,25 @@ class _AppCompactDatePickerDialogState
   @override
   void initState() {
     super.initState();
-    _selected = DateUtils.dateOnly(widget.initialDate);
+    _selected = widget.monthOnly
+        ? DateTime(widget.initialDate.year, widget.initialDate.month)
+        : DateUtils.dateOnly(widget.initialDate);
     _visibleMonth = DateTime(_selected.year, _selected.month);
   }
 
   bool get _canGoPrev {
+    if (widget.monthOnly) {
+      return _firstSelectableMonth(_visibleMonth.year - 1) != null;
+    }
     final previous = DateTime(_visibleMonth.year, _visibleMonth.month - 1);
     return !DateTime(previous.year, previous.month + 1, 0)
         .isBefore(widget.firstDate);
   }
 
   bool get _canGoNext {
+    if (widget.monthOnly) {
+      return _firstSelectableMonth(_visibleMonth.year + 1) != null;
+    }
     final next = DateTime(_visibleMonth.year, _visibleMonth.month + 1);
     return !next.isAfter(DateTime(widget.lastDate.year, widget.lastDate.month));
   }
@@ -67,13 +96,40 @@ class _AppCompactDatePickerDialogState
     if (delta < 0 && !_canGoPrev) return;
     if (delta > 0 && !_canGoNext) return;
     setState(() {
-      _visibleMonth = DateTime(_visibleMonth.year, _visibleMonth.month + delta);
+      if (!widget.monthOnly) {
+        _visibleMonth =
+            DateTime(_visibleMonth.year, _visibleMonth.month + delta);
+        return;
+      }
+
+      final nextYear = _visibleMonth.year + delta;
+      _visibleMonth = DateTime(nextYear, _visibleMonth.month);
+      if (!_isSelectableMonth(_selected.month, year: nextYear)) {
+        final month = _firstSelectableMonth(nextYear);
+        if (month != null) _selected = DateTime(nextYear, month);
+      } else {
+        _selected = DateTime(nextYear, _selected.month);
+      }
     });
   }
 
   bool _isSelectable(DateTime day) {
     final date = DateUtils.dateOnly(day);
     return !date.isBefore(widget.firstDate) && !date.isAfter(widget.lastDate);
+  }
+
+  bool _isSelectableMonth(int month, {int? year}) {
+    final date = DateTime(year ?? _visibleMonth.year, month);
+    final first = DateUtils.dateOnly(widget.firstDate);
+    final last = DateUtils.dateOnly(widget.lastDate);
+    return !date.isBefore(first) && !date.isAfter(last);
+  }
+
+  int? _firstSelectableMonth(int year) {
+    for (var month = 1; month <= 12; month++) {
+      if (_isSelectableMonth(month, year: year)) return month;
+    }
+    return null;
   }
 
   @override
@@ -118,7 +174,9 @@ class _AppCompactDatePickerDialogState
                     ),
                     Expanded(
                       child: Text(
-                        DateFormat.yMMMM(locale).format(_visibleMonth),
+                        widget.monthOnly
+                            ? DateFormat.y(locale).format(_visibleMonth)
+                            : DateFormat.yMMMM(locale).format(_visibleMonth),
                         textAlign: TextAlign.center,
                         style: AppTheme.english(
                           fontSize: 13,
@@ -140,60 +198,126 @@ class _AppCompactDatePickerDialogState
                 child: Column(
                   children: [
                     Row(
-                      children: [
-                        for (final label in weekdayLabels)
-                          Expanded(
-                            child: Text(
-                              label,
-                              textAlign: TextAlign.center,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: AppTheme.english(
-                                fontSize: 9,
-                                fontWeight: FontWeight.w700,
-                                letterSpacing: 0.2,
-                                color: AppColors.textMuted,
+                      children: widget.monthOnly
+                          ? const []
+                          : [
+                              for (final label in weekdayLabels)
+                                Expanded(
+                                  child: Text(
+                                    label,
+                                    textAlign: TextAlign.center,
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: AppTheme.english(
+                                      fontSize: 9,
+                                      fontWeight: FontWeight.w700,
+                                      letterSpacing: 0.2,
+                                      color: AppColors.textMuted,
+                                    ),
+                                  ),
+                                ),
+                            ],
+                    ),
+                    SizedBox(height: widget.monthOnly ? 0 : 6),
+                    if (widget.monthOnly)
+                      GridView.builder(
+                        shrinkWrap: true,
+                        physics: const NeverScrollableScrollPhysics(),
+                        itemCount: 12,
+                        gridDelegate:
+                            const SliverGridDelegateWithFixedCrossAxisCount(
+                          crossAxisCount: 3,
+                          mainAxisSpacing: 6,
+                          crossAxisSpacing: 6,
+                          childAspectRatio: 2,
+                        ),
+                        itemBuilder: (context, index) {
+                          final month = index + 1;
+                          final selectable = _isSelectableMonth(month);
+                          final selected =
+                              _selected.year == _visibleMonth.year &&
+                                  _selected.month == month;
+                          final isCurrentMonth =
+                              today.year == _visibleMonth.year &&
+                                  today.month == month;
+                          return Material(
+                            color: selected
+                                ? AppColors.primary
+                                : AppColors.primarySoft,
+                            borderRadius: BorderRadius.circular(9),
+                            child: InkWell(
+                              onTap: selectable
+                                  ? () => setState(
+                                        () => _selected =
+                                            DateTime(_visibleMonth.year, month),
+                                      )
+                                  : null,
+                              borderRadius: BorderRadius.circular(9),
+                              child: Container(
+                                alignment: Alignment.center,
+                                decoration: BoxDecoration(
+                                  borderRadius: BorderRadius.circular(9),
+                                  border: isCurrentMonth && !selected
+                                      ? Border.all(color: AppColors.primary)
+                                      : null,
+                                ),
+                                child: Text(
+                                  DateFormat.MMM(locale).format(
+                                      DateTime(_visibleMonth.year, month)),
+                                  style: AppTheme.english(
+                                    fontSize: 12,
+                                    fontWeight: selected || isCurrentMonth
+                                        ? FontWeight.w700
+                                        : FontWeight.w500,
+                                    color: !selectable
+                                        ? AppColors.textMuted
+                                        : selected
+                                            ? AppColors.onPrimary
+                                            : AppColors.textPrimary,
+                                  ),
+                                ),
                               ),
                             ),
-                          ),
-                      ],
-                    ),
-                    const SizedBox(height: 6),
-                    GridView.builder(
-                      shrinkWrap: true,
-                      physics: const NeverScrollableScrollPhysics(),
-                      itemCount: leading + daysInMonth,
-                      gridDelegate:
-                          const SliverGridDelegateWithFixedCrossAxisCount(
-                        crossAxisCount: 7,
-                        mainAxisSpacing: 2,
-                        crossAxisSpacing: 2,
-                        childAspectRatio: 1,
+                          );
+                        },
+                      )
+                    else
+                      GridView.builder(
+                        shrinkWrap: true,
+                        physics: const NeverScrollableScrollPhysics(),
+                        itemCount: leading + daysInMonth,
+                        gridDelegate:
+                            const SliverGridDelegateWithFixedCrossAxisCount(
+                          crossAxisCount: 7,
+                          mainAxisSpacing: 2,
+                          crossAxisSpacing: 2,
+                          childAspectRatio: 1,
+                        ),
+                        itemBuilder: (context, index) {
+                          if (index < leading) return const SizedBox.shrink();
+                          final day = index - leading + 1;
+                          final date = DateTime(
+                            _visibleMonth.year,
+                            _visibleMonth.month,
+                            day,
+                          );
+                          final selectable = _isSelectable(date);
+                          final selected = DateUtils.isSameDay(date, _selected);
+                          final isToday = DateUtils.isSameDay(date, today);
+                          return _DayCell(
+                            day: day,
+                            selected: selected,
+                            today: isToday,
+                            enabled: selectable,
+                            onTap: selectable
+                                ? () => setState(
+                                      () =>
+                                          _selected = DateUtils.dateOnly(date),
+                                    )
+                                : null,
+                          );
+                        },
                       ),
-                      itemBuilder: (context, index) {
-                        if (index < leading) return const SizedBox.shrink();
-                        final day = index - leading + 1;
-                        final date = DateTime(
-                          _visibleMonth.year,
-                          _visibleMonth.month,
-                          day,
-                        );
-                        final selectable = _isSelectable(date);
-                        final selected = DateUtils.isSameDay(date, _selected);
-                        final isToday = DateUtils.isSameDay(date, today);
-                        return _DayCell(
-                          day: day,
-                          selected: selected,
-                          today: isToday,
-                          enabled: selectable,
-                          onTap: selectable
-                              ? () => setState(
-                                    () => _selected = DateUtils.dateOnly(date),
-                                  )
-                              : null,
-                        );
-                      },
-                    ),
                     const SizedBox(height: 10),
                     SizedBox(
                       width: double.infinity,
