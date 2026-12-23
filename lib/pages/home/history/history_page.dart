@@ -217,7 +217,14 @@ class _HistoryFlowCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final locale = context.locale;
-    final monthLabel = DateFormat.yMMMM(locale.toString()).format(filter.start);
+    final dateFormat = DateFormat.yMMMd(locale.toString());
+    final filterLabel = switch (filter.period) {
+      ActivityFilterPeriod.day => dateFormat.format(filter.start),
+      ActivityFilterPeriod.month =>
+        DateFormat.yMMMM(locale.toString()).format(filter.start),
+      ActivityFilterPeriod.custom =>
+        '${dateFormat.format(filter.start)} - ${dateFormat.format(filter.end)}',
+    };
     final pts = 'topup.pts'.tr();
 
     String money(num value, {required bool credit}) {
@@ -252,7 +259,7 @@ class _HistoryFlowCard extends StatelessWidget {
                   borderRadius: AppStyle.borderRadiusStatusChip,
                 ),
                 child: Text(
-                  monthLabel,
+                  filterLabel,
                   style: AppTheme.english(
                     fontSize: 10,
                     fontWeight: FontWeight.w600,
