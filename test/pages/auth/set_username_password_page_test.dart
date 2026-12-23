@@ -14,8 +14,9 @@ void main() {
       );
     });
 
-    test('requires at least four characters', () {
-      expect(usernameValidationErrorKey('A B'), 'set_credentials.username_min');
+    test('allows a one-character username', () {
+      expect(usernameValidationErrorKey('A'), isNull);
+      expect(usernameValidationErrorKey('A B'), isNull);
     });
 
     test('rejects usernames longer than 30 characters', () {
