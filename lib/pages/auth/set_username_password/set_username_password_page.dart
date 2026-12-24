@@ -167,6 +167,10 @@ class _SetUsernamePasswordPageState
         continueLabel: 'common.continue'.tr(),
         onContinue: () async {
           if (!mounted) return;
+          await ref
+              .read(setUsernamePasswordControllerProvider.notifier)
+              .activateSession(registered.token);
+          if (!mounted) return;
           context.goNamed(RouteNames.home);
         },
       );
