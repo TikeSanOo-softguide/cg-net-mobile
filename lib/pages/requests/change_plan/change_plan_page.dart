@@ -21,6 +21,7 @@ import '../../../core/theme/app_colors/app_colors.dart';
 import '../../../core/theme/app_style/app_style.dart';
 import '../../../core/theme/app_theme/app_theme.dart';
 import '../../../core/utils/date_time_format.dart';
+import '../../../core/router/app_navigation.dart';
 import '../../../data/requests/change_plan/change_plan_repository.dart';
 import '../../../models/requests/change_plan/change_plan_request_model.dart';
 import '../../../models/user_model/user_model.dart';
@@ -159,12 +160,14 @@ class _ChangePlanPageState extends ConsumerState<ChangePlanPage>
       }
     }
 
-    final result = await Navigator.of(context).push<Object?>(
+    final result = await AppNavigation.pushRoute<Object?>(
+      context,
       SlidePageRoute<Object?>(
         builder: (_) => request == null
             ? const ChangePlanFormPage()
             : ChangePlanFormPage(initialRequest: request),
       ),
+      target: 'change-plan-form',
     );
     if (!mounted || result == null || result == false) return;
     if (result is ChangePlanSaveResult) {

@@ -3,7 +3,6 @@ import 'package:flutter/material.dart';
 
 import '../../../components/app_refresh_indicator/app_refresh_indicator.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:go_router/go_router.dart';
 
 import '../../../components/app_card/app_card.dart';
 import '../../../components/app_curved_scaffold/app_curved_scaffold.dart';
@@ -24,6 +23,7 @@ import '../../../core/theme/app_style/app_style.dart';
 import '../../../core/theme/app_theme/app_theme.dart';
 import '../../../models/user_model/user_model.dart';
 import 'inbox_list_controller.dart';
+import '../../../core/router/app_navigation.dart';
 
 class InboxListPage extends ConsumerStatefulWidget {
   const InboxListPage({super.key});
@@ -231,10 +231,10 @@ class _InboxList extends StatelessWidget {
             item: item,
             onTap: () {
               if (notificationOpensHistory(item.actionType)) {
-                context.pushNamed(RouteNames.history);
+                context.pushNamedSafe(RouteNames.history);
                 return;
               }
-              context.pushNamed(
+              context.pushNamedSafe(
                 RouteNames.inboxDetail,
                 pathParameters: {'id': item.id},
               );

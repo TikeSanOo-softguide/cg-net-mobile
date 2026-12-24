@@ -23,6 +23,7 @@ import '../../../core/utils/loading_helper.dart';
 import '../../../core/utils/version_check/version_check.dart';
 import '../../../data/profile/profile_repository.dart';
 import 'profile_controller.dart';
+import '../../../core/router/app_navigation.dart';
 
 class ProfilePage extends ConsumerStatefulWidget {
   const ProfilePage({super.key});
@@ -196,27 +197,27 @@ class _ProfilePageState extends ConsumerState<ProfilePage> {
             _SettingsCard(
               asset: 'assets/images/profile/account_settings.png',
               title: 'profile.account_settings'.tr(),
-              onTap: () => context.pushNamed(RouteNames.editProfile),
+              onTap: () => context.pushNamedSafe(RouteNames.editProfile),
             ),
             const SizedBox(height: 2),
             _SettingsCard(
               asset: 'assets/images/profile/change_password.png',
               title: 'profile.change_password'.tr(),
-              onTap: () => context.pushNamed(RouteNames.changePassword),
+              onTap: () => context.pushNamedSafe(RouteNames.changePassword),
             ),
             const SizedBox(height: 2),
             _SettingsCard(
               asset: 'assets/images/profile/notification.png',
               title: 'profile.notifications'.tr(),
               onTap: () =>
-                  context.pushNamed(RouteNames.notificationPreferences),
+                  context.pushNamedSafe(RouteNames.notificationPreferences),
             ),
             const SizedBox(height: 2),
             _SettingsCard(
               asset: 'assets/images/profile/about.png',
               title: 'profile.about'.tr(),
               trailingText: versionText,
-              onTap: () => context.pushNamed(RouteNames.aboutApp),
+              onTap: () => context.pushNamedSafe(RouteNames.aboutApp),
             ),
             const SizedBox(height: 2),
             _SettingsCard(

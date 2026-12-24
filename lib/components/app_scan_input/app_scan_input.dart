@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_lucide/flutter_lucide.dart';
 
+import '../../core/router/app_navigation.dart';
 import '../../core/theme/app_colors/app_colors.dart';
 import '../app_input/app_input.dart';
 import 'app_barcode_scanner_page.dart';
@@ -55,7 +56,8 @@ class AppScanInput extends StatelessWidget {
   }
 
   Future<void> _scan(BuildContext context) async {
-    final raw = await Navigator.of(context).push<String>(
+    final raw = await AppNavigation.pushRoute<String>(
+      context,
       MaterialPageRoute(
         fullscreenDialog: true,
         builder: (_) => AppBarcodeScannerPage(
@@ -63,6 +65,7 @@ class AppScanInput extends StatelessWidget {
           scanInvalidMessage: scanInvalidMessage,
         ),
       ),
+      target: 'barcode-scanner',
     );
     if (raw == null || !context.mounted) return;
     final value = _normalize(raw);

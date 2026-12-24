@@ -1413,12 +1413,12 @@ void main() {
     test('marks visible messages read using each historical conversation ID',
         () async {
       final repository = _FakeChatRepository(
-        ChatConversationModel(
+        const ChatConversationModel(
           id: '12',
           status: ChatConversationStatus.open,
           message: null,
           channel: ChatChannel.staff,
-          messages: const [
+          messages: [
             ChatMessageModel(
               id: '40',
               conversationId: '11',

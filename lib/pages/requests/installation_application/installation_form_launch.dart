@@ -11,6 +11,7 @@ import '../../../data/requests/installation_application/installation_application
 import '../../profile/profile/profile_controller.dart';
 import 'installation_application_form_page.dart';
 import 'installation_request_draft.dart';
+import '../../../core/router/app_navigation.dart';
 
 bool _openingInstallationForm = false;
 
@@ -61,7 +62,7 @@ Future<void> openInstallationForProduct({
       );
       return;
     }
-    router.pushNamed(
+    router.pushNamedSafe(
       RouteNames.servicePlaceholder,
       pathParameters: const {'id': 'installation'},
     );

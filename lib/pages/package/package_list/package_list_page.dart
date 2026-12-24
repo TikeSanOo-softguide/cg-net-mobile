@@ -1,7 +1,6 @@
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:go_router/go_router.dart';
 
 import '../../../components/app_curved_scaffold/app_curved_scaffold.dart';
 import '../../../components/app_glass_tab_bar/app_glass_tab_bar.dart';
@@ -22,6 +21,7 @@ import '../components/luxury_package_card.dart';
 import '../package_color.dart';
 import 'package_catalog.dart';
 import 'package_list_controller.dart';
+import '../../../core/router/app_navigation.dart';
 
 /// Packages tab. CG-NET, FTTH, and CG Router share one card layout.
 class PackageListPage extends ConsumerStatefulWidget {
@@ -48,7 +48,7 @@ class _PackageListPageState extends ConsumerState<PackageListPage>
   }
 
   void _openDetail(BuildContext context, PackageCatalog catalog, String id) {
-    context.pushNamed(
+    context.pushNamedSafe(
       RouteNames.packageDetail,
       pathParameters: {'id': id},
       queryParameters: {'catalog': catalog.name},

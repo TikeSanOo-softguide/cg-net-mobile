@@ -23,6 +23,7 @@ import '../../../components/app_input/app_input.dart';
 import '../../../components/app_photo_picker/app_photo_picker.dart';
 import '../../../components/app_select/app_select_dropdown.dart';
 import '../../../core/network/message_codes.dart';
+import '../../../core/router/app_navigation.dart';
 import '../../../core/router/slide_page.dart';
 import '../request_detail_page.dart';
 import '../../../core/theme/app_colors/app_colors.dart';
@@ -196,10 +197,12 @@ class _ComplaintPageState extends ConsumerState<ComplaintPage>
       }
     }
 
-    final result = await Navigator.of(context).push<Object?>(
+    final result = await AppNavigation.pushRoute<Object?>(
+      context,
       SlidePageRoute<Object?>(
         builder: (_) => _NewComplaintFormSheet(initialReport: initialReport),
       ),
+      target: 'complaint-form',
     );
     if (!mounted || result == null || result == false) return;
 

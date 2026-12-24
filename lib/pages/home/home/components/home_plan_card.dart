@@ -1,13 +1,13 @@
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_lucide/flutter_lucide.dart';
-import 'package:go_router/go_router.dart';
 
 import '../../../../components/app_card/app_card.dart';
 import '../../../../core/router/route_names/route_names.dart';
 import '../../../../core/theme/app_colors/app_colors.dart';
 import '../../../../core/theme/app_style/app_style.dart';
 import '../../../../core/theme/app_theme/app_theme.dart';
+import '../../../../core/router/app_navigation.dart';
 
 /// Home row for the active plan. Opens the subscription detail page.
 class HomePlanCard extends StatelessWidget {
@@ -23,7 +23,7 @@ class HomePlanCard extends StatelessWidget {
       onTap!();
       return;
     }
-    context.pushNamed(RouteNames.subscriptionDetail);
+    context.pushNamedSafe(RouteNames.subscriptionDetail);
   }
 
   @override

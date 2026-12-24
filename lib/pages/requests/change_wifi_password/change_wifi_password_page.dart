@@ -28,6 +28,7 @@ import '../../../core/utils/api_field_error.dart';
 import '../../../core/utils/date_time_format.dart';
 import '../../../core/utils/loading_helper.dart';
 import '../../../core/utils/max_length_limiter.dart';
+import '../../../core/router/app_navigation.dart';
 import '../../../core/utils/phone_number.dart';
 import '../../../data/requests/change_wifi_password/change_wifi_password_repository.dart';
 import '../../../models/requests/change_password/change_password_model.dart';
@@ -187,10 +188,12 @@ class _ChangeWifiPasswordPageState extends ConsumerState<ChangeWifiPasswordPage>
       }
     }
 
-    final result = await Navigator.of(context).push<Object?>(
+    final result = await AppNavigation.pushRoute<Object?>(
+      context,
       SlidePageRoute<Object?>(
         builder: (_) => _NewRequestFormSheet(request: request),
       ),
+      target: 'change-wifi-password-form',
     );
     if (!mounted || result == null || result == false) return;
 

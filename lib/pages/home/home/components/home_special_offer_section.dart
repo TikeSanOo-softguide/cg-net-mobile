@@ -7,6 +7,7 @@ import 'package:go_router/go_router.dart';
 import '../../../../components/app_card/app_card.dart';
 import '../../../../components/page_skeletons/home_skeletons.dart';
 import '../../../../core/network/offline_navigation.dart';
+import '../../../../core/router/app_navigation.dart';
 import '../../../../core/router/route_names/route_names.dart';
 import '../../../../core/theme/app_colors/app_colors.dart';
 import '../../../../core/theme/app_style/app_style.dart';
@@ -91,8 +92,13 @@ class HomeSpecialOfferSection extends ConsumerWidget {
                           onSeeMore: () {
                             final id = _inboxId(visible[index]);
                             if (id.isEmpty) return;
+                            if (!AppNavigation.allow(
+                              'home-offer-detail:$id',
+                            )) {
+                              return;
+                            }
                             context.goNamed(RouteNames.inboxList);
-                            context.pushNamed(
+                            context.pushNamedSafe(
                               RouteNames.inboxDetail,
                               pathParameters: {'id': id},
                             );

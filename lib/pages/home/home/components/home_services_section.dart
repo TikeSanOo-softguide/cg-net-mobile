@@ -12,6 +12,7 @@ import '../../../../core/theme/app_style/app_style.dart';
 import '../../../../core/theme/app_theme/app_theme.dart';
 import 'home_header.dart';
 import 'home_section_header.dart';
+import '../../../../core/router/app_navigation.dart';
 
 /// Home service icons — one main [AppCard] with flat tinted PNG tiles.
 class HomeServicesSection extends ConsumerWidget {
@@ -96,7 +97,7 @@ class HomeServicesSection extends ConsumerWidget {
     if (fromSheet) {
       Navigator.of(context).pop();
     }
-    router.pushNamed(
+    router.pushNamedSafe(
       RouteNames.servicePlaceholder,
       pathParameters: {'id': item.id},
     );

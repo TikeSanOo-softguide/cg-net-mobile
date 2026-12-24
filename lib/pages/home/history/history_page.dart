@@ -29,6 +29,7 @@ import '../../package/package_detail/package_buy_result.dart';
 import '../pay_bill/pay_bill_result.dart';
 import '../top_up/top_up_result.dart';
 import 'wallet_ledger_result.dart';
+import '../../../core/router/app_navigation.dart';
 
 final quickActionHistoryProvider =
     FutureProvider.autoDispose.family<List<HistoryModel>, String?>(
@@ -653,7 +654,7 @@ Future<void> _openDetail(
   final transactionId = detail.transactionNo ?? '';
 
   if (type == 'topup') {
-    await context.pushNamed(
+    await context.pushNamedSafe(
       RouteNames.topUpSuccess,
       extra: TopUpResult.success(
         amountPoints: amount,
@@ -735,7 +736,7 @@ Future<void> _openDetail(
             : processing
                 ? RouteNames.packageBuyProcessing
                 : RouteNames.packageBuySuccess;
-    await context.pushNamed(
+    await context.pushNamedSafe(
       route,
       extra: result,
       queryParameters: const {'hideDone': '1'},
@@ -763,7 +764,7 @@ Future<void> _openDetail(
       monthCycleUnit: detail.monthCycleUnit,
       endTime: detail.endTime,
     );
-    await context.pushNamed(
+    await context.pushNamedSafe(
       result.namedRoute,
       extra: result,
       queryParameters: const {'hideDone': '1'},
@@ -772,7 +773,7 @@ Future<void> _openDetail(
   }
 
   if (type == 'refund' || type == 'adjustment' || type == 'adjust') {
-    await context.pushNamed(
+    await context.pushNamedSafe(
       RouteNames.walletLedgerDetail,
       extra: WalletLedgerResult(
         kind: type == 'refund'
