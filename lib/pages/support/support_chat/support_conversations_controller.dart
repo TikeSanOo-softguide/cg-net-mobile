@@ -131,8 +131,10 @@ class SupportConversationsController
       },
     );
   }
-  
-  void clearActive() => _activeType = null;
+
+  void clearActive([SupportChatType? type]) {
+    if (type == null || _activeType == type) _activeType = null;
+  }
 
   Future<void> loadLastMessageTimes() async {
     if (_isLoadingMessageTimes || _userId == null || _userId.isEmpty) return;
@@ -154,6 +156,11 @@ class SupportConversationsController
       for (var index = 0; index < results.length; index++) {
         final type = channelEntries[index].key;
         final unreadMessageIds = results[index].unreadMessageIds;
+        if (_activeType == type) {
+          _viewedMessageIds
+              .putIfAbsent(type, () => <String>{})
+              .addAll(unreadMessageIds);
+        }
         _viewedMessageIds[type]?.removeWhere(
           (id) => !unreadMessageIds.contains(id),
         );
@@ -225,14 +232,14 @@ class SupportConversationsController
         return _ConversationSummary(
           lastMessageAt: staffIntroductionTime,
           lastMessage: lastMessage,
-          unreadCount: unreadCount,
+          unreadCount: _activeType == type ? 0 : unreadCount,
           unreadMessageIds: unreadMessageIds,
         );
       }
       return _ConversationSummary(
         lastMessageAt: lastMessageAt,
         lastMessage: lastMessage,
-        unreadCount: unreadCount,
+        unreadCount: _activeType == type ? 0 : unreadCount,
         unreadMessageIds: unreadMessageIds,
       );
     } on ApiException catch (error) {
@@ -355,7 +362,9 @@ void _applyIncomingMessage(ChatMessageModel message) {
     },
     unreadCounts: {
       ...state.unreadCounts,
-      type: incoming && !alreadyCounted ? current + 1 : current,
+      type: incoming && !alreadyCounted && _activeType != type
+          ? current + 1
+          : current,
     },
   );
 }

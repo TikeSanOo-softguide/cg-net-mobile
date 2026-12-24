@@ -215,6 +215,7 @@ void main() {
 
     await controller.loadLastMessageTimes();
     expect(controller.state.unreadCounts[SupportChatType.staff], 0);
+    controller.clearActive(SupportChatType.staff);
 
     repository.conversations[ChatChannel.staff] = const ChatConversationModel(
       id: 'staff-1',
@@ -227,6 +228,39 @@ void main() {
     );
     await controller.loadLastMessageTimes();
     expect(controller.state.unreadCounts[SupportChatType.staff], 1);
+  });
+
+  test('keeps a push-opened chat viewed when an unread refresh is in flight',
+      () async {
+    final repository = _FakeChatRepository({
+      ChatChannel.bot: const ChatConversationModel(
+        id: 'bot-1',
+        status: ChatConversationStatus.chatFlow,
+        message: null,
+        messages: [],
+      ),
+      ChatChannel.staff: const ChatConversationModel(
+        id: 'staff-1',
+        status: ChatConversationStatus.open,
+        message: null,
+        messages: [
+          ChatMessageModel(id: 'staff-reply-1', text: 'Reply', role: 'agent'),
+        ],
+      ),
+    });
+    final controller = SupportConversationsController(
+      repository,
+      userId: 'user-1',
+    );
+    addTearDown(controller.dispose);
+
+    controller.markViewed(SupportChatType.staff);
+    await controller.loadLastMessageTimes();
+
+    expect(controller.state.unreadCounts[SupportChatType.staff], 0);
+    controller.clearActive(SupportChatType.staff);
+    await controller.loadLastMessageTimes();
+    expect(controller.state.unreadCounts[SupportChatType.staff], 0);
   });
 
   testWidgets(

@@ -27,6 +27,47 @@ bool isInboxCampaignNotification(Map<String, dynamic> data) {
       categories.contains(data['category']);
 }
 
+bool isNotificationForActiveChat({
+  required Uri currentUri,
+  String? conversationId,
+  String? channel,
+}) {
+  final pathSegments = currentUri.pathSegments;
+  final chatPathSegments = Uri.parse(RoutePaths.supportNewChat).pathSegments;
+  if (pathSegments.length < chatPathSegments.length ||
+      pathSegments.length > chatPathSegments.length + 1) {
+    return false;
+  }
+  for (var index = 0; index < chatPathSegments.length; index++) {
+    if (pathSegments[index] != chatPathSegments[index]) return false;
+  }
+
+  final activeConversationId =
+      pathSegments.length == chatPathSegments.length ? null : pathSegments.last;
+  final notificationConversationId = conversationId?.trim();
+  if (activeConversationId != null &&
+      (notificationConversationId == null ||
+          notificationConversationId.isEmpty ||
+          activeConversationId != notificationConversationId)) {
+    return false;
+  }
+
+  final activeChannel = (currentUri.queryParameters['channel'] ??
+          currentUri.queryParameters['type'] ??
+          'bot')
+      .trim()
+      .toLowerCase();
+  final notificationChannel = channel?.trim().toLowerCase();
+  if (notificationChannel != null &&
+      notificationChannel.isNotEmpty &&
+      notificationChannel != activeChannel) {
+    return false;
+  }
+
+  return activeConversationId != null ||
+      (notificationChannel != null && notificationChannel.isNotEmpty);
+}
+
 String? campaignDetailId({
   String? actionType,
   String? actionId,

@@ -52,8 +52,6 @@ class SetUsernamePasswordController
         password: password,
         deviceId: deviceId,
       );
-      await _secureStorage.writeToken(result.token);
-      _push.activateAuthenticatedSession();
       if (!mounted) return result;
       state = state.copyWith(isLoading: false);
       return result;
@@ -72,6 +70,11 @@ class SetUsernamePasswordController
       );
       return null;
     }
+  }
+
+  Future<void> activateSession(String token) async {
+    await _secureStorage.writeToken(token);
+    _push.activateAuthenticatedSession();
   }
 }
 
