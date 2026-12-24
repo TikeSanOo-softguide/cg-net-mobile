@@ -6,7 +6,7 @@ import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-
+import 'package:go_router/go_router.dart';
 import '../../data/push/device_token_repository.dart';
 import '../../pages/inbox/inbox_list/inbox_list_controller.dart';
 import '../../pages/inbox/inbox_list/inbox_unread_count.dart';
@@ -66,15 +66,7 @@ class PushNotificationService {
     if (_started || Firebase.apps.isEmpty) return;
     _started = true;
     final messaging = FirebaseMessaging.instance;
-    _subscriptions.add(
-      FirebaseMessaging.onMessageOpenedApp.listen(openFromMessage),
-    );
 
-    final initial = await messaging.getInitialMessage();
-    if (initial != null) openFromMessage(initial);
-
-    // Background pushes use [_channel]. Campaigns get a visible local alert in
-    // the foreground; other pushes use the glass banner and sound-only alert.
     await _localNotifications.initialize(
       settings: const InitializationSettings(
         android: AndroidInitializationSettings('@mipmap/ic_launcher'),
@@ -85,25 +77,31 @@ class PushNotificationService {
         ),
       ),
       onDidReceiveNotificationResponse: (response) {
-        _openCampaignNotification(response.payload);
+        _openLocalNotification(response.payload);
       },
     );
-    final androidNotifications =
-        _localNotifications.resolvePlatformSpecificImplementation<
-            AndroidFlutterLocalNotificationsPlugin>();
-    await androidNotifications?.createNotificationChannel(_channel);
-    await androidNotifications?.createNotificationChannel(_inAppSoundChannel);
+    await _localNotifications
+        .resolvePlatformSpecificImplementation<
+            AndroidFlutterLocalNotificationsPlugin>()
+        ?.createNotificationChannel(_channel);
+
+    // Listen before anything else that could fail.
+    _subscriptions
+      ..add(FirebaseMessaging.onMessage.listen(_showForeground))
+      ..add(FirebaseMessaging.onMessageOpenedApp.listen(openFromMessage))
+      ..add(messaging.onTokenRefresh.listen(_register));
+
+    final settings = await messaging.requestPermission();
+    debugPrint('[push] permission=${settings.authorizationStatus}');
+
+    final initial = await messaging.getInitialMessage();
+    if (initial != null) openFromMessage(initial);
 
     final localLaunch =
         await _localNotifications.getNotificationAppLaunchDetails();
     if (localLaunch?.didNotificationLaunchApp == true) {
-      _openCampaignNotification(localLaunch?.notificationResponse?.payload);
+      _openLocalNotification(localLaunch?.notificationResponse?.payload);
     }
-
-    _subscriptions
-      ..add(FirebaseMessaging.onMessage.listen(_showForeground))
-      ..add(messaging.onTokenRefresh.listen(_register));
-    await messaging.requestPermission();
   }
 
   /// Enables authenticated push and inbox calls after session validation.
@@ -167,30 +165,86 @@ class PushNotificationService {
   }
 
   void _showForeground(RemoteMessage message) {
-    final isCampaign = isInboxCampaignNotification(message.data);
-    if (isCampaign) {
-      _ref.invalidate(inboxListControllerProvider);
-    }
-
-    final language = _ref.read(languageCodeProvider)();
-    final title = _localizedText(message.data, 'title', language) ??
-        message.notification?.title;
-    if (title == null || title.isEmpty) return;
-    final body = _localizedText(message.data, 'body', language) ??
-        message.notification?.body;
-    final now = DateTime.now();
-    final unreadCount = int.tryParse(message.data['unread_count'] ?? '');
-    if (unreadCount != null) {
-      _ref.read(inboxUnreadCountProvider.notifier).setCount(unreadCount);
-    }
-
-    if (isCampaign) {
-      unawaited(_showCampaignNotification(message, title, body));
-      return;
-    }
-
-    _showInAppNotice(message, title, body, now);
+  debugPrint('[push] received data=${message.data}');
+  if (isInboxCampaignNotification(message.data)) {
+    _ref.invalidate(inboxListControllerProvider);
   }
+
+  final unreadCount = int.tryParse('${message.data['unread_count']}');
+  if (unreadCount != null) {
+    _ref.read(inboxUnreadCountProvider.notifier).setCount(unreadCount);
+  }
+
+  final config =
+      _ref.read(appRouterProvider).routerDelegate.currentConfiguration;
+  final last = config.isEmpty ? null : config.last;
+  final currentUri =
+      last is ImperativeRouteMatch ? last.matches.uri : config.uri;
+
+  // The only case that stays quiet: the chat already on screen.
+  if (isNotificationForActiveChat(
+    currentUri: currentUri,
+    conversationId: _dataString(
+      message.data['conversation_id'] ?? message.data['conversationId'],
+    ),
+    channel: _dataString(message.data['channel']),
+  )) {
+    debugPrint('[push] suppressed, chat is open: $currentUri');
+    return;
+  }
+
+  final language = _ref.read(languageCodeProvider)();
+  final title = _localizedText(message.data, 'title', language) ??
+      message.notification?.title;
+  if (title == null || title.isEmpty) {
+    debugPrint('[push] skipped, message has no title');
+    return;
+  }
+  final body = _localizedText(message.data, 'body', language) ??
+      message.notification?.body;
+
+  unawaited(_showLocalNotification(message, title, body));
+}
+
+Future<void> _showLocalNotification(
+  RemoteMessage message,
+  String title,
+  String? body,
+) async {
+  try {
+    await _localNotifications.show(
+      id: DateTime.now().microsecondsSinceEpoch.remainder(0x7fffffff),
+      title: title,
+      // The backend repeats the English title as the body.
+      body: body == message.data['title_en'] ? null : body,
+      notificationDetails: NotificationDetails(
+        android: AndroidNotificationDetails(
+          _channel.id,
+          _channel.name,
+          channelDescription: _channel.description,
+          importance: Importance.high,
+          priority: Priority.high,
+        ),
+        iOS: const DarwinNotificationDetails(
+          presentBanner: true,
+          presentList: true,
+          presentSound: true,
+        ),
+      ),
+      payload: jsonEncode({
+        'type': message.data['type'],
+        'action_type': message.data['action_type'],
+        'action_id': message.data['action_id'],
+        'category': message.data['category'],
+        'conversation_id':
+            message.data['conversation_id'] ?? message.data['conversationId'],
+        'channel': message.data['channel'],
+      }),
+    );
+  } catch (error) {
+    debugPrint('[push] notification display failed: $error');
+  }
+}
 
   Future<void> _showCampaignNotification(
     RemoteMessage message,
@@ -362,31 +416,33 @@ class PushNotificationService {
     }
   }
 
-  void _openCampaignNotification(String? payload) {
-    if (payload == null || payload.isEmpty) return;
-    if (payload == 'campaign_inbox') {
+  void _openLocalNotification(String? payload) {
+  if (payload == null || payload.isEmpty) return;
+  if (payload == 'campaign_inbox') {
+    openInbox();
+    return;
+  }
+
+  try {
+    final decoded = jsonDecode(payload);
+    if (decoded is! Map) {
+      debugPrint('[push] notification payload is not an object');
       openInbox();
       return;
     }
-
-    try {
-      final decoded = jsonDecode(payload);
-      if (decoded is! Map) {
-        debugPrint('[push] campaign notification payload is not an object');
-        openInbox();
-        return;
-      }
-      openNotification(
-        notificationType: _dataString(decoded['type']),
-        actionType: _dataString(decoded['action_type']),
-        actionId: _dataString(decoded['action_id']),
-        category: _dataString(decoded['category']),
-      );
-    } on FormatException catch (error) {
-      debugPrint('[push] invalid campaign notification payload: $error');
-      openInbox();
-    }
+    openNotification(
+      notificationType: _dataString(decoded['type']),
+      actionType: _dataString(decoded['action_type']),
+      actionId: _dataString(decoded['action_id']),
+      category: _dataString(decoded['category']),
+      conversationId: _dataString(decoded['conversation_id']),
+      channel: _dataString(decoded['channel']),
+    );
+  } on FormatException catch (error) {
+    debugPrint('[push] invalid notification payload: $error');
+    openInbox();
   }
+}
 
   String? _dataString(Object? value) {
     final text = value?.toString().trim();
