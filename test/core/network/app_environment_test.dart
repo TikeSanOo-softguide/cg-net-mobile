@@ -50,6 +50,51 @@ void main() {
         'https://staging.example.com/api',
       );
     });
+
+    test('normalizes repeated and trailing slashes in the base URL', () {
+      expect(
+        AppEnvironment.resolveBaseUrl(
+          isRelease: true,
+          apiBaseUrlOverride: ' https://api.example.com//api/ ',
+          appEnv: 'prod',
+          devBaseUrl: '',
+        ),
+        'https://api.example.com/api',
+      );
+    });
+
+    test('rejects malformed or unsupported base URLs', () {
+      expect(
+        () => AppEnvironment.resolveBaseUrl(
+          isRelease: false,
+          apiBaseUrlOverride: 'not-a-url',
+          appEnv: 'dev',
+          devBaseUrl: '',
+        ),
+        throwsA(isA<StateError>()),
+      );
+      expect(
+        () => AppEnvironment.resolveBaseUrl(
+          isRelease: false,
+          apiBaseUrlOverride: 'ftp://api.example.com/api',
+          appEnv: 'dev',
+          devBaseUrl: '',
+        ),
+        throwsA(isA<StateError>()),
+      );
+    });
+
+    test('requires API_BASE_URL for non-dev environments', () {
+      expect(
+        () => AppEnvironment.resolveBaseUrl(
+          isRelease: false,
+          apiBaseUrlOverride: '',
+          appEnv: 'staging',
+          devBaseUrl: 'https://staging.example.com/api',
+        ),
+        throwsA(isA<StateError>()),
+      );
+    });
   });
 
   group('AppEnvironment Reverb', () {
@@ -92,12 +137,45 @@ void main() {
       );
     });
 
-    test('requires a Reverb app key in release', () {
+    test('requires an explicit Reverb app key in release', () {
       expect(
         () => AppEnvironment.resolveReverbAppKey(
           isRelease: true,
           keyOverride: '',
-          devDefault: 'cgnet-reverb-key',
+          defaultAppKey: 'configured-reverb-key',
+        ),
+        throwsA(isA<StateError>()),
+      );
+    });
+
+    test('uses the configured default Reverb app key in debug', () {
+      expect(
+        AppEnvironment.resolveReverbAppKey(
+          isRelease: false,
+          keyOverride: '',
+          defaultAppKey: 'configured-reverb-key',
+        ),
+        'configured-reverb-key',
+      );
+    });
+
+    test('prefers the Reverb app key override in release', () {
+      expect(
+        AppEnvironment.resolveReverbAppKey(
+          isRelease: true,
+          keyOverride: 'release-override',
+          defaultAppKey: 'configured-reverb-key',
+        ),
+        'release-override',
+      );
+    });
+
+    test('requires a key if release has no override or default', () {
+      expect(
+        () => AppEnvironment.resolveReverbAppKey(
+          isRelease: true,
+          keyOverride: '',
+          defaultAppKey: '',
         ),
         throwsA(isA<StateError>()),
       );
@@ -156,6 +234,25 @@ void main() {
           apiBaseUrl: 'https://staging.example.com/api',
         ),
         443,
+      );
+    });
+
+    test('rejects unsupported schemes and out-of-range ports', () {
+      expect(
+        () => AppEnvironment.resolveReverbScheme(
+          isRelease: false,
+          schemeOverride: 'ws',
+          apiBaseUrl: 'http://192.168.0.1:8080/api',
+        ),
+        throwsA(isA<StateError>()),
+      );
+      expect(
+        () => AppEnvironment.resolveReverbPort(
+          isRelease: false,
+          portOverride: 70000,
+          apiBaseUrl: 'http://192.168.0.1:8080/api',
+        ),
+        throwsA(isA<StateError>()),
       );
     });
   });

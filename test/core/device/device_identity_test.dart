@@ -23,7 +23,7 @@ void main() {
   test('drops characters that cannot travel in a header', () {
     final identity = DeviceIdentity(
       id: 'not an id',
-      name: "Samsung\nSM-A155F",
+      name: 'Samsung\nSM-A155F',
       platform: 'Android',
       appVersion: '1.0.0',
     );

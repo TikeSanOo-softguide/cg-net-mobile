@@ -573,7 +573,7 @@ class _JsonAdapter implements HttpClientAdapter {
 }
 
 class _FailingRepository extends ComplaintRepository {
-  _FailingRepository(Dio dio) : super(dio);
+  _FailingRepository(super.dio);
 
   @override
   Future<ComplaintSaveResult> submitComplaint(ComplaintModel report) {

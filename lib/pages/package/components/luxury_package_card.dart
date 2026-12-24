@@ -4,7 +4,6 @@ import 'package:flutter/material.dart';
 import '../../../core/theme/app_colors/app_colors.dart';
 import '../../../core/theme/app_theme/app_theme.dart';
 import '../package_allowance.dart';
-import '../package_color.dart';
 
 /// Pricing card: plan name, colored price + /Month, 4 features, wave + BUY NOW.
 class LuxuryPackageCard extends StatelessWidget {

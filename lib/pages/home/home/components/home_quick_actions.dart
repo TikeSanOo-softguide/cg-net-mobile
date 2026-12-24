@@ -8,7 +8,6 @@ import '../../../../core/router/route_names/route_names.dart';
 import '../../../../core/theme/app_colors/app_colors.dart';
 import '../../../../core/theme/app_style/app_style.dart';
 import '../../../../core/theme/app_theme/app_theme.dart';
-import '../bound_broadband_provider.dart';
 import 'home_header.dart';
 
 class HomeQuickActions extends ConsumerWidget {
@@ -21,7 +20,6 @@ class HomeQuickActions extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final locale = context.locale.languageCode;
-    final bound = ref.watch(boundBroadbandProvider);
     final actions = [
       (
         QuickActionIconChip.topUpAsset,

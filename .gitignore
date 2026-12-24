@@ -56,3 +56,6 @@ android/key.properties
 # Generated
 *.g.dart
 *.freezed.dart
+
+# Local environment configs
+config/prod.json

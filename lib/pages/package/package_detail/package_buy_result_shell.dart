@@ -37,7 +37,6 @@ class PackageBuyResultShell extends StatelessWidget {
   bool get _isSuccess => result.status == PackageBuyTxnStatus.success;
   bool get _isProcessing => result.status == PackageBuyTxnStatus.processing;
   bool get _isReview => result.status == PackageBuyTxnStatus.review;
-  bool get _isFailure => result.status == PackageBuyTxnStatus.failure;
 
   @override
   Widget build(BuildContext context) {

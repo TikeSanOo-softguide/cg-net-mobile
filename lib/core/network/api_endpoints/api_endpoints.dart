@@ -15,9 +15,8 @@ class ApiEndpoints {
   /// `--dart-define=API_BASE_URL=http://127.0.0.1:8080/api`.
   static const _devBaseUrl = String.fromEnvironment(
     'DEV_API_BASE_URL',
-    defaultValue: 'https://cg-wallet-backend.chocobot.site:48443/api',
+    defaultValue: 'https://cg-wallet-backend.chenguangnetwork.io/api',
   );
-//  defaultValue: 'https://cg-wallet-backend.chocobot.site:48443/api',
   static const _healthOverride =
       String.fromEnvironment('API_HEALTHCHECK_PATH', defaultValue: '');
 
@@ -142,7 +141,27 @@ class ApiEndpoints {
   );
   static const _reverbAppKeyOverride = String.fromEnvironment('REVERB_APP_KEY');
   static const _reverbSchemeOverride = String.fromEnvironment('REVERB_SCHEME');
-  static const _devReverbAppKey = 'cgnet-reverb-key';
+  // Development fallback only. Release builds must pass REVERB_APP_KEY.
+  static const _defaultReverbAppKey = 'cgnet-reverb-key';
+
+  /// Resolves and validates every environment-backed network setting.
+  ///
+  /// Call once during startup so a misconfigured release build fails fast
+  /// instead of failing later when an API call or realtime connection starts.
+  static void validate() {
+    final url = baseUrl;
+    final scheme = reverbScheme;
+    final host = reverbHost;
+    final port = reverbPort;
+    final key = reverbAppKey;
+    if (url.isEmpty ||
+        scheme.isEmpty ||
+        host.isEmpty ||
+        port <= 0 ||
+        key.isEmpty) {
+      throw StateError('Incomplete network configuration');
+    }
+  }
 
   static String get reverbHost => AppEnvironment.resolveReverbHost(
         isRelease: kReleaseMode,
@@ -159,7 +178,7 @@ class ApiEndpoints {
   static String get reverbAppKey => AppEnvironment.resolveReverbAppKey(
         isRelease: kReleaseMode,
         keyOverride: _reverbAppKeyOverride,
-        devDefault: _devReverbAppKey,
+        defaultAppKey: _defaultReverbAppKey,
       );
 
   static String get reverbScheme => AppEnvironment.resolveReverbScheme(

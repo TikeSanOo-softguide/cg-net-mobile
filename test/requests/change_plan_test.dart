@@ -119,11 +119,11 @@ void main() {
   });
 
   test('new package detail preserves localized network names', () {
-    final product = InstallationApplicationOption(
+    final product = const InstallationApplicationOption(
       productId: '10',
       productName: 'Original plan',
       productLine: 'Original network',
-      localizedLine: const {
+      localizedLine: {
         'en': 'Original network',
         'my': 'မူရင်းကွန်ရက်',
         'zh': '原始网络',

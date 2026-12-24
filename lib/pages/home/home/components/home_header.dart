@@ -251,17 +251,15 @@ class HomePinnedBar extends StatelessWidget {
 class _LiquidGlassChip extends StatelessWidget {
   const _LiquidGlassChip({
     required this.child,
-    this.size = HomePinnedBar._chipSize,
   });
 
   final Widget child;
-  final double size;
 
   @override
   Widget build(BuildContext context) {
     return Container(
-      width: size,
-      height: size,
+      width: HomePinnedBar._chipSize,
+      height: HomePinnedBar._chipSize,
       alignment: Alignment.center,
       decoration: BoxDecoration(
         color: Colors.white.withValues(alpha: 0.10),

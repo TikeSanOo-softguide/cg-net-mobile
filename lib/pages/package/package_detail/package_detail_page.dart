@@ -172,6 +172,7 @@ class _PackageDetailPageState extends ConsumerState<PackageDetailPage> {
     String? password;
     while (mounted) {
       if (password == null) {
+        if (!mounted) return;
         final entered = await showAppPasswordModal(
           context,
           title: 'package.password_title'.tr(),

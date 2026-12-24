@@ -285,13 +285,13 @@ void main() {
     await pumpUntilFound(
       tester,
       find.text(
-        "No internet connection. Please check your connection and try again.",
+        'No internet connection. Please check your connection and try again.',
       ),
     );
 
     expect(
       find.text(
-        "No internet connection. Please check your connection and try again.",
+        'No internet connection. Please check your connection and try again.',
       ),
       findsOneWidget,
     );
@@ -299,7 +299,7 @@ void main() {
     await tester.pump();
     expect(
       find.text(
-        "No internet connection. Please check your connection and try again.",
+        'No internet connection. Please check your connection and try again.',
       ),
       findsOneWidget,
     );
@@ -309,7 +309,7 @@ void main() {
     await tester.pump();
     expect(
       find.text(
-        "No internet connection. Please check your connection and try again.",
+        'No internet connection. Please check your connection and try again.',
       ),
       findsNothing,
     );

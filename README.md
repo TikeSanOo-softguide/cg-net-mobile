@@ -19,6 +19,18 @@ flutter run --dart-define=API_BASE_URL=https://your-api.example.com/api
 
 `APP_ENV` defaults to `dev`. A dev build uses `DEV_API_BASE_URL` when `API_BASE_URL` is omitted. Any other environment must set `API_BASE_URL`.
 
+## Production build
+
+Release builds require an HTTPS `API_BASE_URL` and an explicit `REVERB_APP_KEY`. Reverb host, port, and scheme are derived from `API_BASE_URL` automatically.
+
+```bash
+cp config/prod.example.json config/prod.json
+# Edit config/prod.json with the real production values
+flutter build apk --release --dart-define-from-file=config/prod.json
+```
+
+`config/prod.json` is git-ignored. The app validates its network configuration during startup and fails fast if required values are missing or invalid.
+
 ## App flow
 
 1. Splash checks the saved session.

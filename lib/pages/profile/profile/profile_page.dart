@@ -21,6 +21,7 @@ import '../../../core/theme/app_theme/app_theme.dart';
 import '../../../core/utils/api_field_error.dart';
 import '../../../core/utils/loading_helper.dart';
 import '../../../core/utils/version_check/version_check.dart';
+import '../../../data/profile/profile_repository.dart';
 import 'profile_controller.dart';
 
 class ProfilePage extends ConsumerStatefulWidget {
@@ -65,7 +66,17 @@ class _ProfilePageState extends ConsumerState<ProfilePage> {
   @override
   Widget build(BuildContext context) {
     final profile = ref.watch(profileControllerProvider);
+    final cachedProfile = ref.watch(cachedUserProfileProvider);
     final headerLoading = ref.watch(profileHeaderLoadingProvider);
+    final profileSettled = ref.watch(profileHeaderSettledProvider);
+    final liveHasIdentity = profile.fullName.isNotEmpty ||
+        profile.phone.isNotEmpty ||
+        profile.accountNumber.isNotEmpty ||
+        (profile.username?.trim().isNotEmpty ?? false);
+    final displayProfile =
+        liveHasIdentity ? profile : cachedProfile.valueOrNull;
+    final showHeaderSkeleton =
+        headerLoading || (!profileSettled && displayProfile == null);
     final localeCode = ref.watch(appLocaleProvider);
     final versionAsync = ref.watch(packageInfoProvider);
     final versionText = versionAsync.maybeWhen(
@@ -91,7 +102,7 @@ class _ProfilePageState extends ConsumerState<ProfilePage> {
             AppStyle.spaceXxl,
           ),
           children: [
-            headerLoading
+            showHeaderSkeleton
                 ? const ProfileHeaderSkeleton()
                 : AppCard(
                     elevated: false,
@@ -100,19 +111,23 @@ class _ProfilePageState extends ConsumerState<ProfilePage> {
                     borderRadius: AppStyle.borderRadiusListCard,
                     child: Row(
                       children: [
-                        _AccountAvatar(name: profile.fullName),
+                        _AccountAvatar(name: displayProfile?.fullName ?? ''),
                         const SizedBox(width: AppStyle.spaceMd),
                         Expanded(
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
                               Text(
-                                (profile.username?.trim().isNotEmpty ?? false)
-                                    ? profile.username!.trim()
-                                    : (profile.fullName.isNotEmpty
-                                        ? profile.fullName
-                                        : (profile.accountNumber.isNotEmpty
-                                            ? profile.accountNumber
+                                (displayProfile?.username?.trim().isNotEmpty ??
+                                        false)
+                                    ? displayProfile!.username!.trim()
+                                    : ((displayProfile?.fullName.isNotEmpty ??
+                                            false)
+                                        ? displayProfile!.fullName
+                                        : ((displayProfile?.accountNumber
+                                                    .isNotEmpty ??
+                                                false)
+                                            ? displayProfile!.accountNumber
                                             : '---')),
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
@@ -124,10 +139,13 @@ class _ProfilePageState extends ConsumerState<ProfilePage> {
                               ),
                               const SizedBox(height: 2),
                               Text(
-                                profile.displayPhone.isNotEmpty
-                                    ? profile.displayPhone
-                                    : (profile.accountNumber.isNotEmpty
-                                        ? profile.accountNumber
+                                (displayProfile?.displayPhone.isNotEmpty ??
+                                        false)
+                                    ? displayProfile!.displayPhone
+                                    : ((displayProfile
+                                                ?.accountNumber.isNotEmpty ??
+                                            false)
+                                        ? displayProfile!.accountNumber
                                         : '---'),
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
@@ -228,7 +246,9 @@ class _ProfilePageState extends ConsumerState<ProfilePage> {
                 try {
                   await LoadingHelper.runWithLoading(
                     () async {
-                      await ref.read(profileControllerProvider.notifier).logout();
+                      await ref
+                          .read(profileControllerProvider.notifier)
+                          .logout();
                       if (!context.mounted) return;
                       context.goNamed(RouteNames.login);
                       await WidgetsBinding.instance.endOfFrame;

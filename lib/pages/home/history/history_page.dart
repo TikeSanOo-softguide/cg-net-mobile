@@ -254,7 +254,7 @@ class _HistoryFlowCard extends StatelessWidget {
                   horizontal: 8,
                   vertical: 3,
                 ),
-                decoration: BoxDecoration(
+                decoration: const BoxDecoration(
                   color: AppColors.primaryLight,
                   borderRadius: AppStyle.borderRadiusStatusChip,
                 ),
@@ -649,7 +649,6 @@ Future<void> _openDetail(
 
   final type = detail.type.toLowerCase();
   final status = detail.status.toLowerCase();
-  final open = PayBillResult.isOpenStatus(status);
   final amount = detail.amount?.round() ?? 0;
   final transactionId = detail.transactionNo ?? '';
 

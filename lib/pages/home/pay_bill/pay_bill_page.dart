@@ -21,7 +21,6 @@ import '../../../core/network/api_exception.dart';
 import '../../../core/network/message_codes.dart';
 import '../../../core/network/offline_navigation.dart';
 import '../../../core/utils/loading_helper.dart';
-import '../../../core/router/route_names/route_names.dart';
 import '../../../core/storage/local_prefs/local_prefs.dart';
 import '../../../core/theme/app_colors/app_colors.dart';
 import '../../../core/theme/app_style/app_style.dart';
@@ -316,6 +315,7 @@ class _PayBillPageState extends ConsumerState<PayBillPage> {
     String? password;
     while (mounted) {
       if (password == null) {
+        if (!mounted) return;
         final entered = await showAppPasswordModal(
           context,
           title: 'home.pay_bill_password_title'.tr(),

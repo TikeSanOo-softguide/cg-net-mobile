@@ -1,0 +1,5 @@
+{
+  "APP_ENV": "prod",
+  "API_BASE_URL": "https://replace-with-production-api-host/api",
+  "REVERB_APP_KEY": "replace-with-production-reverb-app-key"
+}
