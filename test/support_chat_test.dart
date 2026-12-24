@@ -266,7 +266,9 @@ void main() {
             {"success":true,"data":{"conversation_id":12,"status":"chat_flow","step":{"message":"Please select your issue.","options":[{"id":"30","label":"Connection"},{"id":"31","label":"Speed"}]},"messages":[
               {"id":11,"conversation_id":12,"sender_type":"system","message":"How can we help you?","step":{"id":10,"name":"Category","message":"How can we help you?","options":[{"id":"1","label":"Personal"},{"id":"2","label":"Business"}]},"created_at":"2026-10-07T00:00:00.000Z"},
               {"id":12,"conversation_id":12,"sender_type":"customer","message":"Personal","selected_option":{"id":"1","label":"Personal"},"step":{"id":10,"name":"Category","message":"How can we help you?","options":[{"id":"1","label":"Personal"},{"id":"2","label":"Business"}]},"created_at":"2026-10-07T00:00:01.000Z"},
-              {"id":13,"conversation_id":12,"sender_type":"system","message":"Please select your issue.","selected_option":{"id":"1","label":"Personal"},"step":{"id":20,"name":"Issue","message":"Please select your issue.","options":[{"id":"30","label":"Connection"},{"id":"31","label":"Speed"}]},"created_at":"2026-10-07T00:00:02.000Z"}
+              {"id":13,"conversation_id":12,"sender_type":"system","message":"Please select your issue.","selected_option":{"id":"1","label":"Personal"},"step":{"id":20,"name":"Issue","message":"Please select your issue.","options":[{"id":"30","label":"Connection"},{"id":"31","label":"Speed"}]},"created_at":"2026-10-07T00:00:02.000Z"},
+              {"id":14,"conversation_id":12,"sender_type":"customer","message":"Connection","selected_option":{"id":"30","label":"Connection"},"step":{"id":20,"name":"Issue","message":"Please select your issue.","options":[{"id":"30","label":"Connection"},{"id":"31","label":"Speed"}]},"created_at":"2026-10-07T00:00:03.000Z"},
+              {"id":15,"conversation_id":12,"sender_type":"system","message":"We will check your connection.","selected_option":{"id":"30","label":"Connection"},"step":{"id":20,"name":"Issue","message":"Please select your issue.","options":[{"id":"30","label":"Connection"},{"id":"31","label":"Speed"}]},"created_at":"2026-10-07T00:00:04.000Z"}
             ]}}
             ''',
           ));
@@ -274,10 +276,11 @@ void main() {
       final conversation = await ChatRepository(dio).fetchCurrentConversation();
       final state = SupportChatState.fromConversation(conversation);
 
-      expect(state.messages.length, 3);
+      expect(state.messages.length, 5);
       expect(state.messages[2].flowOptions.map((option) => option.label),
           ['Connection', 'Speed']);
       expect(state.messages[2].selectedOption?.label, 'Personal');
+      expect(state.messages.last.flowOptions, isEmpty);
     });
 
     test('parses options as List of Strings or List of Maps safely', () async {
@@ -1405,6 +1408,42 @@ void main() {
           controller.state.messages.firstWhere((item) => item.id == '40');
       expect(message.isRead, isTrue);
       expect(message.readAt, isNotNull);
+    });
+
+    test('marks visible messages read using each historical conversation ID',
+        () async {
+      final repository = _FakeChatRepository(
+        ChatConversationModel(
+          id: '12',
+          status: ChatConversationStatus.open,
+          message: null,
+          channel: ChatChannel.staff,
+          messages: const [
+            ChatMessageModel(
+              id: '40',
+              conversationId: '11',
+              text: 'Closing message',
+              role: 'agent',
+            ),
+            ChatMessageModel(
+              id: '41',
+              conversationId: '12',
+              text: 'Current message',
+              role: 'agent',
+            ),
+          ],
+        ),
+      );
+
+      final controller = await _controller(repository);
+      await Future<void>.delayed(Duration.zero);
+
+      expect(repository.markReadRequests, [
+        '11:40',
+        '12:41',
+      ]);
+      expect(
+          controller.state.messages.every((message) => message.isRead), isTrue);
     });
 
     test('applies live receipt updates to the user message', () async {
@@ -3066,6 +3105,14 @@ Future<void> _pumpChatPage(
           overrides: [
             supportChatControllerProvider(ChatChannel.staff)
                 .overrideWith((ref) => controller),
+            supportConversationsControllerProvider.overrideWith(
+              (ref) => SupportConversationsController(
+                _FakeChatRepository(
+                  _conversation(ChatConversationStatus.unknown),
+                ),
+                userId: 'test-user',
+              ),
+            ),
             profileRepositoryProvider
                 .overrideWithValue(_TestProfileRepository()),
           ],
@@ -3206,6 +3253,7 @@ class _FakeChatRepository extends ChatRepository {
   String? lastReplyToMessageId;
   String? lastReadConversationId;
   String? lastReadMessageId;
+  final List<String> markReadRequests = [];
   String? lastRefreshConversationId;
   String? lastOptionConversationId;
   String? lastOptionId;
@@ -3238,6 +3286,7 @@ class _FakeChatRepository extends ChatRepository {
     markReadCount++;
     lastReadConversationId = conversationId;
     this.lastReadMessageId = lastReadMessageId;
+    markReadRequests.add('$conversationId:$lastReadMessageId');
   }
 
   @override

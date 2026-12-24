@@ -365,7 +365,7 @@ extension _SupportChatPageView on _SupportChatPageState {
                 16,
                 8,
                 16,
-                keyboardVisible ? 8 : 45,
+                keyboardVisible ? 8 : 30,
               ),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -444,6 +444,14 @@ extension _SupportChatPageView on _SupportChatPageState {
                                   autofocus: false,
                                   minLines: 1,
                                   maxLines: 4,
+                                  maxLength: 2000,
+                                  buildCounter: (
+                                    context, {
+                                    required currentLength,
+                                    required isFocused,
+                                    maxLength,
+                                  }) =>
+                                      null,
                                   textAlignVertical: TextAlignVertical.center,
                                   textInputAction: TextInputAction.send,
                                   onChanged: _onInputChanged,
@@ -690,189 +698,218 @@ extension _SupportChatPageView on _SupportChatPageState {
         (state.isOtherTyping ? 1 : 0);
 
     if (itemCount == 0) {
-      return Center(
-        child: Padding(
-          padding: const EdgeInsets.all(24),
-          child: Text(
-            'support.empty_chat'.tr(),
-            textAlign: TextAlign.center,
-            style: AppTheme.bodySecondary(),
-          ),
-        ),
-      );
-    }
-    return Stack(
-      children: [
-        ListView.builder(
-          controller: _scroll,
-          reverse: true,
-          padding: const EdgeInsets.fromLTRB(16, 16, 16, 12),
-          itemCount: itemCount,
-          itemBuilder: (context, rawIndex) {
-            final index = itemCount - 1 - rawIndex;
-            if (dividerIndex != null && index == dividerIndex) {
-              return const Padding(
-                padding: EdgeInsets.only(bottom: 8),
-                child: _NewMessagesDivider(),
-              );
-            }
-
-            if (state.isOtherTyping && index == itemCount - 1) {
-              return const Padding(
-                padding: EdgeInsets.only(bottom: 14),
-                child: _TypingIndicator(),
-              );
-            }
-
-            final messageIndex = dividerIndex != null && index > dividerIndex
-                ? index - 1
-                : index;
-            if (messageIndex < state.messages.length) {
-              final message = state.messages[messageIndex];
-              final replyTarget = _replyTargetFor(message, state.messages);
-              final onReply = widget.chatType == SupportChatType.staff &&
-                      int.tryParse(message.id ?? '') != null
-                  ? () => _selectReply(message)
-                  : null;
-              final time = _formatTime(message.sentAt);
-              final isLast = messageIndex == state.messages.length - 1;
-
-              if (isLast && attachOptionsToLastMsg) {
-                return Padding(
-                  padding: const EdgeInsets.only(bottom: 14),
-                  child: _BotFlowCard(
-                    text: message.text,
-                    time: time,
-                    options: activeOptions,
-                    isSubmitting: state.isSubmittingOption,
-                    submittingOptionId: _submittingOptionId,
-                    errorMessage: _shownChatError(state.errorMessage),
-                    onSelectOption: (id) => unawaited(_onSelectOption(id)),
-                  ),
-                );
-              }
-
-              if (showFlowHistoryOptions &&
-                  !message.isMine &&
-                  message.flowOptions.isNotEmpty) {
-                return Padding(
-                  padding: const EdgeInsets.only(bottom: 14),
-                  child: _BotFlowCard(
-                    text: message.text,
-                    time: time,
-                    options: message.flowOptions,
-                    localizeOptions: false,
-                    isSubmitting: false,
-                    onSelectOption: null,
-                  ),
-                );
-              }
-
-              final previousMessage =
-                  messageIndex > 0 ? state.messages[messageIndex - 1] : null;
-              final showTimeDivider =
-                  _needsTimeDivider(message.sentAt, previousMessage?.sentAt);
-              final showLastReadDivider = messageIndex == lastReadDividerIndex;
-
-              return Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  if (showTimeDivider)
-                    Padding(
-                      padding: const EdgeInsets.only(bottom: 12),
-                      child: _TimeDivider(
-                          label: _timeDividerLabel(message.sentAt)),
-                    ),
-                  if (showLastReadDivider)
-                    Padding(
-                      padding: const EdgeInsets.only(bottom: 12),
-                      child: _TimeDivider(label: 'support.last_read'.tr()),
-                    ),
-                  KeyedSubtree(
-                    key: message.id == null ? null : _keyFor(message.id!),
+      return AppRefreshIndicator(
+        onRefresh: _refreshCurrentChat,
+        recoveryKey: 'support-chat',
+        child: LayoutBuilder(
+          builder: (context, constraints) {
+            return ListView(
+              controller: _scroll,
+              reverse: true,
+              physics: const AlwaysScrollableScrollPhysics(),
+              children: [
+                SizedBox(
+                  height: constraints.maxHeight.isFinite
+                      ? constraints.maxHeight + 1
+                      : null,
+                  child: Center(
                     child: Padding(
-                      padding: const EdgeInsets.only(bottom: 14),
-                      child: message.isMine
-                          ? _UserMessageCard(
-                              text: message.text,
-                              time: time,
-                              imageBytes: message.imageBytes,
-                              imageUrl: message.imageUrl,
-                              status: message.status,
-                              fileName: message.fileName,
-                              isRead: message.isRead,
-                              readAt: message.readAt,
-                              replyToMessageId: message.replyToMessageId,
-                              replyToText:
-                                  message.replyToText ?? replyTarget?.text,
-                              replyToSenderType: message.replyToSenderType ??
-                                  replyTarget?.senderType,
-                              replyToSentAt:
-                                  message.replyToCreatedAt ?? replyTarget?.sentAt,
-                              customerName: customerLabel,
-                              onReply: onReply,
-                              onQuoteTap: () =>
-                                  _scrollToMessage(message.replyToMessageId),
-                              showStatusIcon:
-                                  message.id?.startsWith('flow-user-') != true,
-                              onRetry: message.status ==
-                                          ChatMessageStatus.failed &&
-                                      !state.isSendingMessage &&
-                                      !_retryingMessageIds.contains(message.id)
-                                  ? () => _retryMessage(message)
-                                  : null,
-                            )
-                          : _BotMessageCard(
-                              text: message.text,
-                              time: time,
-                              isStaff:
-                                  widget.chatType == SupportChatType.staff,
-                              imageUrl: message.imageUrl,
-                              replyToMessageId: message.replyToMessageId,
-                              replyToText:
-                                  message.replyToText ?? replyTarget?.text,
-                              replyToSenderType: message.replyToSenderType ??
-                                  replyTarget?.senderType,
-                              replyToSentAt:
-                                  message.replyToCreatedAt ?? replyTarget?.sentAt,
-                              customerName: customerLabel,
-                              onReply: onReply,
-                            ),
+                      padding: const EdgeInsets.all(24),
+                      child: Text(
+                        'support.empty_chat'.tr(),
+                        textAlign: TextAlign.center,
+                        style: AppTheme.bodySecondary(),
+                      ),
                     ),
                   ),
-                ],
-              );
-            }
-
-            final promptText =
-                state.flowMessage ?? 'support.select_option_prompt'.tr();
-            final currentTime = _formatTime(DateTime.now());
-
-            return Padding(
-              padding: const EdgeInsets.only(bottom: 14),
-              child: _BotFlowCard(
-                text: promptText,
-                time: currentTime,
-                options: activeOptions,
-                isSubmitting: state.isSubmittingOption,
-                submittingOptionId: _submittingOptionId,
-                errorMessage: _shownChatError(state.errorMessage),
-                onSelectOption: (id) => unawaited(_onSelectOption(id)),
-              ),
+                ),
+              ],
             );
           },
         ),
-        Positioned(
-          right: 16,
-          bottom: 12,
-          child: _JumpToLatestButton(
-            visible: _showJumpToLatest,
-            count: _unreadCount,
-            onTap: () => unawaited(_onJumpToLatest()),
+      );
+    }
+    return AppRefreshIndicator(
+      onRefresh: _refreshCurrentChat,
+      recoveryKey: 'support-chat',
+      child: Stack(
+        children: [
+          ListView.builder(
+            controller: _scroll,
+            reverse: true,
+            physics: const AlwaysScrollableScrollPhysics(),
+            padding: const EdgeInsets.fromLTRB(16, 16, 16, 12),
+            itemCount: itemCount,
+            itemBuilder: (context, rawIndex) {
+              final index = itemCount - 1 - rawIndex;
+              if (dividerIndex != null && index == dividerIndex) {
+                return const Padding(
+                  padding: EdgeInsets.only(bottom: 8),
+                  child: _NewMessagesDivider(),
+                );
+              }
+
+              if (state.isOtherTyping && index == itemCount - 1) {
+                return const Padding(
+                  padding: EdgeInsets.only(bottom: 14),
+                  child: _TypingIndicator(),
+                );
+              }
+
+              final messageIndex = dividerIndex != null && index > dividerIndex
+                  ? index - 1
+                  : index;
+              if (messageIndex < state.messages.length) {
+                final message = state.messages[messageIndex];
+                final replyTarget = _replyTargetFor(message, state.messages);
+                final onReply = widget.chatType == SupportChatType.staff &&
+                        message.conversationId == state.conversationId &&
+                        int.tryParse(message.id ?? '') != null
+                    ? () => _selectReply(message)
+                    : null;
+                final time = _formatTime(message.sentAt);
+                final isLast = messageIndex == state.messages.length - 1;
+
+                if (isLast && attachOptionsToLastMsg) {
+                  return Padding(
+                    padding: const EdgeInsets.only(bottom: 14),
+                    child: _BotFlowCard(
+                      text: message.text,
+                      time: time,
+                      options: activeOptions,
+                      isSubmitting: state.isSubmittingOption,
+                      submittingOptionId: _submittingOptionId,
+                      errorMessage: _shownChatError(state.errorMessage),
+                      onSelectOption: (id) => unawaited(_onSelectOption(id)),
+                    ),
+                  );
+                }
+
+                if (showFlowHistoryOptions &&
+                    !message.isMine &&
+                    message.flowOptions.isNotEmpty) {
+                  return Padding(
+                    padding: const EdgeInsets.only(bottom: 14),
+                    child: _BotFlowCard(
+                      text: message.text,
+                      time: time,
+                      options: message.flowOptions,
+                      localizeOptions: false,
+                      isSubmitting: false,
+                      onSelectOption: null,
+                    ),
+                  );
+                }
+
+                final previousMessage =
+                    messageIndex > 0 ? state.messages[messageIndex - 1] : null;
+                final showTimeDivider =
+                    _needsTimeDivider(message.sentAt, previousMessage?.sentAt);
+                final showLastReadDivider =
+                    messageIndex == lastReadDividerIndex;
+
+                return Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    if (showTimeDivider)
+                      Padding(
+                        padding: const EdgeInsets.only(bottom: 12),
+                        child: _TimeDivider(
+                            label: _timeDividerLabel(message.sentAt)),
+                      ),
+                    if (showLastReadDivider)
+                      Padding(
+                        padding: const EdgeInsets.only(bottom: 12),
+                        child: _TimeDivider(label: 'support.last_read'.tr()),
+                      ),
+                    KeyedSubtree(
+                      key: message.id == null ? null : _keyFor(message.id!),
+                      child: Padding(
+                        padding: const EdgeInsets.only(bottom: 14),
+                        child: message.isMine
+                            ? _UserMessageCard(
+                                text: message.text,
+                                time: time,
+                                imageBytes: message.imageBytes,
+                                imageUrl: message.imageUrl,
+                                status: message.status,
+                                fileName: message.fileName,
+                                isRead: message.isRead,
+                                readAt: message.readAt,
+                                replyToMessageId: message.replyToMessageId,
+                                replyToText:
+                                    message.replyToText ?? replyTarget?.text,
+                                replyToSenderType: message.replyToSenderType ??
+                                    replyTarget?.senderType,
+                                replyToSentAt: message.replyToCreatedAt ??
+                                    replyTarget?.sentAt,
+                                customerName: customerLabel,
+                                onReply: onReply,
+                                onQuoteTap: () =>
+                                    _scrollToMessage(message.replyToMessageId),
+                                showStatusIcon:
+                                    message.id?.startsWith('flow-user-') !=
+                                        true,
+                                onRetry: message.status ==
+                                            ChatMessageStatus.failed &&
+                                        !state.isSendingMessage &&
+                                        !_retryingMessageIds
+                                            .contains(message.id)
+                                    ? () => _retryMessage(message)
+                                    : null,
+                              )
+                            : _BotMessageCard(
+                                text: message.text,
+                                time: time,
+                                isStaff:
+                                    widget.chatType == SupportChatType.staff,
+                                imageUrl: message.imageUrl,
+                                replyToMessageId: message.replyToMessageId,
+                                replyToText:
+                                    message.replyToText ?? replyTarget?.text,
+                                replyToSenderType: message.replyToSenderType ??
+                                    replyTarget?.senderType,
+                                replyToSentAt: message.replyToCreatedAt ??
+                                    replyTarget?.sentAt,
+                                customerName: customerLabel,
+                                onReply: onReply,
+                              ),
+                      ),
+                    ),
+                  ],
+                );
+              }
+
+              final promptText =
+                  state.flowMessage ?? 'support.select_option_prompt'.tr();
+              final currentTime = _formatTime(DateTime.now());
+
+              return Padding(
+                padding: const EdgeInsets.only(bottom: 14),
+                child: _BotFlowCard(
+                  text: promptText,
+                  time: currentTime,
+                  options: activeOptions,
+                  isSubmitting: state.isSubmittingOption,
+                  submittingOptionId: _submittingOptionId,
+                  errorMessage: _shownChatError(state.errorMessage),
+                  onSelectOption: (id) => unawaited(_onSelectOption(id)),
+                ),
+              );
+            },
           ),
-        ),
-      ],
+          Positioned(
+            right: 16,
+            bottom: 12,
+            child: _JumpToLatestButton(
+              visible: _showJumpToLatest,
+              count: _unreadCount,
+              onTap: () => unawaited(_onJumpToLatest()),
+            ),
+          ),
+        ],
+      ),
     );
   }
 

@@ -11,6 +11,7 @@ import 'package:url_launcher/url_launcher.dart';
 
 import '../../../components/app_circle_icon_button/app_circle_icon_button.dart';
 import '../../../components/app_curved_scaffold/app_curved_scaffold.dart';
+import '../../../components/app_refresh_indicator/app_refresh_indicator.dart';
 import '../../../components/network_status_host/network_status_host.dart';
 import '../../../components/offline_notice_bar/offline_notice_bar.dart';
 import '../../../components/page_skeletons/support_chat_skeleton.dart';
@@ -63,6 +64,7 @@ class _SupportChatPageState extends ConsumerState<SupportChatPage>
   int _unreadCount = 0;
   int? _newMessageDividerIndex;
   String? _messageCountConversationId;
+  SupportConversationsController? _conversationsControllerForCleanup;
   final Map<String, GlobalKey> _messageKeys = {};
   GlobalKey _keyFor(String id) => _messageKeys.putIfAbsent(id, GlobalKey.new);
   bool _showFileLimitNotice = false;
@@ -92,6 +94,7 @@ class _SupportChatPageState extends ConsumerState<SupportChatPage>
     _input.dispose();
     _scroll.dispose();
     _inputFocus.dispose();
+    _conversationsControllerForCleanup?.clearActive(widget.chatType);
     super.dispose();
   }
 
@@ -140,6 +143,10 @@ class _SupportChatPageState extends ConsumerState<SupportChatPage>
     // modifying the Riverpod provider.
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
+      final conversationsController =
+          ref.read(supportConversationsControllerProvider.notifier);
+      _conversationsControllerForCleanup = conversationsController;
+      conversationsController.markViewed(widget.chatType);
       unawaited(_loadChat(conversationId: widget.conversationId));
     });
   }
@@ -207,6 +214,21 @@ class _SupportChatPageState extends ConsumerState<SupportChatPage>
     if (!mounted || widget.chatType != SupportChatType.staff) return;
     await ref.read(_chatProvider.notifier).refreshStaffConversation(
           language: context.locale.languageCode,
+        );
+  }
+
+  Future<void> _refreshCurrentChat() async {
+    if (!mounted) return;
+    if (widget.chatType == SupportChatType.staff) {
+      await _refreshStaffCurrent();
+      return;
+    }
+
+    final state = ref.read(_chatProvider);
+    await ref.read(_chatProvider.notifier).loadCurrentConversation(
+          conversationId: state.conversationId,
+          language: context.locale.languageCode,
+          startIfMissing: false,
         );
   }
 
