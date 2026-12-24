@@ -3,7 +3,6 @@ import 'dart:typed_data';
 
 import 'package:cg_net_mobile/core/storage/local_prefs/local_prefs.dart';
 import 'package:cg_net_mobile/core/storage/secure_storage/secure_storage.dart';
-import 'package:cg_net_mobile/core/storage/local_prefs/local_prefs.dart';
 import 'package:cg_net_mobile/data/profile/profile_repository.dart';
 import 'package:cg_net_mobile/models/user_model/user_model.dart';
 import 'package:cg_net_mobile/pages/profile/edit_profile/edit_profile_controller.dart';

@@ -74,7 +74,7 @@ class _RelocationFormPageState extends ConsumerState<RelocationFormPage>
           : request.broadbandAccountNumber ?? '',
     );
     _currentAddressController = TextEditingController(
-      text: request == null ? profile.address : request.currentAddress ?? '',
+      text: request == null ? profile.address : request.currentAddress,
     );
     _newAddressController =
         TextEditingController(text: request?.newAddress ?? '');

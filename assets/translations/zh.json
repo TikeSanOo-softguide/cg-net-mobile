@@ -262,6 +262,7 @@
     "pay_bill_result_title": "订单详情",
     "pay_bill_result_success_body": "您的付款已成功完成。",
     "pay_bill_result_failure_title": "支付失败",
+    "pay_bill_result_failure_body": "无法完成此账单支付，请重试。",
     "pay_bill_detail_type": "交易类型",
     "pay_bill_type": "账单支付",
     "pay_bill_detail_datetime": "交易日期",
@@ -334,6 +335,7 @@
       "fail_title": "绑定失败",
       "bind_fail_body": "无法连接宽带账号，请稍后重试。",
       "unbind_fail_body": "无法解除宽带账号绑定，请稍后重试。",
+      "remove_broadband": "移除宽带账号",
       "broadband_account_not_match": "账户信息不匹配。",
       "broadband_already_connected": "此账户已连接。",
       "broadband_account_in_use": "此账户已被其他用户连接。"

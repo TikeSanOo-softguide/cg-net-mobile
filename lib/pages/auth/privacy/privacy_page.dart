@@ -19,8 +19,11 @@ class PrivacyPage extends StatelessWidget {
       topBarShadow: true,
       headerBottomPadding: 0,
       sheetRadius: 0,
-      expandedContent: const LegalWebContent(
-        url: 'https://wallet.chenguangnetwork.com/privacy-policy-new',
+      expandedContent: LegalWebContent(
+        url: legalUrlForLocale(
+          '/privacy-policy',
+          context.locale.languageCode,
+        ),
       ),
       card: const SizedBox.shrink(),
     );

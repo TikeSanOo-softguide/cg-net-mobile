@@ -33,7 +33,6 @@ void main() {
       'contact_phone': '09123456789',
       'latitude': 16.8661,
       'longitude': 96.1951,
-      'quantity': 1,
       'quantity': 3,
       'photos': [
         {'url': 'https://example.test/photo.jpg'},

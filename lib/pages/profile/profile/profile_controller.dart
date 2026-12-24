@@ -55,6 +55,18 @@ class ProfileController extends StateNotifier<UserProfileModel> {
   int _sessionGeneration = 0;
   Future<void>? _activeFetch;
 
+  static const int _maxProfileFetchAttempts = 3;
+  static const List<Duration> _profileRetryDelays = [
+    Duration(seconds: 1),
+    Duration(seconds: 2),
+  ];
+
+  static bool _isRetryableProfileError(Object error) {
+    return error is ApiException &&
+        (error.failure == ApiFailure.timeout ||
+            error.failure == ApiFailure.server);
+  }
+
   static bool _hasIdentity(UserProfileModel profile) {
     return profile.fullName.isNotEmpty ||
         profile.phone.isNotEmpty ||
@@ -64,6 +76,13 @@ class ProfileController extends StateNotifier<UserProfileModel> {
 
   Future<void> _restoreCachedProfile() async {
     final generation = _sessionGeneration;
+    Future.microtask(() {
+      if (!mounted) return;
+      if (!_hasIdentity(state)) {
+        _ref.read(profileHeaderLoadingProvider.notifier).state = true;
+      }
+      _ref.read(profileHeaderSettledProvider.notifier).state = false;
+    });
     try {
       final cachedProfile = await _profileRepository.readCachedProfile();
       if (generation != _sessionGeneration || !mounted) return;
@@ -108,7 +127,27 @@ class ProfileController extends StateNotifier<UserProfileModel> {
       });
     }
     try {
-      final user = await _profileRepository.fetchProfile();
+      UserProfileModel? user;
+      for (var attempt = 1; attempt <= _maxProfileFetchAttempts; attempt++) {
+        try {
+          user = await _profileRepository.fetchProfile();
+          break;
+        } catch (error) {
+          final canRetry = attempt < _maxProfileFetchAttempts &&
+              _isRetryableProfileError(error) &&
+              seq == _fetchSeq &&
+              generation == _sessionGeneration &&
+              mounted;
+          if (!canRetry) rethrow;
+          await Future<void>.delayed(_profileRetryDelays[attempt - 1]);
+          if (seq != _fetchSeq ||
+              generation != _sessionGeneration ||
+              !mounted) {
+            return;
+          }
+        }
+      }
+      if (user == null) return;
       if (seq != _fetchSeq || generation != _sessionGeneration) return;
       await _rememberSessionUser(user, generation: generation);
       if (seq != _fetchSeq || generation != _sessionGeneration || !mounted) {
@@ -146,6 +185,7 @@ class ProfileController extends StateNotifier<UserProfileModel> {
       username: '',
     );
     _ref.read(boundBroadbandProvider.notifier).state = null;
+    _ref.read(profileHeaderLoadingProvider.notifier).state = false;
     _ref.read(profileHeaderSettledProvider.notifier).state = false;
     _ref.read(listSnapshotStoreProvider).clear();
     _ref.invalidate(userProfileProvider);

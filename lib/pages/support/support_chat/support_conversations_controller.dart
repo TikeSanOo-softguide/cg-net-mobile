@@ -109,7 +109,6 @@ class SupportConversationsController
   final ChatRealtimeClient? _realtime;
   StreamSubscription<ChatRealtimeEvent>? _eventsSub;
   bool _realtimeStarted = false;
-  SupportChatType? _activeType;
 
   void setFilter(SupportConversationFilter filter) {
     state = state.copyWith(filter: filter);
@@ -120,7 +119,6 @@ class SupportConversationsController
   }
 
   void markViewed(SupportChatType type) {
-    _activeType = type;
     _viewedMessageIds
         .putIfAbsent(type, () => <String>{})
         .addAll(_unreadMessageIds[type] ?? const <String>{});
@@ -131,8 +129,6 @@ class SupportConversationsController
       },
     );
   }
-  
-  void clearActive() => _activeType = null;
 
   Future<void> loadLastMessageTimes() async {
     if (_isLoadingMessageTimes || _userId == null || _userId.isEmpty) return;

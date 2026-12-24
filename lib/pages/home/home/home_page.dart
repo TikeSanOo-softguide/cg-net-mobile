@@ -29,7 +29,8 @@ class HomePage extends ConsumerStatefulWidget {
   ConsumerState<HomePage> createState() => _HomePageState();
 }
 
-class _HomePageState extends ConsumerState<HomePage> {
+class _HomePageState extends ConsumerState<HomePage>
+    with WidgetsBindingObserver {
   bool _launchPromoHandled = false;
   bool _launchPromoShowing = false;
   bool _balanceVisible = false;
@@ -37,10 +38,30 @@ class _HomePageState extends ConsumerState<HomePage> {
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     WidgetsBinding.instance.addPostFrameCallback((_) {
       _loadProfileIfEmpty();
       _maybeShowLaunchPromotion();
     });
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state != AppLifecycleState.resumed || !mounted) return;
+    if (ref.read(profileHeaderLoadingProvider)) return;
+    final live = ref.read(profileControllerProvider);
+    final hasIdentity = live.fullName.isNotEmpty ||
+        live.phone.isNotEmpty ||
+        live.accountNumber.isNotEmpty ||
+        (live.username?.trim().isNotEmpty ?? false);
+    if (hasIdentity) return;
+    ref.read(profileControllerProvider.notifier).fetchProfile();
   }
 
   void _loadProfileIfEmpty() {

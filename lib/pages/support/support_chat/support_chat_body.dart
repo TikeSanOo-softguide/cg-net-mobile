@@ -134,7 +134,6 @@ extension _SupportChatPageView on _SupportChatPageState {
     bool hideFlowHistoryOptions = false,
     bool allowFlowSelection = true,
   }) {
-    final customerLabel = _currentCustomerLabel;
     final keyboardVisible =
         inputFocused && MediaQuery.viewInsetsOf(context).bottom > 0;
 

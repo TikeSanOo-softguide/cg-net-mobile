@@ -6,7 +6,6 @@ import 'package:go_router/go_router.dart';
 import '../../../../components/app_card/app_card.dart';
 import '../../../../components/page_skeletons/home_skeletons.dart';
 import '../../../../core/router/route_names/route_names.dart';
-import '../../../../core/theme/app_colors/app_colors.dart';
 import '../../../../core/theme/app_style/app_style.dart';
 import '../../../../core/theme/app_theme/app_theme.dart';
 import '../../../../models/package_model/package_model.dart';

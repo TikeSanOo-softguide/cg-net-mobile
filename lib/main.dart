@@ -11,6 +11,7 @@ import 'components/glass_notification_banner/glass_notification_banner.dart';
 import 'components/network_status_host/network_status_host.dart';
 import 'core/device/device_identity.dart';
 import 'core/device/device_identity_store.dart';
+import 'core/network/api_endpoints/api_endpoints.dart';
 import 'core/network/network_monitor.dart';
 import 'core/network/network_recovery_controller.dart';
 import 'core/network/session_clock.dart';
@@ -28,6 +29,7 @@ Future<void> main() async {
     debugPrint = (String? message, {int? wrapWidth}) {};
   }
   WidgetsFlutterBinding.ensureInitialized();
+  ApiEndpoints.validate();
   SystemChrome.setSystemUIOverlayStyle(AppTheme.systemOverlayPrimary);
   await EasyLocalization.ensureInitialized();
   await PushNotificationService.initializeFirebase();

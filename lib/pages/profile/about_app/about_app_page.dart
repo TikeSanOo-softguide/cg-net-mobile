@@ -56,7 +56,7 @@ class AboutAppPage extends ConsumerWidget {
               style: Theme.of(context).textTheme.bodySmall,
             ),
             const SizedBox(height: 6),
-            Center(
+            const Center(
               child: _CreditLink(
                 label: 'Flaticon.com',
                 url: 'https://www.flaticon.com',
@@ -69,7 +69,7 @@ class AboutAppPage extends ConsumerWidget {
               style: Theme.of(context).textTheme.bodySmall,
             ),
             const SizedBox(height: 6),
-            Center(
+            const Center(
               child: _CreditLink(
                 label: 'Storyset.com',
                 url: 'https://storyset.com',

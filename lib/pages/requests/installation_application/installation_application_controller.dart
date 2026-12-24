@@ -143,20 +143,6 @@ class InstallationApplicationController
     }
   }
 
-  Future<bool> _runMutation(Future<void> Function() mutation) async {
-    state = state.copyWith(clearError: true);
-    try {
-      await mutation();
-      await fetchRequests();
-      return true;
-    } on ApiException catch (error) {
-      state = state.copyWith(errorMessage: storedApiMessage(error));
-      return false;
-    } catch (error) {
-      state = state.copyWith(errorMessage: error.toString());
-      return false;
-    }
-  }
   void applyRemoteStatus(String id, String status) {
     if (id.isEmpty) return;
     state = state.copyWith(

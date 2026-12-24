@@ -217,6 +217,7 @@ class _BindBroadbandPageState extends ConsumerState<BindBroadbandPage> {
         return;
       }
 
+      if (!mounted) return;
       final shouldBind = await showBindBroadbandConfirmDrawer(
         context,
         title: 'broadband.details_title'.tr(),

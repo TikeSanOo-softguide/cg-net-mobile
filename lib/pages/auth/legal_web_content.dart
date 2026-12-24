@@ -1,9 +1,34 @@
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
+import 'package:url_launcher/url_launcher.dart';
 import 'package:webview_flutter/webview_flutter.dart';
 
 import '../../core/theme/app_colors/app_colors.dart';
 import '../../core/theme/app_theme/app_theme.dart';
+
+const String legalWebHost = 'wallet.chenguangnetwork.com';
+
+String legalUrlForLocale(String path, String languageCode) {
+  return Uri.https(
+    legalWebHost,
+    path,
+    {'lang': languageCode},
+  ).toString();
+}
+
+bool isAllowedLegalWebUrl(Uri uri) {
+  return uri.scheme == 'https' &&
+      uri.host.toLowerCase() == legalWebHost &&
+      uri.userInfo.isEmpty &&
+      uri.port == 443;
+}
+
+bool isExternalLaunchUrl(Uri uri) {
+  return uri.scheme == 'https' &&
+      uri.host.isNotEmpty &&
+      uri.host.toLowerCase() != legalWebHost &&
+      uri.userInfo.isEmpty;
+}
 
 class LegalWebContent extends StatefulWidget {
   const LegalWebContent({super.key, required this.url});
@@ -16,17 +41,35 @@ class LegalWebContent extends StatefulWidget {
 
 class _LegalWebContentState extends State<LegalWebContent> {
   late final WebViewController _controller;
+  Uri? _initialUri;
   int _progress = 0;
   bool _failed = false;
 
   @override
   void initState() {
     super.initState();
+    final uri = Uri.tryParse(widget.url);
+    if (uri != null && isAllowedLegalWebUrl(uri)) {
+      _initialUri = uri;
+    } else {
+      _failed = true;
+    }
+
     _controller = WebViewController()
       ..setJavaScriptMode(JavaScriptMode.unrestricted)
       ..setBackgroundColor(AppColors.surface)
       ..setNavigationDelegate(
         NavigationDelegate(
+          onNavigationRequest: (request) {
+            final uri = Uri.tryParse(request.url);
+            if (uri != null && isAllowedLegalWebUrl(uri)) {
+              return NavigationDecision.navigate;
+            }
+            if (uri != null && isExternalLaunchUrl(uri)) {
+              launchUrl(uri, mode: LaunchMode.externalApplication);
+            }
+            return NavigationDecision.prevent;
+          },
           onProgress: (progress) {
             if (mounted) setState(() => _progress = progress);
           },
@@ -47,8 +90,11 @@ class _LegalWebContentState extends State<LegalWebContent> {
             }
           },
         ),
-      )
-      ..loadRequest(Uri.parse(widget.url));
+      );
+    final initialUri = _initialUri;
+    if (initialUri != null) {
+      _controller.loadRequest(initialUri);
+    }
   }
 
   @override
@@ -97,11 +143,19 @@ class _LegalWebContentState extends State<LegalWebContent> {
                           const SizedBox(height: 12),
                           OutlinedButton(
                             onPressed: () {
+                              final uri = Uri.tryParse(widget.url);
+                              if (uri == null || !isAllowedLegalWebUrl(uri)) {
+                                setState(() {
+                                  _failed = true;
+                                  _progress = 0;
+                                });
+                                return;
+                              }
                               setState(() {
                                 _failed = false;
                                 _progress = 0;
                               });
-                              _controller.loadRequest(Uri.parse(widget.url));
+                              _controller.loadRequest(uri);
                             },
                             child: Text('common.retry'.tr()),
                           ),

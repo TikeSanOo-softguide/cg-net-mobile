@@ -264,7 +264,7 @@ class _RelocationPageState extends ConsumerState<RelocationPage> {
               children: [
                 ColorFiltered(
                   colorFilter: const ColorFilter.mode(
-                    const Color(0xFF1B4EF5),
+                    Color(0xFF1B4EF5),
                     BlendMode.srcIn,
                   ),
                   child: Image.asset(

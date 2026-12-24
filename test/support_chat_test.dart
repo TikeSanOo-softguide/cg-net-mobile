@@ -920,7 +920,7 @@ void main() {
         isTrue,
       );
 
-      repository.current = ChatConversationModel(
+      repository.current = const ChatConversationModel(
         id: '12',
         status: ChatConversationStatus.open,
         message: null,
@@ -1410,11 +1410,11 @@ void main() {
     test('applies live receipt updates to the user message', () async {
       final realtime = _FakeRealtimeClient();
       final repository = _FakeChatRepository(
-        ChatConversationModel(
+        const ChatConversationModel(
           id: '12',
           status: ChatConversationStatus.open,
           message: null,
-          messages: const [
+          messages: [
             ChatMessageModel(id: '42', text: 'Question', role: 'customer'),
           ],
         ),

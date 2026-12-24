@@ -1066,13 +1066,11 @@ class _MessageSenderTime extends StatelessWidget {
     required this.sender,
     required this.time,
     required this.color,
-    this.trailing,
   });
 
   final String sender;
   final String time;
   final Color color;
-  final Widget? trailing;
 
   @override
   Widget build(BuildContext context) {
@@ -1095,10 +1093,6 @@ class _MessageSenderTime extends StatelessWidget {
           time,
           style: AppTheme.captionSm(color: color).copyWith(fontSize: 10),
         ),
-        if (trailing != null) ...[
-          const SizedBox(width: 4),
-          trailing!,
-        ],
       ],
     );
   }

@@ -19,8 +19,11 @@ class TermsPage extends StatelessWidget {
       topBarShadow: true,
       headerBottomPadding: 0,
       sheetRadius: 0,
-      expandedContent: const LegalWebContent(
-        url: 'https://wallet.chenguangnetwork.com/terms-and-conditions',
+      expandedContent: LegalWebContent(
+        url: legalUrlForLocale(
+          '/terms-of-service',
+          context.locale.languageCode,
+        ),
       ),
       card: const SizedBox.shrink(),
     );
