@@ -53,6 +53,60 @@ void main() {
     );
   });
 
+  test('suppresses a notification for the chat currently open', () {
+    expect(
+      isNotificationForActiveChat(
+        currentUri: Uri.parse('/support/chat/42?channel=staff'),
+        conversationId: '42',
+        channel: 'staff',
+      ),
+      isTrue,
+    );
+    expect(
+      isNotificationForActiveChat(
+        currentUri: Uri.parse('/support/chat/42?channel=staff'),
+        conversationId: '43',
+        channel: 'staff',
+      ),
+      isFalse,
+    );
+    expect(
+      isNotificationForActiveChat(
+        currentUri: Uri.parse('/support/chat/42?channel=staff'),
+        conversationId: '42',
+        channel: 'bot',
+      ),
+      isFalse,
+    );
+  });
+
+  test('matches a new chat route by channel', () {
+    expect(
+      isNotificationForActiveChat(
+        currentUri: Uri.parse('/support/chat?channel=staff'),
+        conversationId: '42',
+        channel: 'staff',
+      ),
+      isTrue,
+    );
+    expect(
+      isNotificationForActiveChat(
+        currentUri: Uri.parse('/support/chat?channel=staff'),
+        conversationId: '42',
+        channel: 'bot',
+      ),
+      isFalse,
+    );
+    expect(
+      isNotificationForActiveChat(
+        currentUri: Uri.parse('/support?channel=staff'),
+        conversationId: '42',
+        channel: 'staff',
+      ),
+      isFalse,
+    );
+  });
+
   test('announcement, system, and promotion pushes open their detail', () {
     for (final category in ['announcement', 'system']) {
       final target = notificationOpenTarget(

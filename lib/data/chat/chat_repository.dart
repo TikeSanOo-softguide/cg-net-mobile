@@ -344,12 +344,19 @@ class ChatMessageModel {
         ? ChatFlowOption.fromJson(selectedOptionJson)
         : null;
 
-    final flowOptions = stepOptions.isNotEmpty
-        ? stepOptions
-        : _asList(json['flow_options'])
-            .map(ChatFlowOption.fromJson)
-            .where((option) => option.id.isNotEmpty)
-            .toList();
+    // Reply-text messages point back to their source step, which contains
+    // the selected option; next-step prompts point to a different step.
+    final isReplyTextMessage = role.toLowerCase() == 'system' &&
+        selectedOption != null &&
+        stepOptions.any((option) => option.id == selectedOption.id);
+    final flowOptions = isReplyTextMessage
+        ? const <ChatFlowOption>[]
+        : stepOptions.isNotEmpty
+            ? stepOptions
+            : _asList(json['flow_options'])
+                .map(ChatFlowOption.fromJson)
+                .where((option) => option.id.isNotEmpty)
+                .toList();
     final attachment = json['attachment'];
     final attachmentValue = json['attachment_url'] ??
         json['attachment_path'] ??

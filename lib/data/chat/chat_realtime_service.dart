@@ -694,6 +694,16 @@ class ChatRealtimeService implements ChatRealtimeClient {
   @override
   Future<bool> broadcastTyping(String conversationId) async {
     final channelName = 'private-chat.conversation.$conversationId';
+    if (_reverb.connectionState != reverb.ConnectionState.connected) {
+      await _connect();
+    }
+    if (_reverb.connectionState != reverb.ConnectionState.connected) {
+      return false;
+    }
+
+    if (!_channelSubscriptions.containsKey(conversationId)) {
+      await subscribeConversation(conversationId);
+    }
     if (!_channelSubscriptions.containsKey(conversationId) ||
         _reverb.connectionState != reverb.ConnectionState.connected) {
       return false;
@@ -723,6 +733,7 @@ class ChatRealtimeService implements ChatRealtimeClient {
         'conversation_id': conversationId,
         'sender_type': 'customer',
       });
+      debugPrint('[typing] sent on $channelName state=${channel.state}');
       return true;
     } catch (error, stackTrace) {
       if (kDebugMode) {

@@ -1646,34 +1646,52 @@ class SupportChatController extends StateNotifier<SupportChatState> {
     }).toList();
     if (unreadMessages.isEmpty) return;
 
-    var lastReadId = 0;
+    final messagesByConversation = <String, List<ChatMessage>>{};
     for (final message in unreadMessages) {
-      final id = int.parse(message.id!);
-      if (id > lastReadId) lastReadId = id;
+      final messageConversationId =
+          message.conversationId?.trim().isNotEmpty == true
+              ? message.conversationId!.trim()
+              : conversationId;
+      messagesByConversation
+          .putIfAbsent(messageConversationId, () => <ChatMessage>[])
+          .add(message);
     }
 
-    try {
-      await _repository.markMessagesRead(
-        conversationId: conversationId,
-        lastReadMessageId: '$lastReadId',
-      );
-      if (!mounted || state.conversationId != conversationId) return;
-
-      final readAt = DateTime.now();
-      final unreadIds = unreadMessages.map((message) => message.id).toSet();
-      state = state.copyWith(
-        messages: state.messages.map((message) {
-          if (!unreadIds.contains(message.id)) return message;
-          return message.withReceipt(isRead: true, readAt: readAt);
-        }).toList(),
-      );
-    } on ApiException catch (error) {
-      debugPrint(
-          '[Chat] Could not mark viewed agent messages as read: ${error.messageKey}');
-    } catch (error, stackTrace) {
-      debugPrint('[Chat] Could not mark viewed agent messages as read: $error');
-      debugPrintStack(stackTrace: stackTrace);
+    final markedReadIds = <String>{};
+    for (final entry in messagesByConversation.entries) {
+      final lastReadId = entry.value
+          .map((message) => int.parse(message.id!))
+          .reduce((left, right) => left > right ? left : right);
+      try {
+        await _repository.markMessagesRead(
+          conversationId: entry.key,
+          lastReadMessageId: '$lastReadId',
+        );
+        markedReadIds.addAll(entry.value.map((message) => message.id!));
+      } on ApiException catch (error) {
+        debugPrint(
+          '[Chat] Could not mark viewed agent messages read in conversation ${entry.key}: ${error.messageKey}',
+        );
+      } catch (error, stackTrace) {
+        debugPrint(
+          '[Chat] Could not mark viewed agent messages read in conversation ${entry.key}: $error',
+        );
+        debugPrintStack(stackTrace: stackTrace);
+      }
     }
+    if (!mounted ||
+        state.conversationId != conversationId ||
+        markedReadIds.isEmpty) {
+      return;
+    }
+
+    final readAt = DateTime.now();
+    state = state.copyWith(
+      messages: state.messages.map((message) {
+        if (!markedReadIds.contains(message.id)) return message;
+        return message.withReceipt(isRead: true, readAt: readAt);
+      }).toList(),
+    );
   }
 
   void _removeLocal(String localId) {
