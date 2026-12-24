@@ -14,6 +14,7 @@ import '../../../package/package_allowance.dart';
 import '../../../package/package_list/package_catalog.dart';
 import '../../../package/package_color.dart';
 import '../../../package/package_list/package_list_controller.dart';
+import '../../../../core/router/app_navigation.dart';
 
 /// Special Packages For You — wide, short plan cards in a horizontal row.
 class HomeCgPackageSection extends StatelessWidget {
@@ -100,7 +101,7 @@ class _WidePlanCard extends StatelessWidget {
     final line = model.lineFor(locale).trim();
     final productLine = line.isNotEmpty ? line : model.nameFor(locale).trim();
     void open() {
-      context.pushNamed(
+      context.pushNamedSafe(
         RouteNames.packageDetail,
         pathParameters: {'id': model.id},
         queryParameters: {'catalog': PackageCatalog.cgNet.name},

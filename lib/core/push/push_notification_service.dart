@@ -15,8 +15,8 @@ import '../network/session_clock.dart';
 import '../router/app_router/app_router.dart';
 import '../router/route_names/route_names.dart';
 import '../storage/secure_storage/secure_storage.dart';
-import 'in_app_notice.dart';
 import 'notification_open.dart';
+import '../router/app_navigation.dart';
 
 class PushNotificationService {
   PushNotificationService(this._ref);
@@ -35,17 +35,6 @@ class PushNotificationService {
     'CG-NET',
     description: 'Announcements, promotions and account updates',
     importance: Importance.high,
-    playSound: true,
-    enableVibration: true,
-  );
-
-  /// Sound while the app is open — default importance so it does not peek
-  /// over the glass banner.
-  static const _inAppSoundChannel = AndroidNotificationChannel(
-    'cg_net_in_app',
-    'In-app alerts',
-    description: 'Plays the default sound when a notice is shown in the app',
-    importance: Importance.defaultImportance,
     playSound: true,
     enableVibration: true,
   );
@@ -246,71 +235,6 @@ Future<void> _showLocalNotification(
   }
 }
 
-  Future<void> _showCampaignNotification(
-    RemoteMessage message,
-    String title,
-    String? body,
-  ) async {
-    final now = DateTime.now();
-    try {
-      await _localNotifications.show(
-        id: now.microsecondsSinceEpoch.remainder(0x7fffffff),
-        title: title,
-        body: body,
-        notificationDetails: const NotificationDetails(
-          android: AndroidNotificationDetails(
-            'cg_net_default',
-            'CG-NET',
-            channelDescription: 'Announcements, promotions and account updates',
-            importance: Importance.high,
-            priority: Priority.high,
-            playSound: true,
-            enableVibration: true,
-          ),
-          iOS: DarwinNotificationDetails(
-            presentAlert: true,
-            presentBanner: true,
-            presentList: true,
-            presentSound: true,
-          ),
-        ),
-        payload: jsonEncode({
-          'type': message.data['type'],
-          'action_type': message.data['action_type'],
-          'action_id': message.data['action_id'],
-          'category': message.data['category'],
-        }),
-      );
-    } catch (error) {
-      debugPrint('[push] campaign notification display failed: $error');
-      _showInAppNotice(message, title, body, now);
-    }
-  }
-
-  void _showInAppNotice(
-    RemoteMessage message,
-    String title,
-    String? body,
-    DateTime now,
-  ) {
-    _ref.read(inAppNoticeProvider.notifier).state = InAppNotice(
-      id: message.messageId ?? '${now.microsecondsSinceEpoch}',
-      title: title,
-      // The backend repeats the English title as the body.
-      body: body == null || body == message.data['title_en'] ? null : body,
-      receivedAt: now,
-      notificationType: _dataString(message.data['type']),
-      actionType: _dataString(message.data['action_type']),
-      actionId: _dataString(message.data['action_id']),
-      category: _dataString(message.data['category']),
-      conversationId: _dataString(
-        message.data['conversation_id'] ?? message.data['conversationId'],
-      ),
-      channel: _dataString(message.data['channel']),
-    );
-    unawaited(_playForegroundSound());
-  }
-
   String? _localizedText(
     Map<String, dynamic> data,
     String field,
@@ -324,42 +248,6 @@ Future<void> _showLocalNotification(
       if (value is String && value.trim().isNotEmpty) return value;
     }
     return null;
-  }
-
-  Future<void> _playForegroundSound() async {
-    const id = 71001;
-    try {
-      await _localNotifications.show(
-        id: id,
-        title: ' ',
-        body: ' ',
-        notificationDetails: const NotificationDetails(
-          android: AndroidNotificationDetails(
-            'cg_net_in_app',
-            'In-app alerts',
-            channelDescription:
-                'Plays the default sound when a notice is shown in the app',
-            importance: Importance.defaultImportance,
-            priority: Priority.defaultPriority,
-            playSound: true,
-            enableVibration: true,
-            channelShowBadge: false,
-            timeoutAfter: 1500,
-          ),
-          iOS: DarwinNotificationDetails(
-            presentAlert: false,
-            presentBanner: false,
-            presentList: false,
-            presentSound: true,
-            presentBadge: false,
-          ),
-        ),
-      );
-      await Future<void>.delayed(const Duration(milliseconds: 1200));
-      await _localNotifications.cancel(id: id);
-    } catch (error) {
-      debugPrint('[push] foreground sound failed: $error');
-    }
   }
 
   void openFromMessage(RemoteMessage message) {
@@ -406,7 +294,7 @@ Future<void> _showLocalNotification(
       if (backRouteName != null) {
         router.goNamed(backRouteName);
       }
-      router.pushNamed(
+      router.pushNamedSafe(
         target.routeName,
         pathParameters: target.pathParameters,
         queryParameters: target.queryParameters,

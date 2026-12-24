@@ -7,6 +7,7 @@ import '../../../core/network/auth_api/auth_api.dart';
 import '../../../core/push/push_notification_service.dart';
 import '../../../core/router/route_names/route_names.dart';
 import '../../../core/storage/secure_storage/secure_storage.dart';
+import '../../../core/router/app_navigation.dart';
 
 class SplashController extends StateNotifier<AsyncValue<void>> {
   SplashController(this._secureStorage, this._authApi, this._push)
@@ -34,7 +35,7 @@ class SplashController extends StateNotifier<AsyncValue<void>> {
       final backRouteName = openTarget.backRouteName;
       if (backRouteName != null) {
         context.goNamed(backRouteName);
-        context.pushNamed(
+        context.pushNamedSafe(
           openTarget.routeName,
           pathParameters: openTarget.pathParameters,
           queryParameters: openTarget.queryParameters,

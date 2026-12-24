@@ -17,6 +17,7 @@ import '../../../core/utils/max_length_limiter.dart';
 import '../../../models/user_model/user_model.dart';
 import '../profile/profile_controller.dart';
 import 'edit_profile_controller.dart';
+import '../../../core/router/app_navigation.dart';
 
 class EditProfilePage extends ConsumerStatefulWidget {
   const EditProfilePage({super.key});
@@ -226,7 +227,7 @@ class _EditProfilePageState extends ConsumerState<EditProfilePage> {
                     Align(
                       alignment: Alignment.centerRight,
                       child: TextButton.icon(
-                        onPressed: () => context.pushNamed(
+                        onPressed: () => context.pushNamedSafe(
                           RouteNames.deactivateAccount,
                         ),
                         iconAlignment: IconAlignment.end,

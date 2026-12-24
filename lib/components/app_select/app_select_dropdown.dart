@@ -50,13 +50,19 @@ class _AppSelectDropdownState<T> extends State<AppSelectDropdown<T>> {
   final _layerLink = LayerLink();
   final _triggerKey = GlobalKey();
   final _fieldKey = GlobalKey<FormFieldState<T>>();
+  final _menuScrollController = ScrollController();
   OverlayEntry? _overlay;
   bool _open = false;
   bool _openUpward = false;
   double _menuWidth = 0;
   double _menuMaxHeight = 200;
 
-  static const _itemHeight = 40.0;
+  static const _itemHeight = 44.0;
+  static const _menuVerticalPadding = 8.0;
+  static const _menuGap = 6.0;
+  static const _visibleItemCount = 6.0;
+  static const _maxMenuHeight =
+      _itemHeight * _visibleItemCount + _menuVerticalPadding;
   static const _menuRadius = 10.0;
   static const _fieldRadius = 8.0;
 
@@ -84,6 +90,7 @@ class _AppSelectDropdownState<T> extends State<AppSelectDropdown<T>> {
   @override
   void dispose() {
     _removeOverlay();
+    _menuScrollController.dispose();
     _focusNode.dispose();
     super.dispose();
   }
@@ -120,13 +127,10 @@ class _AppSelectDropdownState<T> extends State<AppSelectDropdown<T>> {
     setState(() => _open = false);
   }
 
-  double _menuHeightFor(int itemCount, double available) {
-    final wanted = math.max(itemCount, 1) * _itemHeight + 8;
-    final maxHeight = available.isFinite && available > 0 ? available : wanted;
-    return math.min(wanted, maxHeight);
-  }
+  double _contentHeightFor(int itemCount) =>
+      math.max(itemCount, 1) * _itemHeight + _menuVerticalPadding;
 
-  Future<void> _toggleMenu(FormFieldState<T> field) async {
+  void _toggleMenu(FormFieldState<T> field) {
     if (!widget.enabled || widget.options.isEmpty) return;
     if (_open) {
       _closeMenu();
@@ -138,18 +142,35 @@ class _AppSelectDropdownState<T> extends State<AppSelectDropdown<T>> {
     final overlayBox = overlay.context.findRenderObject() as RenderBox?;
     if (box == null || overlayBox == null) return;
 
+    final overlayMediaQuery = MediaQuery.of(overlay.context);
     final triggerSize = box.size;
     final triggerOffset = box.localToGlobal(Offset.zero, ancestor: overlayBox);
+    final triggerTop = triggerOffset.dy;
+    final triggerBottom = triggerOffset.dy + triggerSize.height;
+    final topBoundary = overlayMediaQuery.padding.top;
+    final bottomObstruction = math.max(
+      overlayMediaQuery.viewInsets.bottom,
+      overlayMediaQuery.padding.bottom,
+    );
+    final bottomBoundary = math.max(
+      triggerBottom,
+      overlayBox.size.height - bottomObstruction,
+    );
     final spaceBelow = math.max(
       0.0,
-      overlayBox.size.height - triggerOffset.dy - triggerSize.height - 8,
+      bottomBoundary - triggerBottom - _menuGap,
     );
-    final spaceAbove = math.max(0.0, triggerOffset.dy - 8);
-    final wantedHeight = _menuHeightFor(widget.options.length, double.infinity);
-    _openUpward =
-        spaceBelow < math.max(140.0, wantedHeight) && spaceAbove > spaceBelow;
+    final spaceAbove = math.max(
+      0.0,
+      triggerTop - topBoundary - _menuGap,
+    );
+    final wantedHeight = math.min(
+      _contentHeightFor(widget.options.length),
+      _maxMenuHeight,
+    );
+    _openUpward = spaceBelow < wantedHeight && spaceAbove > spaceBelow;
     final available = _openUpward ? spaceAbove : spaceBelow;
-    _menuMaxHeight = _menuHeightFor(widget.options.length, available);
+    _menuMaxHeight = math.max(0.0, math.min(wantedHeight, available));
     _menuWidth = math.max(triggerSize.width, 140);
 
     _focusNode.requestFocus();
@@ -158,16 +179,26 @@ class _AppSelectDropdownState<T> extends State<AppSelectDropdown<T>> {
       builder: (context) => _buildOverlay(field, triggerSize.height),
     );
     overlay.insert(_overlay!);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted || !_open || !_menuScrollController.hasClients) return;
+      final selectedIndex = widget.options.indexWhere(
+        (option) => option.value == widget.value,
+      );
+      if (selectedIndex <= 0) return;
+      final maxScroll = _menuScrollController.position.maxScrollExtent;
+      final target = (selectedIndex * _itemHeight).clamp(0.0, maxScroll);
+      _menuScrollController.jumpTo(target);
+    });
   }
 
   Widget _buildOverlay(FormFieldState<T> field, double triggerHeight) {
     final options = widget.options;
-    final height = _menuHeightFor(
-      options.isEmpty ? 1 : options.length,
-      _menuMaxHeight,
-    );
-    final offset =
-        _openUpward ? Offset(0, -height - 6) : Offset(0, triggerHeight + 6);
+    final contentHeight = _contentHeightFor(options.length);
+    final height = _menuMaxHeight;
+    final scrollable = contentHeight > height;
+    final offset = _openUpward
+        ? Offset(0, -height - _menuGap)
+        : Offset(0, triggerHeight + _menuGap);
 
     return Stack(
       children: [
@@ -201,53 +232,58 @@ class _AppSelectDropdownState<T> extends State<AppSelectDropdown<T>> {
                 ),
                 child: ClipRRect(
                   borderRadius: BorderRadius.circular(_menuRadius),
-                  child: ListView.builder(
-                    padding: const EdgeInsets.symmetric(vertical: 4),
-                    itemCount: options.length,
-                    itemBuilder: (context, index) {
-                      final option = options[index];
-                      final isSelected = option.value == widget.value;
-                      return InkWell(
-                        onTap: () {
-                          field.didChange(option.value);
-                          widget.onChanged(option.value);
-                          _closeMenu();
-                        },
-                        child: Container(
-                          height: _itemHeight,
-                          padding: const EdgeInsets.symmetric(horizontal: 12),
-                          color: isSelected
-                              ? AppColors.primarySoft
-                              : Colors.transparent,
-                          child: Row(
-                            children: [
-                              Expanded(
-                                child: Text(
-                                  option.label,
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: AppTheme.english(
-                                    fontSize: 13,
-                                    fontWeight: isSelected
-                                        ? FontWeight.w600
-                                        : FontWeight.w500,
-                                    color: isSelected
-                                        ? AppColors.primary
-                                        : AppColors.textPrimary,
-                                  ).copyWith(height: widget.textHeight),
+                  child: Scrollbar(
+                    controller: _menuScrollController,
+                    thumbVisibility: scrollable,
+                    child: ListView.builder(
+                      controller: _menuScrollController,
+                      padding: const EdgeInsets.symmetric(vertical: 4),
+                      itemCount: options.length,
+                      itemBuilder: (context, index) {
+                        final option = options[index];
+                        final isSelected = option.value == widget.value;
+                        return InkWell(
+                          onTap: () {
+                            field.didChange(option.value);
+                            widget.onChanged(option.value);
+                            _closeMenu();
+                          },
+                          child: Container(
+                            height: _itemHeight,
+                            padding: const EdgeInsets.symmetric(horizontal: 12),
+                            color: isSelected
+                                ? AppColors.primarySoft
+                                : Colors.transparent,
+                            child: Row(
+                              children: [
+                                Expanded(
+                                  child: Text(
+                                    option.label,
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: AppTheme.english(
+                                      fontSize: 13,
+                                      fontWeight: isSelected
+                                          ? FontWeight.w600
+                                          : FontWeight.w500,
+                                      color: isSelected
+                                          ? AppColors.primary
+                                          : AppColors.textPrimary,
+                                    ).copyWith(height: widget.textHeight),
+                                  ),
                                 ),
-                              ),
-                              if (isSelected)
-                                const Icon(
-                                  LucideIcons.check,
-                                  size: 14,
-                                  color: AppColors.primary,
-                                ),
-                            ],
+                                if (isSelected)
+                                  const Icon(
+                                    LucideIcons.check,
+                                    size: 14,
+                                    color: AppColors.primary,
+                                  ),
+                              ],
+                            ),
                           ),
-                        ),
-                      );
-                    },
+                        );
+                      },
+                    ),
                   ),
                 ),
               ),

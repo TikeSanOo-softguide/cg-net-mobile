@@ -22,6 +22,7 @@ import '../../../core/utils/date_time_format.dart';
 import '../../../data/history/history_repository.dart';
 import '../../../models/history_model/history_model.dart';
 import '../pay_bill/pay_bill_result.dart';
+import '../../../core/router/app_navigation.dart';
 
 final serviceHistoryOfflineProvider = StateProvider<bool>((ref) => false);
 
@@ -194,7 +195,7 @@ class ServiceHistoryPage extends ConsumerWidget {
       endTime: detail.endTime,
     );
 
-    await context.pushNamed(
+    await context.pushNamedSafe(
       result.namedRoute,
       extra: result,
       queryParameters: const {'hideDone': '1'},

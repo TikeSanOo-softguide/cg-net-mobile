@@ -21,6 +21,7 @@ import '../../../core/router/slide_page.dart';
 import '../../../core/utils/loading_helper.dart';
 import '../../../core/theme/app_colors/app_colors.dart';
 import '../../../core/theme/app_style/app_style.dart';
+import '../../../core/router/app_navigation.dart';
 import '../../../core/theme/app_theme/app_theme.dart';
 import '../../../data/requests/installation_application/installation_application_repository.dart';
 import '../../../models/requests/installation_application/installation_application_model.dart';
@@ -112,12 +113,14 @@ class _InstallationApplicationPageState
         );
     final editing = request != null;
     final saved =
-        await Navigator.of(context).push<InstallationApplicationSaveResult>(
+        await AppNavigation.pushRoute<InstallationApplicationSaveResult>(
+      context,
       SlidePageRoute(
         builder: (_) => InstallationApplicationFormPage(
           initialQuantity: request?.quantity,
         ),
       ),
+      target: 'installation-application-form',
     );
     ref.read(installationRequestDraftProvider.notifier).reset();
     if (!mounted || saved == null) return;

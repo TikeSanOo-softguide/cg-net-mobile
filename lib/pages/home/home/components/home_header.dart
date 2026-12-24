@@ -3,7 +3,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_lucide/flutter_lucide.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:go_router/go_router.dart';
 
 import '../../../../components/app_dialog/app_dialog.dart';
 import '../../../../components/app_logo/app_logo.dart';
@@ -20,6 +19,7 @@ import '../../../../models/user_model/user_model.dart';
 import '../../../profile/profile/profile_controller.dart';
 import '../bound_broadband.dart';
 import '../bound_broadband_provider.dart';
+import '../../../../core/router/app_navigation.dart';
 
 UserProfileModel? _loadedProfile(WidgetRef ref) {
   final live = ref.read(profileControllerProvider);
@@ -91,7 +91,7 @@ Future<void> onHomeBindTap(BuildContext context, WidgetRef ref) async {
   }
 
   if (!context.mounted) return;
-  await context.pushNamed(RouteNames.bindBroadband);
+  await context.pushNamedSafe(RouteNames.bindBroadband);
 }
 
 /// Fixed home top: glass logo, username + phone, broadband account — does not scroll.
@@ -199,7 +199,7 @@ class HomePinnedBar extends StatelessWidget {
                         child: Material(
                           color: Colors.transparent,
                           child: InkWell(
-                            onTap: () => context.pushNamed(
+                            onTap: () => context.pushNamedSafe(
                               RouteNames.bindBroadband,
                             ),
                             borderRadius: BorderRadius.circular(8),

@@ -1,7 +1,6 @@
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:go_router/go_router.dart';
 
 import '../../../../components/quick_action_icon_chip/quick_action_icon_chip.dart';
 import '../../../../core/router/route_names/route_names.dart';
@@ -9,6 +8,7 @@ import '../../../../core/theme/app_colors/app_colors.dart';
 import '../../../../core/theme/app_style/app_style.dart';
 import '../../../../core/theme/app_theme/app_theme.dart';
 import 'home_header.dart';
+import '../../../../core/router/app_navigation.dart';
 
 class HomeQuickActions extends ConsumerWidget {
   const HomeQuickActions({super.key});
@@ -90,7 +90,7 @@ class HomeQuickActions extends ConsumerWidget {
                           onHomeBindTap(context, ref);
                           return;
                         }
-                        context.pushNamed(actions[i].$3);
+                        context.pushNamedSafe(actions[i].$3);
                       },
                       borderRadius: BorderRadius.circular(8),
                       splashColor: Colors.transparent,

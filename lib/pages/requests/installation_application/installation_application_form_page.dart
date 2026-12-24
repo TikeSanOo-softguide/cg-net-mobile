@@ -22,6 +22,7 @@ import '../../../core/theme/app_theme/app_theme.dart';
 import '../../../core/utils/api_field_error.dart';
 import '../../../core/utils/loading_helper.dart';
 import '../../../core/utils/max_length_limiter.dart';
+import '../../../core/router/app_navigation.dart';
 import '../../../data/requests/installation_application/installation_application_repository.dart';
 import '../../../models/requests/installation_application/installation_application_model.dart';
 import 'installation_application_controller.dart';
@@ -546,7 +547,8 @@ class _InstallationApplicationFormPageState
   }
 
   Future<void> _openCustomPicker() async {
-    final picked = await Navigator.of(context).push<InstallationMapPick>(
+    final picked = await AppNavigation.pushRoute<InstallationMapPick>(
+      context,
       SlidePageRoute(
         builder: (_) => InstallationLocationPickerPage(
           initialLatitude: _locationSource == InstallationLocationSource.custom
@@ -557,6 +559,7 @@ class _InstallationApplicationFormPageState
               : null,
         ),
       ),
+      target: 'installation-location-picker',
     );
     if (!mounted || picked == null) return;
     WidgetsBinding.instance.addPostFrameCallback((_) {

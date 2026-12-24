@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../components/app_card/app_card.dart';
+import '../../core/router/app_navigation.dart';
 import '../../core/router/slide_page.dart';
 import '../../components/app_curved_scaffold/app_curved_scaffold.dart';
 import '../../core/theme/app_colors/app_colors.dart';
@@ -22,7 +23,8 @@ void openRequestDetail(
   double? latitude,
   double? longitude,
 }) {
-  Navigator.of(context).push(
+  AppNavigation.pushRoute<void>(
+    context,
     SlidePageRoute<void>(
       builder: (_) => RequestDetailPage(
         title: title,
@@ -36,6 +38,7 @@ void openRequestDetail(
         longitude: longitude,
       ),
     ),
+    target: 'request-detail',
   );
 }
 

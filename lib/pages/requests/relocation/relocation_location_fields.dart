@@ -9,6 +9,7 @@ import 'package:latlong2/latlong.dart';
 
 import '../../../components/app_choice_chip/app_choice_chip.dart';
 import '../../../components/app_input/app_input.dart';
+import '../../../core/router/app_navigation.dart';
 import '../../../core/router/slide_page.dart';
 import '../../../core/theme/app_colors/app_colors.dart';
 import '../../../core/theme/app_style/app_style.dart';
@@ -315,7 +316,8 @@ class _RelocationLocationFieldsState
   }
 
   Future<void> _openCustomPicker() async {
-    final picked = await Navigator.of(context).push<InstallationMapPick>(
+    final picked = await AppNavigation.pushRoute<InstallationMapPick>(
+      context,
       SlidePageRoute(
         builder: (_) => InstallationLocationPickerPage(
           initialLatitude: _locationSource == InstallationLocationSource.custom
@@ -326,6 +328,7 @@ class _RelocationLocationFieldsState
               : null,
         ),
       ),
+      target: 'relocation-location-picker',
     );
     if (!mounted || picked == null) return;
     WidgetsBinding.instance.addPostFrameCallback((_) {

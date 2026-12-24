@@ -18,6 +18,7 @@ import '../../../core/theme/app_style/app_style.dart';
 import '../../../core/theme/app_theme/app_theme.dart';
 import '../../../core/utils/date_time_format.dart';
 import '../../../core/network/message_codes.dart';
+import '../../../core/router/app_navigation.dart';
 import '../../../core/router/slide_page.dart';
 import '../../../core/utils/loading_helper.dart';
 import '../../../data/requests/relocation/relocation_repository.dart';
@@ -101,10 +102,12 @@ class _RelocationPageState extends ConsumerState<RelocationPage> {
       }
     }
 
-    final result = await Navigator.of(context).push<RelocationSaveResult>(
+    final result = await AppNavigation.pushRoute<RelocationSaveResult>(
+      context,
       SlidePageRoute<RelocationSaveResult>(
         builder: (_) => RelocationFormPage(request: request),
       ),
+      target: 'relocation-form',
     );
 
     if (!mounted || result == null) return;

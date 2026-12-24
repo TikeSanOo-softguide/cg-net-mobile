@@ -3,7 +3,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_lucide/flutter_lucide.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:go_router/go_router.dart';
 
 import '../../../components/app_button/app_button.dart';
 import '../../../components/app_card/app_card.dart';
@@ -20,6 +19,7 @@ import '../../../core/utils/loading_helper.dart';
 import '../../../models/change_password_model/change_password_model.dart';
 import '../../../models/change_password_model/change_password_otp_session.dart';
 import 'change_password_controller.dart';
+import '../../../core/router/app_navigation.dart';
 
 class ChangePasswordPage extends ConsumerStatefulWidget {
   const ChangePasswordPage({super.key});
@@ -260,7 +260,7 @@ class _ChangePasswordPageState extends ConsumerState<ChangePasswordPage>
                               clearAllApiFieldErrors();
                               _currentPasswordFieldKey.currentState?.reset();
                               _newPasswordFieldKey.currentState?.reset();
-                              context.pushNamed(
+                              context.pushNamedSafe(
                                 RouteNames.verifyChangePasswordOtp,
                                 queryParameters: {
                                   'challenge_id': challenge.challengeId,

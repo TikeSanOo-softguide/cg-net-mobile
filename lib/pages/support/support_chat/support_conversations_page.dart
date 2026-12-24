@@ -4,7 +4,6 @@ import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_lucide/flutter_lucide.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:go_router/go_router.dart';
 
 import '../../../components/app_curved_scaffold/app_curved_scaffold.dart';
 import '../../../components/app_input/app_input.dart';
@@ -16,6 +15,7 @@ import '../../../core/theme/app_style/app_style.dart';
 import '../../../core/theme/app_theme/app_theme.dart';
 import 'support_conversation_tile.dart';
 import 'support_conversations_controller.dart';
+import '../../../core/router/app_navigation.dart';
 
 class SupportConversationsPage extends ConsumerStatefulWidget {
   const SupportConversationsPage({super.key});
@@ -168,7 +168,7 @@ class _SupportConversationsPageState
                         isLoading: _isFirstLoad,
                         onTap: () async {
                           controller.markViewed(conversation.type);
-                          await context.pushNamed(
+                          await context.pushNamedSafe(
                             RouteNames.supportNewChat,
                             queryParameters: {
                               'channel': conversation.type.name,

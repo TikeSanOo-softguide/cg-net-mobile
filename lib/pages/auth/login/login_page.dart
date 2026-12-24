@@ -29,6 +29,7 @@ import '../../../core/utils/loading_helper.dart';
 import '../../../core/utils/phone_number.dart';
 import 'components/login_help_footer.dart';
 import 'login_controller.dart';
+import '../../../core/router/app_navigation.dart';
 
 class LoginPage extends ConsumerStatefulWidget {
   const LoginPage({super.key});
@@ -50,11 +51,11 @@ class _LoginPageState extends ConsumerState<LoginPage> {
     super.initState();
     _termsTap = TapGestureRecognizer()
       ..onTap = () {
-        context.pushNamed(RouteNames.terms);
+        context.pushNamedSafe(RouteNames.terms);
       };
     _privacyTap = TapGestureRecognizer()
       ..onTap = () {
-        context.pushNamed(RouteNames.privacy);
+        context.pushNamedSafe(RouteNames.privacy);
       };
   }
 
@@ -146,7 +147,7 @@ class _LoginPageState extends ConsumerState<LoginPage> {
           SnackBar(content: Text('OTP $debugOtp')),
         );
       }
-      context.pushNamed(
+      context.pushNamedSafe(
         RouteNames.otpVerification,
         queryParameters: {
           'phone': requestedPhone,

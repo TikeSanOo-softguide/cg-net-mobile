@@ -105,6 +105,7 @@ class SupportConversationsController
   final ChatTranscriptCache _staffCache;
   final Map<SupportChatType, Set<String>> _viewedMessageIds = {};
   final Map<SupportChatType, Set<String>> _unreadMessageIds = {};
+  SupportChatType? _activeType;
   bool _isLoadingMessageTimes = false;
   final ChatRealtimeClient? _realtime;
   StreamSubscription<ChatRealtimeEvent>? _eventsSub;
@@ -119,6 +120,7 @@ class SupportConversationsController
   }
 
   void markViewed(SupportChatType type) {
+    _activeType = type;
     _viewedMessageIds
         .putIfAbsent(type, () => <String>{})
         .addAll(_unreadMessageIds[type] ?? const <String>{});
