@@ -371,6 +371,12 @@ class _PackageDetailPageState extends ConsumerState<PackageDetailPage> {
       return const PackageDetailSkeleton();
     }
     if (snapshot.status == PackageListStatus.error) {
+      if (isUnreachableMessage(snapshot.errorMessage)) {
+        return OfflineEmptyState(
+          onRetry: () =>
+              ref.read(packageListControllerProvider.notifier).load(),
+        );
+      }
       if (isServerUnavailableMessage(snapshot.errorMessage)) {
         return ServerUnavailableEmptyState(
           recoveryKey: 'package-detail',

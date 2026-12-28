@@ -17,8 +17,8 @@ class OfflineStatusContent extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final chip = prominent ? 40.0 : 36.0;
-    final icon = prominent ? 24.0 : 23.0;
+    final chip = prominent ? 32.0 : 36.0;
+    final icon = prominent ? 20.0 : 23.0;
     return Column(
       mainAxisSize: MainAxisSize.min,
       children: [
@@ -38,7 +38,7 @@ class OfflineStatusContent extends StatelessWidget {
             filterQuality: FilterQuality.high,
           ),
         ),
-        SizedBox(height: prominent ? 10 : 8),
+        SizedBox(height: prominent ? 6 : 8),
         Text(
           'shared.no_internet_title'.tr(),
           textAlign: TextAlign.center,
@@ -77,8 +77,8 @@ class ServerUnavailableContent extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final chip = prominent ? 40.0 : 36.0;
-    final icon = prominent ? 18.0 : 16.0;
+    final chip = prominent ? 32.0 : 36.0;
+    final icon = prominent ? 20.0 : 23.0;
     return Column(
       mainAxisSize: MainAxisSize.min,
       children: [
@@ -104,7 +104,7 @@ class ServerUnavailableContent extends StatelessWidget {
             ),
           ),
         ),
-        SizedBox(height: prominent ? 10 : 8),
+        SizedBox(height: prominent ? 6 : 8),
         Text(
           'shared.server_unavailable_title'.tr(),
           textAlign: TextAlign.center,

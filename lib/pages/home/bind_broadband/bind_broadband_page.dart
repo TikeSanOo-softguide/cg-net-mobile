@@ -11,6 +11,7 @@ import '../../../components/app_card/app_card.dart';
 import '../../../components/app_curved_scaffold/app_curved_scaffold.dart';
 import '../../../components/app_dialog/app_dialog.dart';
 import '../../../components/app_input/app_input.dart';
+import '../../../components/offline_notice_bar/offline_notice_bar.dart';
 import '../../../core/network/api_error_text.dart';
 import '../../../core/network/api_exception.dart';
 import '../../../core/network/offline_navigation.dart';
@@ -43,6 +44,8 @@ class _BindBroadbandPageState extends ConsumerState<BindBroadbandPage> {
   bool _isBinding = false;
   bool _loadingBoundDetails = true;
   bool _boundDetailsUnavailable = false;
+  bool _boundDetailsServerUnavailable = false;
+  bool _boundDetailsOffline = false;
   bool get _isFormValid => _validateAccount(_account.text) == null;
 
   @override
@@ -59,6 +62,8 @@ class _BindBroadbandPageState extends ConsumerState<BindBroadbandPage> {
       setState(() {
         _loadingBoundDetails = false;
         _boundDetailsUnavailable = false;
+        _boundDetailsServerUnavailable = false;
+        _boundDetailsOffline = false;
       });
       return;
     }
@@ -66,6 +71,8 @@ class _BindBroadbandPageState extends ConsumerState<BindBroadbandPage> {
     setState(() {
       _loadingBoundDetails = true;
       _boundDetailsUnavailable = false;
+      _boundDetailsServerUnavailable = false;
+      _boundDetailsOffline = false;
     });
 
     try {
@@ -80,12 +87,16 @@ class _BindBroadbandPageState extends ConsumerState<BindBroadbandPage> {
       setState(() {
         _loadingBoundDetails = false;
         _boundDetailsUnavailable = false;
+        _boundDetailsServerUnavailable = false;
+        _boundDetailsOffline = false;
       });
-    } catch (_) {
+    } catch (error) {
       if (!mounted) return;
       setState(() {
         _loadingBoundDetails = false;
         _boundDetailsUnavailable = true;
+        _boundDetailsServerUnavailable = isServerUnavailableError(error);
+        _boundDetailsOffline = isUnreachableError(error);
       });
     }
   }
@@ -516,40 +527,66 @@ class _BindBroadbandPageState extends ConsumerState<BindBroadbandPage> {
             : context.tr('home.broadband_account'),
       ),
       showBack: true,
-      body: AppRefreshIndicator(
-        onRefresh: _loadAccountDetails,
-        child: ListView(
-          physics: const AlwaysScrollableScrollPhysics(),
-          padding: const EdgeInsets.fromLTRB(16, 16, 16, 24),
-          children: [
-            if (displayedBound == null)
-              _BindForm(
-                formKey: _formKey,
-                account: _account,
-                serviceType: _serviceType,
-                isSubmitting: _isSubmitting,
-                isFormValid: _isFormValid,
-                onAccountChanged: (_) => setState(() {}),
-                onServiceTypeChanged: _updateServiceType,
-                validateAccount: _validateAccount,
-                onSubmit: _submit,
-              )
-            else if (_loadingBoundDetails)
-              const _BoundAccountSkeleton()
-            else if (_boundDetailsUnavailable)
-              _BoundAccountLoadError(
-                onRetry: () => _loadAccountDetails(),
-              )
-            else
-              _BoundAccountCard(
-                bound: displayedBound,
-                profile: profile,
-                isSubmitting: _isSubmitting,
-                onRemove: () => _onRemove(displayedBound),
+      body: displayedBound != null &&
+              !_loadingBoundDetails &&
+              _boundDetailsUnavailable
+          ? AppRefreshIndicator(
+              onRefresh: _loadAccountDetails,
+              child: LayoutBuilder(
+                builder: (context, constraints) => SingleChildScrollView(
+                  physics: const AlwaysScrollableScrollPhysics(),
+                  child: SizedBox(
+                    height: constraints.maxHeight,
+                    child: Center(
+                      child: _boundDetailsOffline
+                          ? OfflineEmptyState(
+                              scrollable: false,
+                              onRetry: _loadAccountDetails,
+                            )
+                          : _boundDetailsServerUnavailable
+                              ? ServerUnavailableEmptyState(
+                                  scrollable: false,
+                                  recoveryKey: 'bind-broadband-details',
+                                  onRetry: _loadAccountDetails,
+                                )
+                              : _BoundAccountLoadError(
+                                  onRetry: () => _loadAccountDetails(),
+                                ),
+                    ),
+                  ),
+                ),
               ),
-          ],
-        ),
-      ),
+            )
+          : AppRefreshIndicator(
+              onRefresh: _loadAccountDetails,
+              child: ListView(
+                physics: const AlwaysScrollableScrollPhysics(),
+                padding: const EdgeInsets.fromLTRB(16, 16, 16, 24),
+                children: [
+                  if (displayedBound == null)
+                    _BindForm(
+                      formKey: _formKey,
+                      account: _account,
+                      serviceType: _serviceType,
+                      isSubmitting: _isSubmitting,
+                      isFormValid: _isFormValid,
+                      onAccountChanged: (_) => setState(() {}),
+                      onServiceTypeChanged: _updateServiceType,
+                      validateAccount: _validateAccount,
+                      onSubmit: _submit,
+                    )
+                  else if (_loadingBoundDetails)
+                    const _BoundAccountSkeleton()
+                  else
+                    _BoundAccountCard(
+                      bound: displayedBound,
+                      profile: profile,
+                      isSubmitting: _isSubmitting,
+                      onRemove: () => _onRemove(displayedBound),
+                    ),
+                ],
+              ),
+            ),
     );
   }
 }

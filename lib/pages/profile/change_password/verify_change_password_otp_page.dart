@@ -7,12 +7,14 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../components/app_button/app_button.dart';
+import '../../../components/app_dialog/app_dialog.dart';
 import '../../../components/common_auth_card/common_auth_card.dart';
 import '../../../core/auth/otp_sms_consent.dart';
 import '../../../core/locale/app_locale_provider.dart';
 import '../../../core/network/api_error_text.dart';
 import '../../../core/network/api_exception.dart';
 import '../../../core/network/message_codes.dart';
+import '../../../core/network/offline_navigation.dart';
 import '../../../core/theme/app_colors/app_colors.dart';
 import '../../../core/theme/app_style/app_style.dart';
 import '../../../core/theme/app_theme/app_theme.dart';
@@ -226,6 +228,16 @@ class _VerifyChangePasswordOtpPageState
         _resending = false;
         _inlineError = apiErrorText(error);
       });
+      if (isUnreachableError(error)) {
+        await showOfflineModal(context);
+      } else if (isServerUnavailableError(error)) {
+        final retry = await showServerUnavailableModal(context);
+        if (retry && mounted) {
+          _countdown?.cancel();
+          setState(() => _secondsLeft = 0);
+          await _resend();
+        }
+      }
     }
   }
 
@@ -272,6 +284,14 @@ class _VerifyChangePasswordOtpPageState
         _inlineError = apiErrorText(error);
       });
       _focusNodes.first.requestFocus();
+      if (isUnreachableError(error)) {
+        await showOfflineModal(context);
+      } else if (isServerUnavailableError(error)) {
+        final retry = await showServerUnavailableModal(context);
+        if (retry && mounted) {
+          await _verifyOtp();
+        }
+      }
     }
   }
 

@@ -8,6 +8,9 @@ import '../../../components/app_card/app_card.dart';
 import '../../../components/app_curved_scaffold/app_curved_scaffold.dart';
 import '../../../components/app_refresh_indicator/app_refresh_indicator.dart';
 import '../../../components/inbox_category_icon/inbox_category_icon.dart';
+import '../../../components/offline_notice_bar/offline_notice_bar.dart';
+import '../../../core/network/api_error_text.dart';
+import '../../../core/network/offline_navigation.dart';
 import '../../../core/router/route_names/route_names.dart';
 import '../../../core/theme/app_colors/app_colors.dart';
 import '../../../core/theme/app_style/app_style.dart';
@@ -83,8 +86,32 @@ class _InboxDetailPageState extends ConsumerState<InboxDetailPage> {
                 ? const Center(child: CircularProgressIndicator())
                 : _refreshableFill(
                     onRefresh: _refresh,
-                    child: Center(child: Text('${message.error}')),
+                    child: _detailError(message.error),
                   ),
+      ),
+    );
+  }
+
+  Widget _detailError(Object? error) {
+    if (isUnreachableError(error)) {
+      return OfflineEmptyState(scrollable: false, onRetry: _refresh);
+    }
+    if (isServerUnavailableError(error)) {
+      return ServerUnavailableEmptyState(
+        scrollable: false,
+        recoveryKey: 'inbox-detail-${widget.id}',
+        onRetry: _refresh,
+      );
+    }
+    return Center(
+      child: Padding(
+        padding: const EdgeInsets.all(24),
+        child: Text(
+          error == null
+              ? 'common.error'.tr()
+              : apiMessageText(error.toString()),
+          textAlign: TextAlign.center,
+        ),
       ),
     );
   }

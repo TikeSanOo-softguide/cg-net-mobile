@@ -114,17 +114,26 @@ final appRouterProvider = Provider<GoRouter>((ref) {
       GoRoute(
         path: RoutePaths.loginQa,
         name: RouteNames.loginQa,
-        builder: (context, state) => const LoginQaPage(),
+        pageBuilder: (context, state) => slidePage(
+          key: state.pageKey,
+          child: const LoginQaPage(),
+        ),
       ),
       GoRoute(
         path: RoutePaths.terms,
         name: RouteNames.terms,
-        builder: (context, state) => const TermsPage(),
+        pageBuilder: (context, state) => slidePage(
+          key: state.pageKey,
+          child: const TermsPage(),
+        ),
       ),
       GoRoute(
         path: RoutePaths.privacy,
         name: RouteNames.privacy,
-        builder: (context, state) => const PrivacyPage(),
+        pageBuilder: (context, state) => slidePage(
+          key: state.pageKey,
+          child: const PrivacyPage(),
+        ),
       ),
       GoRoute(
         path: RoutePaths.otpVerification,

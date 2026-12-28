@@ -87,6 +87,7 @@ class _PayBillPageState extends ConsumerState<PayBillPage> {
   List<InstallationApplicationOption> _packages = const [];
   bool _termLoading = false;
   bool _termFailed = false;
+  Object? _termError;
   String? _remarkServerError;
 
   @override
@@ -109,7 +110,10 @@ class _PayBillPageState extends ConsumerState<PayBillPage> {
     try {
       final decoded = jsonDecode(raw);
       if (decoded is! List) return;
-      final items = decoded.map(_FavoriteAccount.fromJson).whereType<_FavoriteAccount>().toList();
+      final items = decoded
+          .map(_FavoriteAccount.fromJson)
+          .whereType<_FavoriteAccount>()
+          .toList();
       if (!mounted) return;
       setState(() => _favorites = items);
     } catch (_) {}
@@ -127,7 +131,9 @@ class _PayBillPageState extends ConsumerState<PayBillPage> {
 
   String? get _myAccount {
     final bound = ref.read(boundBroadbandProvider);
-    if (bound != null && bound.account.trim().isNotEmpty) return bound.account.trim();
+    if (bound != null && bound.account.trim().isNotEmpty) {
+      return bound.account.trim();
+    }
     final profile = ref.read(profileControllerProvider);
     final account = profile.accountNumber.trim();
     return account.isEmpty ? null : account;
@@ -155,7 +161,8 @@ class _PayBillPageState extends ConsumerState<PayBillPage> {
     return account.isEmpty ? null : account;
   }
 
-  String _selectedService() => _payMode == 'mine' ? _myServiceType : _serviceType;
+  String _selectedService() =>
+      _payMode == 'mine' ? _myServiceType : _serviceType;
 
   Future<void> _check() async {
     if (_checking) return;
@@ -177,7 +184,9 @@ class _PayBillPageState extends ConsumerState<PayBillPage> {
           );
           if (!mounted) return;
           final saved = _favorites.any(
-            (item) => item.account == quote.account && item.serviceType == quote.serviceType,
+            (item) =>
+                item.account == quote.account &&
+                item.serviceType == quote.serviceType,
           );
           setState(() {
             _quote = quote;
@@ -185,6 +194,7 @@ class _PayBillPageState extends ConsumerState<PayBillPage> {
             _payKey = null;
             _packages = const [];
             _termFailed = false;
+            _termError = null;
             _step = _PayStep.term;
           });
           await _loadTerms();
@@ -229,12 +239,14 @@ class _PayBillPageState extends ConsumerState<PayBillPage> {
     if (quote == null || _payMode != 'other') return;
     setState(() => _favorite = value);
     final next = _favorites
-        .where((item) => !(item.account == quote.account && item.serviceType == quote.serviceType))
+        .where((item) => !(item.account == quote.account &&
+            item.serviceType == quote.serviceType))
         .toList();
     if (value) {
       next.insert(
         0,
-        _FavoriteAccount(account: quote.account, serviceType: quote.serviceType),
+        _FavoriteAccount(
+            account: quote.account, serviceType: quote.serviceType),
       );
     }
     await _saveFavorites(next);
@@ -246,33 +258,34 @@ class _PayBillPageState extends ConsumerState<PayBillPage> {
     final opened = Completer<void>();
     unawaited(
       showGeneralDialog<void>(
-      context: context,
-      barrierDismissible: false,
-      barrierLabel: MaterialLocalizations.of(context).modalBarrierDismissLabel,
-      barrierColor: const Color(0x6B000000),
-      transitionDuration: const Duration(milliseconds: 220),
-      pageBuilder: (ctx, animation, secondaryAnimation) {
-        if (!opened.isCompleted) opened.complete();
-        return Center(
-          child: ProcessingStatus(
-            label: 'common.processing'.tr(),
-          ),
-        );
-      },
-      transitionBuilder: (ctx, animation, secondaryAnimation, child) {
-        final curved = CurvedAnimation(
-          parent: animation,
-          curve: Curves.easeOutCubic,
-          reverseCurve: Curves.easeInCubic,
-        );
-        return FadeTransition(
-          opacity: curved,
-          child: ScaleTransition(
-            scale: Tween<double>(begin: 0.96, end: 1).animate(curved),
-            child: child,
-          ),
-        );
-      },
+        context: context,
+        barrierDismissible: false,
+        barrierLabel:
+            MaterialLocalizations.of(context).modalBarrierDismissLabel,
+        barrierColor: const Color(0x6B000000),
+        transitionDuration: const Duration(milliseconds: 220),
+        pageBuilder: (ctx, animation, secondaryAnimation) {
+          if (!opened.isCompleted) opened.complete();
+          return Center(
+            child: ProcessingStatus(
+              label: 'common.processing'.tr(),
+            ),
+          );
+        },
+        transitionBuilder: (ctx, animation, secondaryAnimation, child) {
+          final curved = CurvedAnimation(
+            parent: animation,
+            curve: Curves.easeOutCubic,
+            reverseCurve: Curves.easeInCubic,
+          );
+          return FadeTransition(
+            opacity: curved,
+            child: ScaleTransition(
+              scale: Tween<double>(begin: 0.96, end: 1).animate(curved),
+              child: child,
+            ),
+          );
+        },
       ).whenComplete(() {
         _processingOpen = false;
       }),
@@ -409,9 +422,8 @@ class _PayBillPageState extends ConsumerState<PayBillPage> {
               : quotedProductLine.isNotEmpty
                   ? quotedProductLine
                   : paid.productName,
-          monthCycle: paid.monthCycle > 0
-              ? paid.monthCycle
-              : (_quote?.monthCycle ?? 0),
+          monthCycle:
+              paid.monthCycle > 0 ? paid.monthCycle : (_quote?.monthCycle ?? 0),
           monthCycleUnit: paid.monthCycleUnit.trim().isNotEmpty
               ? paid.monthCycleUnit
               : (_quote?.monthCycleUnit ?? ''),
@@ -456,6 +468,7 @@ class _PayBillPageState extends ConsumerState<PayBillPage> {
     setState(() {
       _termLoading = true;
       _termFailed = false;
+      _termError = null;
     });
     try {
       final products = await ref
@@ -472,11 +485,12 @@ class _PayBillPageState extends ConsumerState<PayBillPage> {
         _termLoading = false;
         _quote = _quoteWithDefaultCycle(quote, matched);
       });
-    } catch (_) {
+    } catch (error) {
       if (!mounted) return;
       setState(() {
         _termLoading = false;
         _termFailed = true;
+        _termError = error;
         _packages = const [];
       });
     }
@@ -569,7 +583,8 @@ class _PayBillPageState extends ConsumerState<PayBillPage> {
                     serviceType: _serviceType,
                     favorites: _favorites,
                     onMode: (value) => setState(() => _mode = value),
-                    onServiceType: (value) => setState(() => _serviceType = value),
+                    onServiceType: (value) =>
+                        setState(() => _serviceType = value),
                     onPickFavorite: (item) {
                       _account.text = item.account;
                       setState(() => _serviceType = item.serviceType);
@@ -592,6 +607,7 @@ class _PayBillPageState extends ConsumerState<PayBillPage> {
                     packages: _packages,
                     loading: _termLoading,
                     failed: _termFailed,
+                    error: _termError,
                     onRetry: _loadTerms,
                     onSelectCycle: _selectCycle,
                   )
@@ -805,7 +821,9 @@ class _ChoiceBlock extends StatelessWidget {
                   style: AppTheme.english(
                     fontSize: 14,
                     fontWeight: selected ? FontWeight.w700 : FontWeight.w600,
-                    color: selected ? AppColors.textPrimary : AppColors.textSecondary,
+                    color: selected
+                        ? AppColors.textPrimary
+                        : AppColors.textSecondary,
                   ),
                 ),
                 if (value != null) ...[
@@ -819,7 +837,9 @@ class _ChoiceBlock extends StatelessWidget {
                       fontWeight: FontWeight.w600,
                       color: valueMuted
                           ? AppColors.textMuted
-                          : (selected ? AppColors.primary : AppColors.textPrimary),
+                          : (selected
+                              ? AppColors.primary
+                              : AppColors.textPrimary),
                     ),
                   ),
                 ],
@@ -945,52 +965,54 @@ class _OtherAccountForm extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
+          Text(
+            'home.pay_bill_service'.tr(),
+            style: AppTheme.english(
+              fontSize: 14,
+              fontWeight: FontWeight.w600,
+              color: AppColors.textSecondary,
+            ),
+          ),
+          const SizedBox(height: 8),
+          _pair(),
+          const SizedBox(height: 12),
+          AppInput(
+            controller: controller,
+            label: 'home.pay_bill_account_number'.tr(),
+            hint: 'home.pay_bill_account_hint'.tr(),
+            textInputAction: TextInputAction.done,
+            reserveErrorSpace: true,
+            validator: (value) {
+              final account = value?.trim() ?? '';
+              if (account.isEmpty) {
+                return 'broadband.validation.account_required'.tr();
+              }
+              if (account.length > 32) {
+                return 'broadband.validation.account_max_length'.tr();
+              }
+              return null;
+            },
+          ),
+          if (favorites.isNotEmpty) ...[
+            const SizedBox(height: 8),
             Text(
-              'home.pay_bill_service'.tr(),
+              'home.pay_bill_favorites'.tr(),
               style: AppTheme.english(
                 fontSize: 14,
                 fontWeight: FontWeight.w600,
-                color: AppColors.textSecondary,
+                color: AppColors.textMuted,
               ),
             ),
-            const SizedBox(height: 8),
-            _pair(),
-            const SizedBox(height: 12),
-            AppInput(
-              controller: controller,
-              label: 'home.pay_bill_account_number'.tr(),
-              hint: 'home.pay_bill_account_hint'.tr(),
-              textInputAction: TextInputAction.done,
-              reserveErrorSpace: true,
-              validator: (value) {
-                final account = value?.trim() ?? '';
-                if (account.isEmpty) return 'broadband.validation.account_required'.tr();
-                if (account.length > 32) {
-                  return 'broadband.validation.account_max_length'.tr();
-                }
-                return null;
-              },
-            ),
-            if (favorites.isNotEmpty) ...[
-              const SizedBox(height: 8),
-              Text(
-                'home.pay_bill_favorites'.tr(),
-                style: AppTheme.english(
-                  fontSize: 14,
-                  fontWeight: FontWeight.w600,
-                  color: AppColors.textMuted,
-                ),
+            for (final item in favorites)
+              _FavoriteRow(
+                item: item,
+                selected: controller.text.trim() == item.account &&
+                    serviceType == item.serviceType,
+                onTap: () => onPickFavorite(item),
+                onRemove: () => onRemoveFavorite(item),
               ),
-              for (final item in favorites)
-                _FavoriteRow(
-                  item: item,
-                  selected: controller.text.trim() == item.account &&
-                      serviceType == item.serviceType,
-                  onTap: () => onPickFavorite(item),
-                  onRemove: () => onRemoveFavorite(item),
-                ),
-            ],
           ],
+        ],
       ),
     );
   }
@@ -1045,7 +1067,8 @@ class _OtherAccountForm extends StatelessWidget {
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
                 if (selected) ...[
-                  const Icon(LucideIcons.check, size: 15, color: AppColors.primary),
+                  const Icon(LucideIcons.check,
+                      size: 15, color: AppColors.primary),
                   const SizedBox(width: 4),
                 ],
                 Flexible(
@@ -1056,7 +1079,9 @@ class _OtherAccountForm extends StatelessWidget {
                     style: AppTheme.english(
                       fontSize: 14,
                       fontWeight: FontWeight.w600,
-                      color: selected ? AppColors.primary : AppColors.textSecondary,
+                      color: selected
+                          ? AppColors.primary
+                          : AppColors.textSecondary,
                     ),
                   ),
                 ),
@@ -1104,7 +1129,8 @@ class _FavoriteRow extends StatelessWidget {
                     style: AppTheme.english(
                       fontSize: 14,
                       fontWeight: FontWeight.w600,
-                      color: selected ? AppColors.primary : AppColors.textPrimary,
+                      color:
+                          selected ? AppColors.primary : AppColors.textPrimary,
                     ),
                   ),
                 ),
@@ -1121,12 +1147,14 @@ class _FavoriteRow extends StatelessWidget {
                   onPressed: onRemove,
                   visualDensity: VisualDensity.compact,
                   padding: EdgeInsets.zero,
-                  constraints: const BoxConstraints.tightFor(width: 32, height: 32),
+                  constraints:
+                      const BoxConstraints.tightFor(width: 32, height: 32),
                   style: IconButton.styleFrom(
                     splashFactory: NoSplash.splashFactory,
                     overlayColor: Colors.transparent,
                   ),
-                  icon: const Icon(LucideIcons.x, size: 14, color: AppColors.textMuted),
+                  icon: const Icon(LucideIcons.x,
+                      size: 14, color: AppColors.textMuted),
                 ),
               ],
             ),

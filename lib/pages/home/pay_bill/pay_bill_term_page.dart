@@ -5,6 +5,7 @@ import 'package:flutter_lucide/flutter_lucide.dart';
 import '../../../components/app_card/app_card.dart';
 import '../../../components/app_spinner/app_spinner.dart';
 import '../../../components/offline_notice_bar/offline_notice_bar.dart';
+import '../../../core/network/offline_navigation.dart';
 import '../../../core/theme/app_colors/app_colors.dart';
 import '../../../core/theme/app_style/app_style.dart';
 import '../../../core/theme/app_theme/app_theme.dart';
@@ -25,14 +26,13 @@ List<InstallationApplicationOption> matchingPayBillProducts({
   return products
       .where((product) => providerLineOf(product) == line)
       .where((product) {
-        final productSpeedValue = (product.productSpeed ?? '').trim();
-        if (speed.isNotEmpty && productSpeedValue == speed) return true;
-        if (speedMbps > 0 && productSpeedMbps(product) == speedMbps) {
-          return true;
-        }
-        return false;
-      })
-      .toList(growable: false);
+    final productSpeedValue = (product.productSpeed ?? '').trim();
+    if (speed.isNotEmpty && productSpeedValue == speed) return true;
+    if (speedMbps > 0 && productSpeedMbps(product) == speedMbps) {
+      return true;
+    }
+    return false;
+  }).toList(growable: false);
 }
 
 int payBillSpeedMbps(String productSpeed) => _speedMbps(productSpeed);
@@ -49,6 +49,7 @@ class PayBillTermSheet extends StatelessWidget {
     required this.packages,
     required this.loading,
     required this.failed,
+    this.error,
     required this.onRetry,
     required this.onSelectCycle,
   });
@@ -57,6 +58,7 @@ class PayBillTermSheet extends StatelessWidget {
   final List<InstallationApplicationOption> packages;
   final bool loading;
   final bool failed;
+  final Object? error;
   final VoidCallback onRetry;
   final ValueChanged<int> onSelectCycle;
 
@@ -126,7 +128,32 @@ class PayBillTermSheet extends StatelessWidget {
                   ),
                 )
               else if (failed)
-                Center(child: OfflineRetryButton(onPressed: onRetry))
+                Center(
+                  child: isOfflineError(error)
+                      ? OfflineEmptyState(
+                          scrollable: false,
+                          onRetry: onRetry,
+                        )
+                      : isServerUnavailableError(error)
+                          ? ServerUnavailableEmptyState(
+                              scrollable: false,
+                              recoveryKey: 'pay-bill-terms',
+                              onRetry: onRetry,
+                            )
+                          : Column(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Text(
+                                  'common.error'.tr(),
+                                  style: AppTheme.body(
+                                    color: AppColors.textMuted,
+                                  ),
+                                ),
+                                const SizedBox(height: 8),
+                                OfflineRetryButton(onPressed: onRetry),
+                              ],
+                            ),
+                )
               else if (cycles.isEmpty)
                 Text(
                   'installationApplication.no_matching_packages'.tr(),

@@ -12,6 +12,7 @@ import '../../../core/theme/app_colors/app_colors.dart';
 import '../../../core/theme/app_style/app_style.dart';
 import '../../../core/theme/app_theme/app_theme.dart';
 import '../../../core/router/route_names/route_names.dart';
+import '../../../core/utils/api_field_error.dart';
 import '../../../core/utils/loading_helper.dart';
 import '../../../core/utils/max_length_limiter.dart';
 import '../../../models/user_model/user_model.dart';
@@ -67,9 +68,7 @@ class _EditProfilePageState extends ConsumerState<EditProfilePage> {
     ref.listen<EditProfileState>(
       editProfileControllerProvider,
       (previous, next) {
-        if (previous?.isLoading == true &&
-            !next.isLoading &&
-            _submitting) {
+        if (previous?.isLoading == true && !next.isLoading && _submitting) {
           setState(() => _submitting = false);
         }
       },
@@ -142,7 +141,8 @@ class _EditProfilePageState extends ConsumerState<EditProfilePage> {
                           return 'set_credentials.username_max'.tr();
                         }
 
-                        if (!RegExp(r'^[\p{L}\p{M}\p{N}_ ]+$', unicode: true).hasMatch(username)) {
+                        if (!RegExp(r'^[\p{L}\p{M}\p{N}_ ]+$', unicode: true)
+                            .hasMatch(username)) {
                           return 'set_credentials.username_chars'.tr();
                         }
                         return null;
@@ -189,6 +189,15 @@ class _EditProfilePageState extends ConsumerState<EditProfilePage> {
                               }
                               if (success && context.mounted) {
                                 context.pop();
+                                return;
+                              }
+                              if (context.mounted) {
+                                final error = ref
+                                    .read(editProfileControllerProvider)
+                                    .error;
+                                if (error != null) {
+                                  await showApiErrorModal(context, error);
+                                }
                               }
                             },
                     ),

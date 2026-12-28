@@ -7,6 +7,7 @@ import '../../../components/app_glass_tab_bar/app_glass_tab_bar.dart';
 import '../../../components/app_refresh_indicator/app_refresh_indicator.dart';
 import '../../../components/empty_state/empty_state.dart';
 import '../../../components/offline_notice_bar/offline_notice_bar.dart';
+import '../../../components/page_skeletons/glass_tab_bar_skeleton.dart';
 import '../../../components/page_skeletons/package_skeletons.dart';
 import '../../../components/quick_action_icon_chip/quick_action_icon_chip.dart';
 import '../../../core/network/api_error_text.dart';
@@ -72,6 +73,13 @@ class _PackageListPageState extends ConsumerState<PackageListPage>
   @override
   Widget build(BuildContext context) {
     final locale = context.locale.languageCode;
+    final packageState = ref.watch(packageListControllerProvider);
+    final showTabs = packageState.catalogs.values.any(
+      (snapshot) =>
+          snapshot.status == PackageListStatus.data ||
+          snapshot.status == PackageListStatus.empty,
+    );
+    final showTabSkeleton = !showTabs && packageState.isAnyLoading;
 
     return AppCurvedScaffold(
       key: ValueKey('package-list-$locale'),
@@ -79,16 +87,18 @@ class _PackageListPageState extends ConsumerState<PackageListPage>
       showBack: false,
       body: Column(
         children: [
-          Padding(
-            padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
-            child: AppGlassTabBar(
-              controller: _tabs,
-              compact: true,
-              labels: [
-                for (final catalog in PackageCatalog.values) catalog.labelKey,
-              ],
-            ),
-          ),
+          if (showTabs)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+              child: AppGlassTabBar(
+                controller: _tabs,
+                labels: [
+                  for (final catalog in PackageCatalog.values) catalog.labelKey,
+                ],
+              ),
+            )
+          else if (showTabSkeleton)
+            GlassTabBarSkeleton(tabCount: PackageCatalog.values.length),
           Expanded(
             child: TabBarView(
               controller: _tabs,

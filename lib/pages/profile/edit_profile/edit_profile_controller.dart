@@ -5,15 +5,25 @@ import '../../../data/profile/profile_repository.dart';
 import '../profile/profile_controller.dart';
 
 class EditProfileState {
-  const EditProfileState({this.isLoading = false, this.errorMessage});
+  const EditProfileState({
+    this.isLoading = false,
+    this.errorMessage,
+    this.error,
+  });
 
   final bool isLoading;
   final String? errorMessage;
+  final Object? error;
 
-  EditProfileState copyWith({bool? isLoading, String? errorMessage}) {
+  EditProfileState copyWith({
+    bool? isLoading,
+    String? errorMessage,
+    Object? error,
+  }) {
     return EditProfileState(
       isLoading: isLoading ?? this.isLoading,
       errorMessage: errorMessage,
+      error: error,
     );
   }
 }
@@ -39,23 +49,17 @@ class EditProfileController extends StateNotifier<EditProfileState> {
       state = state.copyWith(isLoading: false);
       return true;
     } on ApiException catch (e) {
-      if (e.failure == ApiFailure.unknown || e.failure == ApiFailure.server) {
-        final current = _ref.read(profileControllerProvider);
-        await _ref.read(profileControllerProvider.notifier).updateProfile(
-              current.copyWith(fullName: fullName),
-            );
-        state = state.copyWith(isLoading: false);
-        return true;
-      }
       state = state.copyWith(
         isLoading: false,
         errorMessage: e.detail ?? e.messageKey,
+        error: e,
       );
       return false;
     } catch (e) {
       state = state.copyWith(
         isLoading: false,
         errorMessage: e.toString(),
+        error: e,
       );
       return false;
     }

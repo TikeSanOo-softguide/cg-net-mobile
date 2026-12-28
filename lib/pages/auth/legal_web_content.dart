@@ -3,6 +3,8 @@ import 'package:flutter/material.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'package:webview_flutter/webview_flutter.dart';
 
+import '../../components/offline_notice_bar/offline_notice_bar.dart';
+import '../../core/network/network_status.dart';
 import '../../core/theme/app_colors/app_colors.dart';
 import '../../core/theme/app_theme/app_theme.dart';
 
@@ -39,11 +41,39 @@ class LegalWebContent extends StatefulWidget {
   State<LegalWebContent> createState() => _LegalWebContentState();
 }
 
+enum _LegalLoadFailure { generic, offline, server }
+
 class _LegalWebContentState extends State<LegalWebContent> {
   late final WebViewController _controller;
   Uri? _initialUri;
   int _progress = 0;
   bool _failed = false;
+  _LegalLoadFailure _failure = _LegalLoadFailure.generic;
+
+  static bool _isNetworkError(WebResourceErrorType? type) {
+    return type == WebResourceErrorType.connect ||
+        type == WebResourceErrorType.hostLookup ||
+        type == WebResourceErrorType.timeout ||
+        type == WebResourceErrorType.io;
+  }
+
+  void _retry() {
+    final uri = Uri.tryParse(widget.url);
+    if (uri == null || !isAllowedLegalWebUrl(uri)) {
+      setState(() {
+        _failed = true;
+        _failure = _LegalLoadFailure.generic;
+        _progress = 0;
+      });
+      return;
+    }
+    setState(() {
+      _failed = false;
+      _failure = _LegalLoadFailure.generic;
+      _progress = 0;
+    });
+    _controller.loadRequest(uri);
+  }
 
   @override
   void initState() {
@@ -53,6 +83,7 @@ class _LegalWebContentState extends State<LegalWebContent> {
       _initialUri = uri;
     } else {
       _failed = true;
+      _failure = _LegalLoadFailure.generic;
     }
 
     _controller = WebViewController()
@@ -86,7 +117,17 @@ class _LegalWebContentState extends State<LegalWebContent> {
           },
           onWebResourceError: (error) {
             if (error.isForMainFrame != false && mounted) {
-              setState(() => _failed = true);
+              setState(() {
+                _failed = true;
+                if (!_isNetworkError(error.errorType)) {
+                  _failure = _LegalLoadFailure.generic;
+                } else if (NetworkStatusSnapshot.current ==
+                    NetworkStatus.offline) {
+                  _failure = _LegalLoadFailure.offline;
+                } else {
+                  _failure = _LegalLoadFailure.server;
+                }
+              });
             }
           },
         ),
@@ -113,55 +154,54 @@ class _LegalWebContentState extends State<LegalWebContent> {
             children: [
               WebViewWidget(controller: _controller),
               if (_failed)
-                ColoredBox(
-                  color: AppColors.surface,
-                  child: Center(
-                    child: Padding(
-                      padding: const EdgeInsets.all(24),
-                      child: Column(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Text(
-                            'common.error'.tr(),
-                            textAlign: TextAlign.center,
-                            style: AppTheme.english(
-                              fontSize: 15,
-                              fontWeight: FontWeight.w600,
-                              color: AppColors.textPrimary,
-                            ),
-                          ),
-                          const SizedBox(height: 8),
-                          Text(
-                            'common.retry'.tr(),
-                            textAlign: TextAlign.center,
-                            style: AppTheme.english(
-                              fontSize: 14,
-                              fontWeight: FontWeight.w400,
-                              color: AppColors.textSecondary,
-                            ),
-                          ),
-                          const SizedBox(height: 12),
-                          OutlinedButton(
-                            onPressed: () {
-                              final uri = Uri.tryParse(widget.url);
-                              if (uri == null || !isAllowedLegalWebUrl(uri)) {
-                                setState(() {
-                                  _failed = true;
-                                  _progress = 0;
-                                });
-                                return;
-                              }
-                              setState(() {
-                                _failed = false;
-                                _progress = 0;
-                              });
-                              _controller.loadRequest(uri);
-                            },
-                            child: Text('common.retry'.tr()),
-                          ),
-                        ],
-                      ),
-                    ),
+                Positioned.fill(
+                  child: ColoredBox(
+                    color: AppColors.surface,
+                    child: _failure == _LegalLoadFailure.offline
+                        ? OfflineEmptyState(
+                            scrollable: false,
+                            onRetry: _retry,
+                          )
+                        : _failure == _LegalLoadFailure.server
+                            ? ServerUnavailableEmptyState(
+                                scrollable: false,
+                                recoveryKey: 'legal-web',
+                                onRetry: _retry,
+                              )
+                            : Center(
+                                child: Padding(
+                                  padding: const EdgeInsets.all(24),
+                                  child: Column(
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: [
+                                      Text(
+                                        'common.error'.tr(),
+                                        textAlign: TextAlign.center,
+                                        style: AppTheme.english(
+                                          fontSize: 15,
+                                          fontWeight: FontWeight.w600,
+                                          color: AppColors.textPrimary,
+                                        ),
+                                      ),
+                                      const SizedBox(height: 8),
+                                      Text(
+                                        'common.retry'.tr(),
+                                        textAlign: TextAlign.center,
+                                        style: AppTheme.english(
+                                          fontSize: 14,
+                                          fontWeight: FontWeight.w400,
+                                          color: AppColors.textSecondary,
+                                        ),
+                                      ),
+                                      const SizedBox(height: 12),
+                                      OutlinedButton(
+                                        onPressed: _retry,
+                                        child: Text('common.retry'.tr()),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                              ),
                   ),
                 ),
             ],

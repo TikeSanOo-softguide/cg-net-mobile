@@ -241,8 +241,7 @@ void main() {
 
       await repo.fetchProfile();
 
-      final cached =
-          jsonDecode(storage.cachedProfile!) as Map<String, dynamic>;
+      final cached = jsonDecode(storage.cachedProfile!) as Map<String, dynamic>;
       expect(cached.containsKey('wallet'), isFalse);
       expect(cached.containsKey('broadbandAccount'), isFalse);
 
@@ -302,7 +301,7 @@ void main() {
       expect(profile.fullName, 'New Profile Name');
     });
 
-    test('save optimistically updates profile on server error', () async {
+    test('save reports server error without updating profile', () async {
       final preferences = await _mockSharedPreferences();
       final adapter = _ProfileAdapter(statusCode: 500);
       final dio = Dio()..httpClientAdapter = adapter;
@@ -319,12 +318,15 @@ void main() {
       addTearDown(container.dispose);
 
       final controller = container.read(editProfileControllerProvider.notifier);
-      final success = await controller.save(fullName: 'Optimistic Name');
+      final success = await controller.save(fullName: 'Failed Name');
 
-      expect(success, isTrue);
+      expect(success, isFalse);
+      expect(container.read(editProfileControllerProvider).errorMessage,
+          isNotNull);
+      expect(container.read(editProfileControllerProvider).error, isNotNull);
 
       final profile = container.read(profileControllerProvider);
-      expect(profile.fullName, 'Optimistic Name');
+      expect(profile.fullName, isEmpty);
     });
   });
 }

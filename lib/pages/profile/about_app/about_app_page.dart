@@ -6,8 +6,10 @@ import 'package:url_launcher/url_launcher.dart';
 import '../../../components/app_card/app_card.dart';
 import '../../../components/app_curved_scaffold/app_curved_scaffold.dart';
 import '../../../components/app_logo/app_logo.dart';
+import '../../../components/offline_notice_bar/offline_notice_bar.dart';
 import '../../../components/page_skeletons/about_skeleton.dart';
 import '../../../core/locale/app_locale_provider.dart';
+import '../../../core/network/offline_navigation.dart';
 import '../../../core/theme/app_theme/app_theme.dart';
 import '../../../core/network/api_error_text.dart';
 import '../../../core/network/api_exception.dart';
@@ -30,54 +32,59 @@ class AboutAppPage extends ConsumerWidget {
       showBack: true,
       body: SafeArea(
         top: false,
-        child: ListView(
-          padding: const EdgeInsets.fromLTRB(16, 20, 16, 24),
-          children: [
-            const _AboutLogo(),
-            const SizedBox(height: 20),
-            appVersion.when(
-              loading: () => const AboutVersionSkeleton(),
-              error: (error, _) => _LoadError(
-                message: error is ApiException
-                    ? apiErrorOrFallback(error)
-                    : 'profile.version_load_failed'.tr(),
-                onRetry: () => ref.refresh(aboutAppVersionProvider),
-              ),
-              data: (info) => _VersionContent(
-                info: info,
-                installedVersion: installedVersion.valueOrNull?.version,
-                languageCode: languageCode,
-              ),
+        child: appVersion.when(
+          loading: () => _aboutList(context, const AboutVersionSkeleton()),
+          error: (error, _) => _LoadError(
+            error: error,
+            onRetry: () => ref.refresh(aboutAppVersionProvider),
+          ),
+          data: (info) => _aboutList(
+            context,
+            _VersionContent(
+              info: info,
+              installedVersion: installedVersion.valueOrNull?.version,
+              languageCode: languageCode,
             ),
-            const SizedBox(height: 24),
-            Text(
-              'profile.icon_credits'.tr(),
-              textAlign: TextAlign.center,
-              style: Theme.of(context).textTheme.bodySmall,
-            ),
-            const SizedBox(height: 6),
-            const Center(
-              child: _CreditLink(
-                label: 'Flaticon.com',
-                url: 'https://www.flaticon.com',
-              ),
-            ),
-            const SizedBox(height: 12),
-            Text(
-              'profile.illustration_credits'.tr(),
-              textAlign: TextAlign.center,
-              style: Theme.of(context).textTheme.bodySmall,
-            ),
-            const SizedBox(height: 6),
-            const Center(
-              child: _CreditLink(
-                label: 'Storyset.com',
-                url: 'https://storyset.com',
-              ),
-            ),
-          ],
+          ),
         ),
       ),
+    );
+  }
+
+  Widget _aboutList(BuildContext context, Widget versionChild) {
+    return ListView(
+      padding: const EdgeInsets.fromLTRB(16, 20, 16, 24),
+      children: [
+        const _AboutLogo(),
+        const SizedBox(height: 20),
+        versionChild,
+        const SizedBox(height: 24),
+        Text(
+          'profile.icon_credits'.tr(),
+          textAlign: TextAlign.center,
+          style: Theme.of(context).textTheme.bodySmall,
+        ),
+        const SizedBox(height: 6),
+        const Center(
+          child: _CreditLink(
+            label: 'Flaticon.com',
+            url: 'https://www.flaticon.com',
+          ),
+        ),
+        const SizedBox(height: 12),
+        Text(
+          'profile.illustration_credits'.tr(),
+          textAlign: TextAlign.center,
+          style: Theme.of(context).textTheme.bodySmall,
+        ),
+        const SizedBox(height: 6),
+        const Center(
+          child: _CreditLink(
+            label: 'Storyset.com',
+            url: 'https://storyset.com',
+          ),
+        ),
+      ],
     );
   }
 }
@@ -341,26 +348,41 @@ class _CreditLink extends StatelessWidget {
 }
 
 class _LoadError extends StatelessWidget {
-  const _LoadError({required this.message, required this.onRetry});
+  const _LoadError({required this.error, required this.onRetry});
 
-  final String message;
+  final Object error;
   final VoidCallback onRetry;
 
   @override
   Widget build(BuildContext context) {
-    return AppCard(
-      padding: const EdgeInsets.all(20),
-      borderRadius: AppStyle.borderRadiusLg,
-      child: Column(
-        children: [
-          Text(message, textAlign: TextAlign.center),
-          const SizedBox(height: 12),
-          TextButton.icon(
-            onPressed: onRetry,
-            icon: const Icon(Icons.refresh),
-            label: Text('common.retry'.tr()),
-          ),
-        ],
+    if (isOfflineError(error)) {
+      return OfflineEmptyState(onRetry: onRetry);
+    }
+    if (isServerUnavailableError(error)) {
+      return ServerUnavailableEmptyState(
+        recoveryKey: 'about-app',
+        onRetry: onRetry,
+      );
+    }
+    final message = error is ApiException
+        ? apiErrorOrFallback(error)
+        : 'profile.version_load_failed'.tr();
+    return Center(
+      child: AppCard(
+        padding: const EdgeInsets.all(20),
+        borderRadius: AppStyle.borderRadiusLg,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text(message, textAlign: TextAlign.center),
+            const SizedBox(height: 12),
+            TextButton.icon(
+              onPressed: onRetry,
+              icon: const Icon(Icons.refresh),
+              label: Text('common.retry'.tr()),
+            ),
+          ],
+        ),
       ),
     );
   }

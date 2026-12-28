@@ -8,7 +8,9 @@ import '../../../components/activity_list_card/activity_list_card.dart';
 import '../../../components/app_card/app_card.dart';
 import '../../../components/app_curved_scaffold/app_curved_scaffold.dart';
 import '../../../components/app_refresh_indicator/app_refresh_indicator.dart';
+import '../../../components/offline_notice_bar/offline_notice_bar.dart';
 import '../../../core/network/message_codes.dart';
+import '../../../core/network/offline_navigation.dart';
 import '../pay_bill/pay_bill_result.dart';
 import '../../../core/theme/app_colors/app_colors.dart';
 import '../../../core/theme/app_theme/app_theme.dart';
@@ -27,6 +29,7 @@ class ActivityDetailPage extends ConsumerStatefulWidget {
 
 class _ActivityDetailPageState extends ConsumerState<ActivityDetailPage> {
   late ActivityItem _item;
+  Object? _refreshError;
 
   @override
   void initState() {
@@ -41,12 +44,54 @@ class _ActivityDetailPageState extends ConsumerState<ActivityDetailPage> {
   }
 
   Future<void> _refresh() async {
+    if (mounted) {
+      setState(() => _refreshError = null);
+    }
     try {
       final detail =
           await ref.read(historyRepositoryProvider).fetchById(_item.id);
       if (!mounted) return;
-      setState(() => _item = _activityFromHistory(detail, _item));
-    } catch (_) {}
+      setState(() {
+        _item = _activityFromHistory(detail, _item);
+        _refreshError = null;
+      });
+    } catch (error) {
+      if (!mounted) return;
+      setState(() => _refreshError = error);
+    }
+  }
+
+  Widget _refreshErrorCard(Object error) {
+    if (isOfflineError(error)) {
+      return OfflineEmptyState(scrollable: false, onRetry: _refresh);
+    }
+    if (isServerUnavailableError(error)) {
+      return ServerUnavailableEmptyState(
+        scrollable: false,
+        recoveryKey: 'activity-detail',
+        onRetry: _refresh,
+      );
+    }
+    return AppCard(
+      elevated: false,
+      bordered: false,
+      padding: const EdgeInsets.all(14),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Text(
+            'common.error'.tr(),
+            textAlign: TextAlign.center,
+            style: AppTheme.body(color: AppColors.textMuted),
+          ),
+          const SizedBox(height: 8),
+          TextButton(
+            onPressed: _refresh,
+            child: Text('common.retry'.tr()),
+          ),
+        ],
+      ),
+    );
   }
 
   static const _creditGreen = Color(0xFF3D7A12);
@@ -89,6 +134,10 @@ class _ActivityDetailPageState extends ConsumerState<ActivityDetailPage> {
           physics: const AlwaysScrollableScrollPhysics(),
           padding: const EdgeInsets.fromLTRB(16, 16, 16, 24),
           children: [
+            if (_refreshError != null) ...[
+              _refreshErrorCard(_refreshError!),
+              const SizedBox(height: 12),
+            ],
             AppCard(
               elevated: false,
               bordered: false,

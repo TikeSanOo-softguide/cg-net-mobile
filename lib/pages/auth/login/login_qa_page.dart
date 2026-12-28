@@ -7,7 +7,9 @@ import 'package:url_launcher/url_launcher.dart';
 
 import '../../../components/app_card/app_card.dart';
 import '../../../components/app_curved_scaffold/app_curved_scaffold.dart';
+import '../../../components/offline_notice_bar/offline_notice_bar.dart';
 import '../../../core/locale/app_locale_provider.dart';
+import '../../../core/network/offline_navigation.dart';
 import '../../../core/theme/app_colors/app_colors.dart';
 import '../../../core/theme/app_style/app_style.dart';
 import '../../../core/theme/app_theme/app_theme.dart';
@@ -65,6 +67,36 @@ class LoginQaPage extends ConsumerWidget {
     );
   }
 
+  static Widget _remoteErrorState(
+    Object error, {
+    required VoidCallback onRetry,
+    required String recoveryKey,
+  }) {
+    if (isUnreachableError(error)) {
+      return OfflineEmptyState(scrollable: false, onRetry: onRetry);
+    }
+    if (isServerUnavailableError(error)) {
+      return ServerUnavailableEmptyState(
+        scrollable: false,
+        recoveryKey: recoveryKey,
+        onRetry: onRetry,
+      );
+    }
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 12),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Text('common.error'.tr(), style: _bodyStyle),
+          TextButton(
+            onPressed: onRetry,
+            child: Text('common.retry'.tr()),
+          ),
+        ],
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final localeCode = ref.watch(appLocaleProvider);
@@ -72,6 +104,7 @@ class LoginQaPage extends ConsumerWidget {
     final supportContactsAsync = ref.watch(supportContactProvider);
     final _ = context.locale;
 
+    Object? faqError;
     final faqItems = faqAsync.when(
       data: (items) {
         if (items.isEmpty) {
@@ -88,10 +121,14 @@ class LoginQaPage extends ConsumerWidget {
             .toList();
       },
       loading: () => <_QaItemData>[],
-      error: (_, __) => <_QaItemData>[],
+      error: (error, __) {
+        faqError = error;
+        return <_QaItemData>[];
+      },
     );
 
     final cachedContacts = supportContactsAsync.valueOrNull;
+    Object? contactsError;
     final hotlineContent = cachedContacts != null
         ? _hotlineContent(cachedContacts)
         : supportContactsAsync.when(
@@ -100,41 +137,47 @@ class LoginQaPage extends ConsumerWidget {
               padding: EdgeInsets.symmetric(vertical: 16),
               child: Center(child: CircularProgressIndicator()),
             ),
-            error: (_, __) => Padding(
-              padding: const EdgeInsets.symmetric(vertical: 12),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Text('common.error'.tr(), style: _bodyStyle),
-                  TextButton(
-                    onPressed: () => ref.invalidate(supportContactProvider),
-                    child: Text('common.retry'.tr()),
-                  ),
-                ],
-              ),
-            ),
+            error: (error, __) {
+              contactsError = error;
+              return _remoteErrorState(
+                error,
+                recoveryKey: 'login-qa-contacts',
+                onRetry: () => ref.invalidate(supportContactProvider),
+              );
+            },
           );
 
-    final qaWidgets = faqItems.isNotEmpty
-        ? faqItems
-            .map(
-              (item) => _QaItem(
-                question: item.question,
-                answer: item.answer,
-                titleStyle: _titleStyle,
-                bodyStyle: _bodyStyle,
-              ),
-            )
-            .toList()
-        : [
-            for (var i = 0; i < _items.length; i += 2)
-              _QaItem(
-                question: _items[i].tr(),
-                answer: _items[i + 1].tr(),
-                titleStyle: _titleStyle,
-                bodyStyle: _bodyStyle,
-              ),
-          ];
+    final combinedError =
+        faqError != null && contactsError != null ? faqError : null;
+
+    final qaWidgets = faqError != null
+        ? [
+            _remoteErrorState(
+              faqError!,
+              recoveryKey: 'login-qa-faq',
+              onRetry: () => ref.invalidate(faqProvider),
+            ),
+          ]
+        : faqItems.isNotEmpty
+            ? faqItems
+                .map(
+                  (item) => _QaItem(
+                    question: item.question,
+                    answer: item.answer,
+                    titleStyle: _titleStyle,
+                    bodyStyle: _bodyStyle,
+                  ),
+                )
+                .toList()
+            : [
+                for (var i = 0; i < _items.length; i += 2)
+                  _QaItem(
+                    question: _items[i].tr(),
+                    answer: _items[i + 1].tr(),
+                    titleStyle: _titleStyle,
+                    bodyStyle: _bodyStyle,
+                  ),
+              ];
 
     return AppCurvedScaffold(
       key: ValueKey('login-qa-$localeCode'),
@@ -149,52 +192,72 @@ class LoginQaPage extends ConsumerWidget {
       ),
       showBack: true,
       onBack: () => context.pop(),
-      body: ListView(
-        padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
-        children: [
-          AppCard(
-            elevated: false,
-            bordered: false,
-            color: AppColors.surface,
-            borderRadius: BorderRadius.circular(8),
-            padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                _QaSectionHeading(
-                  icon: Icons.help_outline,
-                  title: 'login.qa_title'.tr(),
-                  subtitle: 'login.qa_subtitle'.tr(),
+      body: combinedError != null
+          ? LayoutBuilder(
+              builder: (context, constraints) => SingleChildScrollView(
+                physics: const AlwaysScrollableScrollPhysics(),
+                child: ConstrainedBox(
+                  constraints: BoxConstraints(minHeight: constraints.maxHeight),
+                  child: Center(
+                    child: _remoteErrorState(
+                      combinedError,
+                      recoveryKey: 'login-qa',
+                      onRetry: () {
+                        ref.invalidate(faqProvider);
+                        ref.invalidate(supportContactProvider);
+                      },
+                    ),
+                  ),
                 ),
-                const SizedBox(height: 10),
-                for (var i = 0; i < qaWidgets.length; i++) ...[
-                  qaWidgets[i],
-                  if (i != qaWidgets.length - 1)
-                    const Divider(height: 1, color: AppColors.borderLight),
-                ],
+              ),
+            )
+          : ListView(
+              padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
+              children: [
+                AppCard(
+                  elevated: false,
+                  bordered: false,
+                  color: AppColors.surface,
+                  borderRadius: BorderRadius.circular(8),
+                  padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      _QaSectionHeading(
+                        icon: Icons.help_outline,
+                        title: 'login.qa_title'.tr(),
+                        subtitle: 'login.qa_subtitle'.tr(),
+                      ),
+                      const SizedBox(height: 10),
+                      for (var i = 0; i < qaWidgets.length; i++) ...[
+                        qaWidgets[i],
+                        if (i != qaWidgets.length - 1)
+                          const Divider(
+                              height: 1, color: AppColors.borderLight),
+                      ],
+                    ],
+                  ),
+                ),
+                const SizedBox(height: 2),
+                AppCard(
+                  elevated: false,
+                  bordered: false,
+                  borderRadius: BorderRadius.circular(8),
+                  padding: const EdgeInsets.all(16),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      _QaSectionHeading(
+                        icon: LucideIcons.headset,
+                        title: 'login.hotline_title'.tr(),
+                      ),
+                      const SizedBox(height: 10),
+                      hotlineContent,
+                    ],
+                  ),
+                ),
               ],
             ),
-          ),
-          const SizedBox(height: 2),
-          AppCard(
-            elevated: false,
-            bordered: false,
-            borderRadius: BorderRadius.circular(8),
-            padding: const EdgeInsets.all(16),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                _QaSectionHeading(
-                  icon: LucideIcons.headset,
-                  title: 'login.hotline_title'.tr(),
-                ),
-                const SizedBox(height: 10),
-                hotlineContent,
-              ],
-            ),
-          ),
-        ],
-      ),
     );
   }
 }

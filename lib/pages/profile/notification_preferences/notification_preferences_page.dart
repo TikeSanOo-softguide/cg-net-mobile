@@ -5,11 +5,14 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../components/app_card/app_card.dart';
 import '../../../components/app_curved_scaffold/app_curved_scaffold.dart';
 import '../../../components/inbox_category_icon/inbox_category_icon.dart';
+import '../../../components/offline_notice_bar/offline_notice_bar.dart';
 import '../../../components/quick_action_icon_chip/quick_action_icon_chip.dart';
 import '../../../core/network/api_exception.dart';
+import '../../../core/network/offline_navigation.dart';
 import '../../../core/theme/app_colors/app_colors.dart';
 import '../../../core/theme/app_style/app_style.dart';
 import '../../../core/theme/app_theme/app_theme.dart';
+import '../../../core/utils/api_field_error.dart';
 import '../../../core/utils/loading_helper.dart';
 import '../../../models/notification_preferences_model/notification_preferences_model.dart';
 import '../../../models/user_model/user_model.dart';
@@ -42,19 +45,32 @@ class _NotificationPreferencesPageState
           preferences,
         ),
         loading: () => const SizedBox.shrink(),
-        error: (error, stackTrace) => Center(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Text('profile.notifications_load_failed'.tr()),
-              const SizedBox(height: 8),
-              TextButton(
-                onPressed: () => controller.reload(),
-                child: Text('common.retry'.tr()),
-              ),
-            ],
-          ),
-        ),
+        error: (error, stackTrace) {
+          if (isOfflineError(error)) {
+            return OfflineEmptyState(
+              onRetry: () => controller.reload(),
+            );
+          }
+          if (isServerUnavailableError(error)) {
+            return ServerUnavailableEmptyState(
+              recoveryKey: 'notification-preferences',
+              onRetry: () => controller.reload(),
+            );
+          }
+          return Center(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text('profile.notifications_load_failed'.tr()),
+                const SizedBox(height: 8),
+                TextButton(
+                  onPressed: () => controller.reload(),
+                  child: Text('common.retry'.tr()),
+                ),
+              ],
+            ),
+          );
+        },
       ),
     );
   }
@@ -141,11 +157,12 @@ class _NotificationPreferencesPageState
   ) async {
     try {
       await LoadingHelper.runWithLoading(update);
-    } on ApiException {
+    } on ApiException catch (error) {
       if (!context.mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('profile.notifications_update_failed'.tr())),
-      );
+      await showApiErrorModal(context, error);
+    } catch (error) {
+      if (!context.mounted) return;
+      await showApiErrorModal(context, error);
     }
   }
 }

@@ -6,9 +6,12 @@ import '../../components/app_card/app_card.dart';
 import '../../core/router/app_navigation.dart';
 import '../../core/router/slide_page.dart';
 import '../../components/app_curved_scaffold/app_curved_scaffold.dart';
+import '../../components/app_dialog/app_dialog.dart';
+import '../../core/network/offline_navigation.dart';
 import '../../core/theme/app_colors/app_colors.dart';
 import '../../core/theme/app_style/app_style.dart';
 import '../../core/theme/app_theme/app_theme.dart';
+import '../../core/utils/api_field_error.dart';
 import '../../data/requests/installation_application/installation_application_repository.dart';
 
 void openRequestDetail(
@@ -261,15 +264,43 @@ class _NearestLocationRowState extends ConsumerState<_NearestLocationRow> {
     final latitude = widget.latitude;
     final longitude = widget.longitude;
     if (latitude == null || longitude == null) return;
-    final name = await ref
-        .read(installationApplicationRepositoryProvider)
-        .reverseGeocode(latitude: latitude, longitude: longitude);
-    if (!mounted) return;
-    setState(() {
-      _value = name?.trim().isNotEmpty == true
-          ? name!.trim()
-          : 'installationApplication.location_lookup_error'.tr();
-    });
+    if (mounted) {
+      setState(() {
+        _value = 'installationApplication.location_name_loading'.tr();
+      });
+    }
+    while (true) {
+      try {
+        final name = await ref
+            .read(installationApplicationRepositoryProvider)
+            .reverseGeocode(latitude: latitude, longitude: longitude);
+        if (!mounted) return;
+        setState(() {
+          _value = name?.trim().isNotEmpty == true
+              ? name!.trim()
+              : 'installationApplication.location_lookup_error'.tr();
+        });
+        return;
+      } catch (error) {
+        if (!mounted) return;
+        if (isUnreachableError(error)) {
+          final retry = await showOfflineModal(context);
+          if (!mounted) return;
+          if (retry) continue;
+        } else if (isServerUnavailableError(error)) {
+          final retry = await showServerUnavailableModal(context);
+          if (!mounted) return;
+          if (retry) continue;
+        } else {
+          await showApiErrorModal(context, error);
+        }
+        if (!mounted) return;
+        setState(() {
+          _value = 'installationApplication.location_lookup_error'.tr();
+        });
+        return;
+      }
+    }
   }
 
   @override

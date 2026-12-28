@@ -70,6 +70,8 @@ class _HistoryPageState extends ConsumerState<HistoryPage>
     with SingleTickerProviderStateMixin {
   late final TabController _tabController;
   late ActivityDateFilter _filter;
+  bool _filterLoading = false;
+  int _filterRequest = 0;
 
   static const _tabLabels = [
     'history.tab_all',
@@ -102,9 +104,30 @@ class _HistoryPageState extends ConsumerState<HistoryPage>
       context,
       initial: _filter,
     );
-    if (result != null && mounted) {
-      setState(() => _filter = result);
+    if (result == null || !mounted) return;
+    if (result.period == _filter.period &&
+        _historyRangeKey(result) == _historyRangeKey(_filter)) {
+      return;
     }
+    final request = ++_filterRequest;
+    final rangeKey = _historyRangeKey(result);
+    final activeType = _tabTypes[_tabController.index];
+    ref.invalidate(historyFlowTotalsProvider(rangeKey));
+    for (final type in _tabTypes) {
+      ref.invalidate(quickActionHistoryProvider(type));
+    }
+    setState(() {
+      _filter = result;
+      _filterLoading = true;
+    });
+    try {
+      await Future.wait([
+        ref.read(historyFlowTotalsProvider(rangeKey).future),
+        ref.read(quickActionHistoryProvider(activeType).future),
+      ]);
+    } catch (_) {}
+    if (!mounted || request != _filterRequest) return;
+    setState(() => _filterLoading = false);
   }
 
   Future<void> _reloadHistory() async {
@@ -128,16 +151,19 @@ class _HistoryPageState extends ConsumerState<HistoryPage>
     final locale = ref.watch(appLocaleProvider);
     final tabsReady = ref.watch(historyTabsReadyProvider);
     final opening = ref.watch(quickActionHistoryProvider(null));
-    final showTabs = tabsReady || opening.hasValue;
-    final showTabSkeleton = !showTabs && opening.isLoading;
+    final showTabs = !_filterLoading && (tabsReady || opening.hasValue);
+    final showTabSkeleton =
+        _filterLoading || (!showTabs && opening.isLoading);
     final rangeKey = _historyRangeKey(_filter);
     final totals = ref.watch(historyFlowTotalsProvider(rangeKey));
-    final hideSummary = isUnreachableError(totals.error) ||
-        isServerUnavailableError(totals.error) ||
-        isUnreachableError(opening.error) ||
-        isServerUnavailableError(opening.error);
+    final hideSummary = !_filterLoading &&
+        !totals.isLoading &&
+        (isUnreachableError(totals.error) ||
+            isServerUnavailableError(totals.error) ||
+            isUnreachableError(opening.error) ||
+            isServerUnavailableError(opening.error));
     final showOverviewSkeleton =
-        !hideSummary && totals.isLoading && !totals.hasValue;
+        _filterLoading || (!hideSummary && totals.isLoading && !totals.hasValue);
 
     return AppCurvedScaffold(
       key: ValueKey('history-$locale'),
@@ -193,6 +219,7 @@ class _HistoryPageState extends ConsumerState<HistoryPage>
                   ),
                   type: _tabTypes[t],
                   filter: _filter,
+                  loadingOverride: _filterLoading,
                 ),
             ],
           ),
@@ -462,10 +489,12 @@ class _HistoryList extends ConsumerWidget {
     super.key,
     required this.type,
     required this.filter,
+    this.loadingOverride = false,
   });
 
   final String? type;
   final ActivityDateFilter filter;
+  final bool loadingOverride;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -478,6 +507,8 @@ class _HistoryList extends ConsumerWidget {
         ref.read(historyTabsReadyProvider.notifier).state = true;
       });
     }
+
+    if (loadingOverride) return const HistoryListSkeleton();
 
     return cached != null
         ? _historyItems(context, ref, cached)
@@ -493,6 +524,11 @@ class _HistoryList extends ConsumerWidget {
                                 .read(networkRecoveryControllerProvider),
                             key: 'history-${type ?? 'all'}-reload',
                             reload: () async {
+                              ref.invalidate(
+                                historyFlowTotalsProvider(
+                                  _historyRangeKey(filter),
+                                ),
+                              );
                               ref.invalidate(
                                 quickActionHistoryProvider(type),
                               );
@@ -540,6 +576,11 @@ class _HistoryList extends ConsumerWidget {
                             ),
                             actionLabel: 'common.retry'.tr(),
                             onAction: () {
+                              ref.invalidate(
+                                historyFlowTotalsProvider(
+                                  _historyRangeKey(filter),
+                                ),
+                              );
                               ref.invalidate(quickActionHistoryProvider(type));
                             },
                           ),
