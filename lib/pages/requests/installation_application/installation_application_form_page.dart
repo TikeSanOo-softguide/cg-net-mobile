@@ -6,9 +6,11 @@ import 'package:flutter/services.dart';
 import 'package:flutter_lucide/flutter_lucide.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:geolocator/geolocator.dart';
+import 'package:image_picker/image_picker.dart';
 import 'package:latlong2/latlong.dart';
 
 import '../../../components/app_card/app_card.dart';
+import '../../../components/app_photo_picker/app_photo_picker.dart';
 import '../../../components/offline_notice_bar/offline_notice_bar.dart';
 import '../../../components/app_spinner/app_spinner.dart';
 import '../../../components/app_choice_chip/app_choice_chip.dart';
@@ -82,12 +84,23 @@ class _InstallationApplicationFormPageState
   double? _accuracyMeters;
   DateTime? _capturedAt;
   bool _recoverLocationOnResume = false;
+  final ImagePicker _imagePicker = ImagePicker();
+  final List<XFile> _selectedPhotos = [];
 
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
     final draft = ref.read(installationRequestDraftProvider);
+    _selectedPhotos.addAll(
+      draft.photos
+          .map((photo) =>
+              (photo['image_url'] ?? photo['url'] ?? photo['path'])?.toString())
+          .whereType<String>()
+          .where((path) => path.trim().isNotEmpty)
+          .take(1)
+          .map(XFile.new),
+    );
     _nameController = TextEditingController(text: draft.fullName);
     _phoneController = TextEditingController(text: draft.phone);
     _addressController = TextEditingController(text: draft.address);
@@ -135,6 +148,71 @@ class _InstallationApplicationFormPageState
     }
     _recoverLocationOnResume = false;
     unawaited(_selectCurrentLocation());
+  }
+
+  Future<void> _pickInstallationPhoto() async {
+    FocusManager.instance.primaryFocus?.unfocus();
+    await Future<void>.delayed(Duration.zero);
+    if (!mounted) return;
+
+    final source = await showModalBottomSheet<ImageSource>(
+      context: context,
+      useRootNavigator: true,
+      backgroundColor: Colors.transparent,
+      builder: (ctx) => Container(
+        decoration: const BoxDecoration(
+          color: AppColors.surface,
+          borderRadius: BorderRadius.vertical(top: Radius.circular(16)),
+        ),
+        padding: const EdgeInsets.all(AppStyle.spaceLg),
+        child: SafeArea(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              ListTile(
+                leading:
+                    const Icon(LucideIcons.camera, color: AppColors.primary),
+                title: Text(context.tr('Camera') != 'Camera'
+                    ? context.tr('Camera')
+                    : 'Camera'),
+                onTap: () => Navigator.of(ctx).pop(ImageSource.camera),
+              ),
+              ListTile(
+                leading:
+                    const Icon(LucideIcons.image, color: AppColors.primary),
+                title: Text(context.tr('Gallery') != 'Gallery'
+                    ? context.tr('Gallery')
+                    : 'Gallery'),
+                onTap: () => Navigator.of(ctx).pop(ImageSource.gallery),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+    if (source == null || !mounted) return;
+
+    final photo = await _imagePicker.pickImage(
+      source: source,
+      maxWidth: 1200,
+      maxHeight: 1200,
+      imageQuality: 85,
+    );
+    if (photo == null || !mounted) return;
+
+    setState(() {
+      _selectedPhotos
+        ..clear()
+        ..add(photo);
+    });
+    ref.read(installationRequestDraftProvider.notifier).setPhotos([
+      {'image_url': photo.path}
+    ]);
+  }
+
+  void _removeInstallationPhoto(int index) {
+    setState(() => _selectedPhotos.removeAt(index));
+    ref.read(installationRequestDraftProvider.notifier).setPhotos([]);
   }
 
   bool get _accuracyBlocksSubmit {
@@ -1084,6 +1162,15 @@ class _InstallationApplicationFormPageState
                     .read(installationRequestDraftProvider.notifier)
                     .setNote(value);
               },
+            ),
+            const SizedBox(height: AppStyle.spaceXs),
+            AppPhotoPicker(
+              selectedPhotos: _selectedPhotos,
+              maxPhotos: 1,
+              showCounter: false,
+              label: 'requests.upload_photo'.tr(),
+              onPickImage: _pickInstallationPhoto,
+              onRemovePhoto: _removeInstallationPhoto,
             ),
           ],
         ),

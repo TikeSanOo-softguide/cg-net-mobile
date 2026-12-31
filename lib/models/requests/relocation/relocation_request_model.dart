@@ -1,3 +1,5 @@
+import '../../../core/utils/image_url_helper.dart';
+
 class RelocationRequestModel {
   const RelocationRequestModel({
     required this.id,
@@ -16,6 +18,7 @@ class RelocationRequestModel {
     this.capturedAt,
     this.locationSource,
     this.locationDescription,
+    this.photos = const [],
     this.status = 'under_review',
     this.createdAt,
     this.updatedAt,
@@ -37,6 +40,7 @@ class RelocationRequestModel {
   final DateTime? capturedAt;
   final String? locationSource;
   final String? locationDescription;
+  final List<Map<String, dynamic>> photos;
   final String status;
   final DateTime? createdAt;
   final DateTime? updatedAt;
@@ -45,6 +49,25 @@ class RelocationRequestModel {
     final data = json['data'] is Map
         ? Map<String, dynamic>.from(json['data'] as Map)
         : json;
+
+    final rawPhotos = data['photos'];
+    final photos = rawPhotos is List
+        ? rawPhotos.whereType<Map>().map((photo) {
+            final parsedPhoto = Map<String, dynamic>.from(photo);
+            for (final key in ['image_url', 'url', 'path']) {
+              final value = parsedPhoto[key]?.toString().trim() ?? '';
+              if (value.isEmpty) continue;
+              parsedPhoto[key] =
+                  ImageUrlHelper.resolve({'image_url': value}) ?? value;
+              break;
+            }
+            return parsedPhoto;
+          }).toList()
+        : <Map<String, dynamic>>[];
+    final rawImageUrl = data['image_url']?.toString().trim();
+    final imageUrl = rawImageUrl == null || rawImageUrl.isEmpty
+        ? null
+        : ImageUrlHelper.resolve({'image_url': rawImageUrl}) ?? rawImageUrl;
 
     return RelocationRequestModel(
       id: data['id']?.toString() ?? '',
@@ -64,6 +87,13 @@ class RelocationRequestModel {
       capturedAt: DateTime.tryParse(data['captured_at']?.toString() ?? ''),
       locationSource: data['location_source']?.toString(),
       locationDescription: data['location_description']?.toString(),
+      photos: photos.isNotEmpty
+          ? photos
+          : imageUrl == null || imageUrl.isEmpty
+              ? const []
+              : [
+                  {'image_url': imageUrl},
+                ],
       status: data['status']?.toString() ?? 'under_review',
       createdAt: DateTime.tryParse(data['created_at']?.toString() ?? ''),
       updatedAt: DateTime.tryParse(data['updated_at']?.toString() ?? ''),
@@ -88,6 +118,7 @@ class RelocationRequestModel {
       capturedAt: capturedAt,
       locationSource: locationSource,
       locationDescription: locationDescription,
+      photos: photos,
       status: status ?? this.status,
       createdAt: createdAt,
       updatedAt: updatedAt,
@@ -111,6 +142,7 @@ class RelocationRequestModel {
       'captured_at': capturedAt?.toUtc().toIso8601String(),
       'location_source': locationSource,
       'location_description': locationDescription,
+      if (photos.isNotEmpty) 'photos': photos,
     };
     payload.removeWhere(
       (key, value) =>

@@ -28,12 +28,21 @@ class ImageUrlHelper {
       return null;
     }
 
-    if (raw.startsWith('http://') || raw.startsWith('https://')) {
-      return raw;
-    }
-
     try {
       final baseUri = Uri.parse(ApiEndpoints.baseUrl);
+      final imageUri = Uri.tryParse(raw);
+      if (imageUri != null &&
+          (imageUri.scheme == 'http' || imageUri.scheme == 'https')) {
+        if (!_isLoopbackHost(imageUri.host)) return raw;
+        return imageUri
+            .replace(
+              scheme: baseUri.scheme,
+              host: baseUri.host,
+              port: baseUri.hasPort ? baseUri.port : null,
+            )
+            .toString();
+      }
+
       final origin = baseUri.origin;
 
       var path = raw.startsWith('/') ? raw : '/$raw';
@@ -46,5 +55,14 @@ class ImageUrlHelper {
     } catch (_) {
       return raw;
     }
+  }
+
+  static bool _isLoopbackHost(String host) {
+    final normalized = host.toLowerCase();
+    return normalized == 'localhost' ||
+        normalized == '::1' ||
+        normalized == '[::1]' ||
+        normalized == '0.0.0.0' ||
+        RegExp(r'^127(?:\.\d{1,3}){3}$').hasMatch(normalized);
   }
 }

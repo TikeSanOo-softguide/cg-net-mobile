@@ -744,7 +744,8 @@
     "package": "套餐",
     "address": "地址",
     "address_hint": "请输入完整地址",
-    "card_description": "可查看{name}详情。"
+    "card_description": "可查看{name}详情。",
+    "upload_photo": "位置照片"
   },
   "change_wifi": {
     "title": "修改 WiFi",
@@ -788,6 +789,8 @@
     "current_address": "当前地址",
     "new_address": "新地址",
     "new_address_hint": "请输入新地址",
+    "location": "位置",
+    "location_required": "请选择位置。",
     "preferred_date": "预约日期",
     "submit_success_title": "搬迁申请提交成功",
     "submit_success_body": "您的搬迁申请已成功提交。",

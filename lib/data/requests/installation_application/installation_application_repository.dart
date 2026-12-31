@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:dio/dio.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:easy_localization/easy_localization.dart';
@@ -6,6 +8,7 @@ import '../../../core/network/api_endpoints/api_endpoints.dart';
 import '../../../core/network/api_exception.dart';
 import '../../../core/network/dio_client/dio_client.dart';
 import '../../../core/storage/list_snapshot_store.dart';
+import '../../../core/utils/image_url_helper.dart';
 import '../../../models/requests/installation_application/installation_application_model.dart';
 
 typedef InstallationApplicationOptions = List<InstallationApplicationOption>;
@@ -117,10 +120,10 @@ class InstallationApplicationRepository {
       ..remove('user_id')
       ..remove('status')
       ..remove('photos');
-      payload.removeWhere(
-        (key, value) =>
-            value == null || (value is String && value.trim().isEmpty),
-      );
+    payload.removeWhere(
+      (key, value) =>
+          value == null || (value is String && value.trim().isEmpty),
+    );
     return payload;
   }
 
@@ -130,7 +133,7 @@ class InstallationApplicationRepository {
     try {
       final response = await _dio.post<dynamic>(
         ApiEndpoints.createInstallationApplicationRequest,
-        data: _payload(request),
+        data: await _requestData(request),
       );
       return InstallationApplicationSaveResult(
         request: _requestFromResponse(response.data, request),
@@ -185,10 +188,16 @@ class InstallationApplicationRepository {
     }
 
     try {
-      final response = await _dio.put<dynamic>(
-        ApiEndpoints.installationApplicationRequest(request.id),
-        data: _payload(request),
-      );
+      final data = await _requestData(request, update: true);
+      final response = data is FormData
+          ? await _dio.post<dynamic>(
+              ApiEndpoints.installationApplicationRequest(request.id),
+              data: data,
+            )
+          : await _dio.put<dynamic>(
+              ApiEndpoints.installationApplicationRequest(request.id),
+              data: data,
+            );
       return InstallationApplicationSaveResult(
         request: _requestFromResponse(response.data, request),
         code: _messageCode(response.data),
@@ -233,6 +242,105 @@ class InstallationApplicationRepository {
       }
     }
     return fallback;
+  }
+
+  Future<Object> _requestData(
+    InstallationApplicationModel request, {
+    bool update = false,
+  }) async {
+    final payload = _payload(request);
+    final photos = request.photos
+        .map(_photoPath)
+        .where((path) => path.isNotEmpty)
+        .take(1)
+        .toList();
+    if (photos.isEmpty) return payload;
+
+    final formData = FormData();
+    if (update) {
+      formData.fields.add(const MapEntry('_method', 'PUT'));
+    }
+    payload.forEach((key, value) {
+      _addFormField(formData, key, value);
+    });
+
+    final path = photos.single;
+    final file = File(path);
+    final extension = _photoExtension(path);
+    const filename = 'installation_photo';
+    final multipartFile = await file.exists()
+        ? await MultipartFile.fromFile(
+            path,
+            filename: '$filename.$extension',
+            contentType: DioMediaType('image', extension),
+          )
+        : await _downloadPhoto(
+            ImageUrlHelper.resolve({'image_url': path}) ?? path,
+            '$filename.$extension',
+            extension,
+          );
+    formData.files.add(MapEntry('image', multipartFile));
+    return formData;
+  }
+
+  void _addFormField(FormData formData, String key, Object? value) {
+    if (value == null) return;
+    if (value is Map) {
+      value.forEach(
+        (nestedKey, nestedValue) =>
+            _addFormField(formData, '$key[$nestedKey]', nestedValue),
+      );
+      return;
+    }
+    if (value is List) {
+      for (var index = 0; index < value.length; index++) {
+        _addFormField(formData, '$key[$index]', value[index]);
+      }
+      return;
+    }
+    formData.fields.add(MapEntry(key, value.toString()));
+  }
+
+  String _photoPath(Map<String, dynamic> photo) {
+    for (final key in ['image_url', 'url', 'path']) {
+      final value = photo[key]?.toString().trim() ?? '';
+      if (value.isNotEmpty) return value;
+    }
+    return '';
+  }
+
+  String _photoExtension(String path) {
+    final uri = Uri.tryParse(path);
+    final filename = (uri?.path ?? path).replaceAll('\\', '/').split('/').last;
+    final extension = filename.split('.').last.toLowerCase();
+    return switch (extension) {
+      'png' => 'png',
+      'webp' => 'webp',
+      _ => 'jpeg',
+    };
+  }
+
+  Future<MultipartFile> _downloadPhoto(
+    String url,
+    String filename,
+    String extension,
+  ) async {
+    final response = await _dio.get<List<int>>(
+      url,
+      options: Options(responseType: ResponseType.bytes),
+    );
+    final bytes = response.data;
+    if (bytes == null || bytes.isEmpty) {
+      throw const ApiException(
+        ApiFailure.unknown,
+        detail: 'Existing installation photo returned no image data',
+      );
+    }
+    return MultipartFile.fromBytes(
+      bytes,
+      filename: filename,
+      contentType: DioMediaType('image', extension),
+    );
   }
 
   String? _messageCode(Object? data) {

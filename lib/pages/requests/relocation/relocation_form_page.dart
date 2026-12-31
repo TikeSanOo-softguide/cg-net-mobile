@@ -3,8 +3,10 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_lucide/flutter_lucide.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:image_picker/image_picker.dart';
 
 import '../../../components/account_number_row/account_number_row.dart';
+import '../../../components/app_photo_picker/app_photo_picker.dart';
 import '../../../components/app_date_picker/app_compact_date_picker.dart';
 import '../../../components/app_button/app_button.dart';
 import '../../../components/app_card/app_card.dart';
@@ -62,6 +64,8 @@ class _RelocationFormPageState extends ConsumerState<RelocationFormPage>
   String? _accountGapError;
   String? _addressGapError;
   RelocationLocationValue? _location;
+  final ImagePicker _imagePicker = ImagePicker();
+  final List<XFile> _selectedPhotos = [];
 
   @override
   void initState() {
@@ -101,6 +105,18 @@ class _RelocationFormPageState extends ConsumerState<RelocationFormPage>
         accuracyMeters: request.accuracyMeters,
         capturedAt: request.capturedAt,
         description: request.locationDescription,
+      );
+    }
+    if (request != null) {
+      _selectedPhotos.addAll(
+        request.photos
+            .map((photo) =>
+                (photo['image_url'] ?? photo['url'] ?? photo['path'])
+                    ?.toString())
+            .whereType<String>()
+            .where((path) => path.trim().isNotEmpty)
+            .take(1)
+            .map(XFile.new),
       );
     }
   }
@@ -158,6 +174,67 @@ class _RelocationFormPageState extends ConsumerState<RelocationFormPage>
     clearApiFieldError('preferred_date', key: _preferredDateFieldKey);
   }
 
+  Future<void> _pickRelocationPhoto() async {
+    if (_selectedPhotos.isNotEmpty) return;
+    FocusManager.instance.primaryFocus?.unfocus();
+    await Future<void>.delayed(Duration.zero);
+    if (!mounted) return;
+
+    final source = await showModalBottomSheet<ImageSource>(
+      context: context,
+      useRootNavigator: true,
+      backgroundColor: Colors.transparent,
+      builder: (ctx) => Container(
+        decoration: const BoxDecoration(
+          color: AppColors.surface,
+          borderRadius: BorderRadius.vertical(top: Radius.circular(16)),
+        ),
+        padding: const EdgeInsets.all(AppStyle.spaceLg),
+        child: SafeArea(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              ListTile(
+                leading:
+                    const Icon(LucideIcons.camera, color: AppColors.primary),
+                title: Text(context.tr('Camera') != 'Camera'
+                    ? context.tr('Camera')
+                    : 'Camera'),
+                onTap: () => Navigator.of(ctx).pop(ImageSource.camera),
+              ),
+              ListTile(
+                leading:
+                    const Icon(LucideIcons.image, color: AppColors.primary),
+                title: Text(context.tr('Gallery') != 'Gallery'
+                    ? context.tr('Gallery')
+                    : 'Gallery'),
+                onTap: () => Navigator.of(ctx).pop(ImageSource.gallery),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+    if (source == null || !mounted) return;
+
+    final photo = await _imagePicker.pickImage(
+      source: source,
+      maxWidth: 1200,
+      maxHeight: 1200,
+      imageQuality: 85,
+    );
+    if (photo == null || !mounted) return;
+    setState(() {
+      _selectedPhotos
+        ..clear()
+        ..add(photo);
+    });
+  }
+
+  void _removeRelocationPhoto(int index) {
+    setState(() => _selectedPhotos.removeAt(index));
+  }
+
   Future<void> _submit() async {
     if (_submitting || _locationBlocksSubmit) return;
     final profile = ref.read(profileControllerProvider);
@@ -205,6 +282,8 @@ class _RelocationFormPageState extends ConsumerState<RelocationFormPage>
       locationDescription: location == null
           ? null
           : installationLocationLabelForSubmit(location.description ?? ''),
+      photos:
+          _selectedPhotos.map((photo) => {'image_url': photo.path}).toList(),
       status: widget.request?.status ?? 'under_review',
     );
 
@@ -464,6 +543,15 @@ class _RelocationFormPageState extends ConsumerState<RelocationFormPage>
                                 key: _detailsFieldKey,
                               ),
                             ),
+                            const SizedBox(height: AppStyle.spaceXs),
+                            AppPhotoPicker(
+                              selectedPhotos: _selectedPhotos,
+                              maxPhotos: 1,
+                              showCounter: false,
+                              label: 'requests.upload_photo'.tr(),
+                              onPickImage: _pickRelocationPhoto,
+                              onRemovePhoto: _removeRelocationPhoto,
+                            ),
                             if (errorMessage != null &&
                                 !isUnreachableMessage(errorMessage)) ...[
                               const SizedBox(height: AppStyle.spaceXs),
@@ -552,7 +640,7 @@ class _RelocationFormPageState extends ConsumerState<RelocationFormPage>
       return Column(
         children: [
           accountRow,
-          const SizedBox(height: 8),
+          const SizedBox(height: AppStyle.spaceLg),
           _lockedBox(
             _lockedLine(
               LucideIcons.map_pin,
@@ -568,7 +656,7 @@ class _RelocationFormPageState extends ConsumerState<RelocationFormPage>
     return Column(
       children: [
         if (accountLocked) accountRow else accountInput,
-        const SizedBox(height: AppStyle.spaceXs),
+        const SizedBox(height: AppStyle.spaceLg),
         if (addressLocked)
           _lockedBox(
             _lockedLine(

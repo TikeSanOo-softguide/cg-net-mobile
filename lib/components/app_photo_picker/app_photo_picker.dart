@@ -18,6 +18,7 @@ class AppPhotoPicker extends StatelessWidget {
     required this.onRemovePhoto,
     required this.label,
     this.maxPhotos = 3,
+    this.showCounter = true,
   });
 
   final List<XFile> selectedPhotos;
@@ -25,6 +26,7 @@ class AppPhotoPicker extends StatelessWidget {
   final ValueChanged<int> onRemovePhoto;
   final String label;
   final int maxPhotos;
+  final bool showCounter;
 
   @override
   Widget build(BuildContext context) {
@@ -143,10 +145,11 @@ class AppPhotoPicker extends StatelessWidget {
                 ),
               ),
               const SizedBox(height: 6),
-              Text(
-                '${index + 1}/$maxPhotos',
-                style: AppTheme.captionSm(color: AppColors.textMuted),
-              ),
+              if (showCounter)
+                Text(
+                  '${index + 1}/$maxPhotos',
+                  style: AppTheme.captionSm(color: AppColors.textMuted),
+                ),
             ],
           ),
         ),

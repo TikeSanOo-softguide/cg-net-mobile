@@ -1,3 +1,5 @@
+import '../../../core/utils/image_url_helper.dart';
+
 class InstallationApplicationModel {
   const InstallationApplicationModel({
     required this.id,
@@ -51,6 +53,23 @@ class InstallationApplicationModel {
         : json;
 
     final rawPhotos = data['photos'];
+    final photos = rawPhotos is List
+        ? rawPhotos.whereType<Map>().map((photo) {
+            final parsedPhoto = Map<String, dynamic>.from(photo);
+            for (final key in ['image_url', 'url', 'path']) {
+              final value = parsedPhoto[key]?.toString().trim() ?? '';
+              if (value.isEmpty) continue;
+              parsedPhoto[key] =
+                  ImageUrlHelper.resolve({'image_url': value}) ?? value;
+              break;
+            }
+            return parsedPhoto;
+          }).toList()
+        : <Map<String, dynamic>>[];
+    final imageUrl = ImageUrlHelper.resolve({
+          'image_url': data['image_url'],
+        }) ??
+        data['image_url']?.toString().trim();
     final detail = data['package_detail'] is Map
         ? Map<String, dynamic>.from(data['package_detail'] as Map)
         : null;
@@ -78,12 +97,13 @@ class InstallationApplicationModel {
       name: data['contact_name']?.toString() ?? '',
       address: data['address']?.toString(),
       phone: data['contact_phone']?.toString() ?? '',
-      photos: rawPhotos is List
-          ? rawPhotos
-              .whereType<Map>()
-              .map((photo) => Map<String, dynamic>.from(photo))
-              .toList()
-          : const [],
+      photos: photos.isNotEmpty
+          ? photos
+          : imageUrl == null || imageUrl.isEmpty
+              ? const []
+              : [
+                  {'image_url': imageUrl},
+                ],
       note: data['note']?.toString(),
       status: data['status']?.toString() ?? 'under_review',
       createdAt: DateTime.tryParse(
@@ -174,8 +194,7 @@ class InstallationApplicationModel {
       _ => '${camelPrefix}En',
     };
 
-    final localized =
-        detail[snakeKey]?.toString().trim() ??
+    final localized = detail[snakeKey]?.toString().trim() ??
         detail[camelKey]?.toString().trim() ??
         '';
     if (localized.isNotEmpty) return localized;

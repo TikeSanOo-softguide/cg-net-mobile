@@ -289,6 +289,10 @@ class InstallationRequestDraftNotifier
     state = state.copyWith(note: value);
   }
 
+  void setPhotos(List<Map<String, dynamic>> photos) {
+    state = state.copyWith(photos: photos);
+  }
+
   void setLocationSource(InstallationLocationSource? source) {
     state = state.copyWith(
       locationSource: source,

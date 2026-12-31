@@ -3,6 +3,7 @@ import 'dart:typed_data';
 
 import 'package:cg_net_mobile/core/network/api_endpoints/api_endpoints.dart';
 import 'package:cg_net_mobile/core/network/api_exception.dart';
+import 'package:cg_net_mobile/core/utils/image_url_helper.dart';
 import 'package:cg_net_mobile/data/requests/relocation/relocation_repository.dart';
 import 'package:cg_net_mobile/models/requests/relocation/relocation_request_model.dart';
 import 'package:cg_net_mobile/pages/requests/relocation/relocation_controller.dart';
@@ -192,6 +193,25 @@ void main() {
     expect(model.toJson()['accuracy'], '12.50');
     expect(model.toJson()['location_source'], 'custom');
     expect(model.toJson()['location_description'], 'Near the market gate');
+  });
+
+  test('resolves backend image_url for relocation edit photo preview', () {
+    const storedImagePath = 'service-request/relocations/relocation.jpg';
+    final model = RelocationRequestModel.fromJson({
+      'id': 13,
+      'user_id': 8,
+      'current_address': 'Old address',
+      'new_address': 'New address',
+      'contact_name': 'Alex Example',
+      'contact_phone': '09977456789',
+      'image_url': storedImagePath,
+    });
+
+    expect(
+      model.photos.single['image_url'],
+      ImageUrlHelper.resolve({'image_url': storedImagePath}),
+    );
+    expect(model.photos.single['image_url'], startsWith('http'));
   });
 
   test('uses the relocation API routes and request payload', () async {
