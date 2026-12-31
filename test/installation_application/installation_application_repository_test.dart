@@ -1,6 +1,8 @@
+import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:cg_net_mobile/core/network/api_endpoints/api_endpoints.dart';
+import 'package:cg_net_mobile/core/utils/image_url_helper.dart';
 import 'package:cg_net_mobile/data/requests/installation_application/installation_application_repository.dart';
 import 'package:cg_net_mobile/models/requests/installation_application/installation_application_model.dart';
 import 'package:dio/dio.dart';
@@ -92,6 +94,61 @@ void main() {
       'note': null,
       'status': 'under_review',
     });
+  });
+
+  test('reads the installation API image_url field', () {
+    final model = InstallationApplicationModel.fromJson({
+      'id': 102,
+      'image_url': '/storage/installations/site.jpg',
+    });
+
+    expect(model.photos, [
+      {
+        'image_url': ImageUrlHelper.resolve({
+          'image_url': '/storage/installations/site.jpg',
+        }),
+      },
+    ]);
+  });
+
+  test('resolves relative image paths in installation photo lists', () {
+    final model = InstallationApplicationModel.fromJson({
+      'id': 102,
+      'photos': [
+        {'url': '/storage/installations/site.jpg'},
+      ],
+    });
+
+    expect(
+      model.photos.single['url'],
+      ImageUrlHelper.resolve({
+        'image_url': '/storage/installations/site.jpg',
+      }),
+    );
+  });
+
+  test('rewrites loopback image hosts to the configured API host', () {
+    final apiUri = Uri.parse(ApiEndpoints.baseUrl);
+    final imageUri = Uri.parse(
+      'http://127.0.0.1:8000/storage/service-request/installations/site.jpg',
+    );
+
+    expect(
+      ImageUrlHelper.resolve({'image_url': imageUri.toString()}),
+      imageUri
+          .replace(
+            scheme: apiUri.scheme,
+            host: apiUri.host,
+            port: apiUri.hasPort ? apiUri.port : null,
+          )
+          .toString(),
+    );
+  });
+
+  test('preserves image URLs on external hosts', () {
+    const url = 'https://cdn.example.test/storage/installations/site.jpg';
+
+    expect(ImageUrlHelper.resolve({'image_url': url}), url);
   });
 
   test('submits the installation payload without photos', () async {
@@ -199,6 +256,96 @@ void main() {
       'longitude': '96.1951000',
       'quantity': 3,
     });
+  });
+
+  test('uploads one installation photo as multipart form data', () async {
+    final requests = <RequestOptions>[];
+    final tempDirectory = await Directory.systemTemp.createTemp(
+      'installation-photo-test-',
+    );
+    addTearDown(() => tempDirectory.delete(recursive: true));
+    final image = File('${tempDirectory.path}\\site.jpg');
+    await image.writeAsBytes([1, 2, 3]);
+    final repository = InstallationApplicationRepository(
+      _dio((options) {
+        requests.add(options);
+        return _jsonResponse(
+          '{"data":{"id":12,"contact_name":"Applicant Name",'
+          '"image_url":"/storage/installations/site.jpg"}}',
+        );
+      }),
+    );
+    final request = InstallationApplicationModel(
+      id: '',
+      userId: 8,
+      serviceType: 'FTTH',
+      productId: '249',
+      productName: '100M',
+      packageDetail: const {
+        'product_id': '249',
+        'product_name': '100M',
+        'product_price': 2000,
+        'installation_fee': 500,
+        'month_cycle': 1,
+      },
+      name: 'Applicant Name',
+      address: 'Installation address',
+      phone: '09123456789',
+      photos: [
+        {'image_url': image.path},
+      ],
+      note: null,
+    );
+    final updateRequest = InstallationApplicationModel(
+      id: '12',
+      userId: request.userId,
+      serviceType: request.serviceType,
+      productId: request.productId,
+      productName: request.productName,
+      packageDetail: request.packageDetail,
+      name: request.name,
+      address: request.address,
+      phone: request.phone,
+      photos: request.photos,
+      note: request.note,
+    );
+
+    final created = await repository.createRequest(request);
+    await repository.updateRequest(updateRequest);
+
+    expect(requests, hasLength(2));
+    expect(requests[0].method, 'POST');
+    expect(requests[1].method, 'POST');
+    expect(
+      requests[1].path,
+      ApiEndpoints.installationApplicationRequest('12'),
+    );
+    final formData = requests[0].data as FormData;
+    final fields = Map<String, String>.fromEntries(formData.fields);
+    expect(fields['package_detail'], isNull);
+    expect(fields['package_detail[product_id]'], '249');
+    expect(fields['package_detail[product_name]'], '100M');
+    expect(fields['package_detail[product_price]'], '2000');
+    expect(fields['package_detail[installation_fee]'], '500');
+    expect(fields['package_detail[month_cycle]'], '1');
+    expect(formData.files, hasLength(1));
+    expect(formData.files.single.key, 'image');
+    expect(formData.files.single.value.filename, 'installation_photo.jpeg');
+    expect(formData.files.single.value.contentType.toString(), 'image/jpeg');
+    expect(
+      Map<String, String>.fromEntries(
+        (requests[1].data as FormData).fields,
+      )['_method'],
+      'PUT',
+    );
+    expect(
+      created.request.photos.single,
+      {
+        'image_url': ImageUrlHelper.resolve({
+          'image_url': '/storage/installations/site.jpg',
+        }),
+      },
+    );
   });
 
   test('loads FTTH products from Laravel web-app/products/ftth', () async {

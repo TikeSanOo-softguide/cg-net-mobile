@@ -58,7 +58,8 @@ class RelocationLocationFields extends ConsumerStatefulWidget {
 }
 
 class _RelocationLocationFieldsState
-    extends ConsumerState<RelocationLocationFields> with WidgetsBindingObserver {
+    extends ConsumerState<RelocationLocationFields>
+    with WidgetsBindingObserver {
   final _locationFieldKey = GlobalKey<FormFieldState<String>>();
   late final TextEditingController _locationController;
 
@@ -84,12 +85,12 @@ class _RelocationLocationFieldsState
         : (initial.source == InstallationLocationSource.custom
             ? InstallationLocationSource.custom
             : InstallationLocationSource.current);
-    _selectedLocation = initial == null
-        ? null
-        : LatLng(initial.latitude, initial.longitude);
+    _selectedLocation =
+        initial == null ? null : LatLng(initial.latitude, initial.longitude);
     _accuracyMeters = initial?.accuracyMeters;
     _capturedAt = initial?.capturedAt;
-    final label = installationLocationLabelForSubmit(initial?.description ?? '');
+    final label =
+        installationLocationLabelForSubmit(initial?.description ?? '');
     _locationController = TextEditingController(text: label ?? '');
     if (_selectedLocation != null && (label == null || label.isEmpty)) {
       _resolvingLocationName = true;
@@ -154,7 +155,7 @@ class _RelocationLocationFieldsState
     if (!_hasLocationInput) return null;
     if (_loadingLocation || _resolvingLocationName) return null;
     if (_selectedLocation == null) {
-      return 'installationApplication.location_required'.tr();
+      return 'relocation.location_required'.tr();
     }
     return null;
   }
@@ -372,7 +373,7 @@ class _RelocationLocationFieldsState
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         const _SectionLabel(
-          labelKey: 'installationApplication.installation_location',
+          labelKey: 'relocation.location',
         ),
         const SizedBox(height: AppStyle.spaceSm),
         AppChoiceGrid(

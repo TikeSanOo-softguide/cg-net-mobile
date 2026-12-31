@@ -744,7 +744,8 @@
     "package": "Package",
     "address": "Address",
     "address_hint": "Enter your complete address",
-    "card_description": "You can view the {name} details."
+    "card_description": "You can view the {name} details.",
+    "upload_photo": "Location Photo"
   },
   "change_wifi": {
     "title": "Change WiFi Password",
@@ -788,6 +789,8 @@
     "current_address": "Current Address",
     "new_address": "New Address",
     "new_address_hint": "Enter new relocation address",
+    "location": "Location",
+    "location_required": "Please select a location.",
     "preferred_date": "Preferred Relocation Date",
     "submit_success_title": "Relocation Request Submitted",
     "submit_success_body": "Relocation request has been submitted successfully.",
