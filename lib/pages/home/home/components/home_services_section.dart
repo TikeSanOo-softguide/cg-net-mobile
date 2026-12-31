@@ -32,10 +32,10 @@ class HomeServicesSection extends ConsumerWidget {
           color: const Color(0xFF0D9488),
         ),
         _ServiceItem(
-          id: 'show_room',
-          asset: 'assets/images/services/show_room.png',
-          label: 'home.service_show_room'.tr(),
-          color: const Color(0xFFE11D48),
+          id: 'package',
+          icon: Icons.widgets,
+          label: 'home.service_package'.tr(),
+          color: const Color(0xFF7A0BC0),
         ),
         _ServiceItem(
           id: 'installation',
@@ -78,6 +78,14 @@ class HomeServicesSection extends ConsumerWidget {
     _ServiceItem item, {
     bool fromSheet = false,
   }) async {
+    if (item.id == 'package') {
+      final router = GoRouter.of(context);
+      if (fromSheet) {
+        Navigator.of(context).pop();
+      }
+      router.pushNamedSafe(RouteNames.packageList);
+      return;
+    }
     if (item.id == 'pay_bill') {
       final isBound = await ensureBoundBroadband(context, ref);
       if (!context.mounted || isBound == null) return;

@@ -54,6 +54,7 @@
   },
   "nav": {
     "home": "ပင်မ",
+    "offices": "ရုံးခွဲများ",
     "package": "ပက်ကေ့ချ်",
     "inbox": "မက်‌ဆေ့ခ်ျ",
     "support": "အကူအညီ",
@@ -280,6 +281,7 @@
     "service_check": "ဘေလ်စစ်ရန်",
     "service_history": "မှတ်တမ်းများ",
     "service_packages": "တပ်ဆင်ရန်",
+    "service_package": "ပက်ကေ့ချ်",
     "service_support": "တိုင်ကြားရန်",
     "service_alerts": "နေရာပြောင်းရန်",
     "service_check_cpe": "ရှိုးရုမ်း",
@@ -474,6 +476,12 @@
   },
   "package": {
     "title": "ပက်ကေ့ချ်များ",
+    "choose_service": "အင်တာနက်ဝန်ဆောင်မှု ရွေးပါ",
+    "choose_service_hint": "ပက်ကေ့ချ်များ ကြည့်ရန် ဝန်ဆောင်မှုတစ်ခု ရွေးပါ။",
+    "service_ftth_description": "အိမ်သုံး ဖိုင်ဘာအင်တာနက်",
+    "service_cg_net_description": "လိုသလိုရွေးနိုင်သော ဒေတာပက်ကေ့ချ်များ",
+    "service_cg_router_description": "Router သုံး ကြိုးမဲ့အင်တာနက်",
+    "available_plans": "ရရှိနိုင်သော ပက်ကေ့ချ်များ",
     "current": "လက်ရှိပက်ကေ့ချ်",
     "speed": "အင်တာနက်အမြန်နှုန်း",
     "price": "စျေးနှုန်း",

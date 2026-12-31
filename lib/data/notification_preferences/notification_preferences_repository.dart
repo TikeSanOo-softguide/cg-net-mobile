@@ -16,13 +16,7 @@ class NotificationPreferencesRepository {
       final response = await _dio.get<dynamic>(
         ApiEndpoints.notificationPreferences,
       );
-      var data = _asMap(response.data);
-      if (data['data'] is Map) {
-        data = _asMap(data['data']);
-      }
-      if (data['preferences'] is Map) {
-        data = _asMap(data['preferences']);
-      }
+      final data = _extractPreferences(response.data);
       if (data.isEmpty) {
         throw const FormatException(
           'Notification preferences response is not an object.',
@@ -34,15 +28,31 @@ class NotificationPreferencesRepository {
     }
   }
 
-  Future<void> update(NotificationPreferencesModel preferences) async {
+  Future<NotificationPreferencesModel?> update(
+    NotificationPreferencesModel preferences,
+  ) async {
     try {
-      await _dio.patch<dynamic>(
+      final response = await _dio.patch<dynamic>(
         ApiEndpoints.notificationPreferences,
         data: preferences.toJson(),
       );
+      final data = _extractPreferences(response.data);
+      if (data.isEmpty) return null;
+      return NotificationPreferencesModel.fromJson(data);
     } on DioException catch (error) {
       throw ApiException.fromDio(error);
     }
+  }
+
+  static Map<String, dynamic> _extractPreferences(Object? response) {
+    var data = _asMap(response);
+    if (data['data'] is Map) {
+      data = _asMap(data['data']);
+    }
+    if (data['preferences'] is Map) {
+      data = _asMap(data['preferences']);
+    }
+    return data;
   }
 
   static Map<String, dynamic> _asMap(Object? value) {

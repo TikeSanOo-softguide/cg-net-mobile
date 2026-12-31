@@ -1,7 +1,6 @@
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:go_router/go_router.dart';
 
 import '../../../../components/app_card/app_card.dart';
 import '../../../../components/page_skeletons/home_skeletons.dart';
@@ -50,7 +49,7 @@ class _HomePackageStrip extends ConsumerWidget {
           HomeSectionHeader(
             title: 'home.cg_package'.tr(),
             contentGap: HomeSectionHeader.titleToCard,
-            onSeeAll: () => context.goNamed(RouteNames.packageList),
+            onSeeAll: () => context.pushNamedSafe(RouteNames.packageList),
           ),
           SizedBox(
             height: _cardHeight,

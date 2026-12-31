@@ -201,16 +201,16 @@ class _CardBody extends StatelessWidget {
                 ),
               ),
               SizedBox(height: compact ? 10 : 14),
-              Row(
-                mainAxisAlignment: MainAxisAlignment.center,
-                crossAxisAlignment: CrossAxisAlignment.baseline,
-                textBaseline: TextBaseline.alphabetic,
-                children: [
-                  Flexible(
-                    child: Text(
+              FittedBox(
+                fit: BoxFit.scaleDown,
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.baseline,
+                  textBaseline: TextBaseline.alphabetic,
+                  children: [
+                    Text(
                       amount,
                       maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
                       style: AppTheme.english(
                         fontSize: compact ? 36 : 46,
                         fontWeight: FontWeight.w800,
@@ -219,18 +219,21 @@ class _CardBody extends StatelessWidget {
                         letterSpacing: -0.8,
                       ),
                     ),
-                  ),
-                  if (monthLabel.isNotEmpty)
-                    Text(
-                      monthLabel.startsWith('/') ? monthLabel : '/$monthLabel',
-                      style: AppTheme.english(
-                        fontSize: compact ? 13 : 16,
-                        fontWeight: FontWeight.w600,
-                        color: accent,
-                        height: 1,
+                    if (monthLabel.isNotEmpty)
+                      Text(
+                        monthLabel.startsWith('/')
+                            ? monthLabel
+                            : '/$monthLabel',
+                        maxLines: 1,
+                        style: AppTheme.english(
+                          fontSize: compact ? 13 : 16,
+                          fontWeight: FontWeight.w600,
+                          color: accent,
+                          height: 1,
+                        ),
                       ),
-                    ),
-                ],
+                  ],
+                ),
               ),
               if (allowance != null) ...[
                 SizedBox(height: facts.isEmpty ? 12 : (compact ? 18 : 22)),
@@ -327,33 +330,38 @@ class _SpeedBadge extends StatelessWidget {
           horizontal: compact ? 12 : 16,
           vertical: compact ? 6 : 8,
         ),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.baseline,
-          textBaseline: TextBaseline.alphabetic,
-          children: [
-            Text(
-              value,
-              style: AppTheme.english(
-                fontSize: compact ? 22 : 28,
-                fontWeight: FontWeight.w800,
-                color: accent,
-                height: 1,
-              ),
-            ),
-            if (unit.isNotEmpty) ...[
-              const SizedBox(width: 4),
+        child: FittedBox(
+          fit: BoxFit.scaleDown,
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.baseline,
+            textBaseline: TextBaseline.alphabetic,
+            children: [
               Text(
-                unit,
+                value,
+                maxLines: 1,
                 style: AppTheme.english(
-                  fontSize: compact ? 12 : 14,
-                  fontWeight: FontWeight.w700,
+                  fontSize: compact ? 22 : 28,
+                  fontWeight: FontWeight.w800,
                   color: accent,
                   height: 1,
                 ),
               ),
+              if (unit.isNotEmpty) ...[
+                const SizedBox(width: 4),
+                Text(
+                  unit,
+                  maxLines: 1,
+                  style: AppTheme.english(
+                    fontSize: compact ? 12 : 14,
+                    fontWeight: FontWeight.w700,
+                    color: accent,
+                    height: 1,
+                  ),
+                ),
+              ],
             ],
-          ],
+          ),
         ),
       ),
     );

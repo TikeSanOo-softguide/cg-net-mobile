@@ -12,27 +12,27 @@ class NotificationPreferencesModel {
   final bool general;
 
   factory NotificationPreferencesModel.fromJson(
-  Map<String, dynamic> json,
+    Map<String, dynamic> json,
   ) {
     return NotificationPreferencesModel(
       announcements: _readBool(
         json,
-        const ['announcements_notifications'],
+        const ['announcements_notifications', 'announcements_enabled'],
         fallback: true,
       ),
       system: _readBool(
         json,
-        const ['system_notifications'],
+        const ['system_notifications', 'system_enabled'],
         fallback: true,
       ),
       promotion: _readBool(
         json,
-        const ['promotion_notifications'],
+        const ['promotion_notifications', 'promotion_enabled'],
         fallback: true,
       ),
       general: _readBool(
         json,
-        const ['general_notifications'],
+        const ['general_notifications', 'general_enabled'],
         fallback: true,
       ),
     );

@@ -21,7 +21,9 @@ class RouteNames {
   static const history = 'history';
   static const activityDetail = 'activityDetail';
   static const servicePlaceholder = 'servicePlaceholder';
+  static const showRoom = 'showRoom';
   static const packageList = 'packageList';
+  static const packageCatalog = 'packageCatalog';
   static const packageDetail = 'packageDetail';
   static const subscriptionDetail = 'subscriptionDetail';
   static const packageBuySuccess = 'packageBuySuccess';
@@ -74,6 +76,7 @@ class RoutePaths {
   static const history = '/history';
   static const activityDetail = '/activity-detail';
   static const servicePlaceholder = '/service/:id';
+  static const showRoom = '/show-room';
   static const packageList = '/package';
   static const packageDetail = '/package-detail/:id';
   static const subscriptionDetail = '/subscription';

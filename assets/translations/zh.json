@@ -54,6 +54,7 @@
   },
   "nav": {
     "home": "首页",
+    "offices": "营业点",
     "package": "套餐",
     "inbox": "消息",
     "support": "帮助",
@@ -281,6 +282,7 @@
     "service_check": "查账单",
     "service_history": "套餐",
     "service_packages": "安装",
+    "service_package": "套餐",
     "service_support": "投诉",
     "service_alerts": "移机",
     "service_check_cpe": "展厅",
@@ -474,6 +476,12 @@
   },
   "package": {
     "title": "套餐",
+    "choose_service": "选择上网服务",
+    "choose_service_hint": "选择服务以查看对应套餐。",
+    "service_ftth_description": "家庭光纤宽带",
+    "service_cg_net_description": "灵活的流量套餐",
+    "service_cg_router_description": "路由器无线网络服务",
+    "available_plans": "可选套餐",
     "current": "当前套餐",
     "speed": "速率",
     "price": "价格",

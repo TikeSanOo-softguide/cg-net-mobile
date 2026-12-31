@@ -147,7 +147,8 @@ final aboutAppRepositoryProvider = Provider<AboutAppRepository>((ref) {
   return AboutAppRepository(ref.watch(dioProvider));
 });
 
-final aboutAppVersionProvider = FutureProvider<AppVersionInfo>((ref) {
+final aboutAppVersionProvider =
+    FutureProvider.autoDispose<AppVersionInfo>((ref) {
   final platform =
       defaultTargetPlatform == TargetPlatform.iOS ? 'ios' : 'android';
   final repository = ref.watch(aboutAppRepositoryProvider);

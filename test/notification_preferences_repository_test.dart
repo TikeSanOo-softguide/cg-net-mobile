@@ -30,6 +30,38 @@ void main() {
       expect(preferences.general, isTrue);
     });
 
+    test('fetches backend legacy enabled keys', () async {
+      final dio = _dio((options) => _jsonResponse(
+            200,
+            '''
+            {"announcements_enabled":false,"system_enabled":true,"promotion_enabled":false,"general_enabled":true}
+            ''',
+          ));
+
+      final preferences = await NotificationPreferencesRepository(dio).fetch();
+
+      expect(preferences.announcements, isFalse);
+      expect(preferences.system, isTrue);
+      expect(preferences.promotion, isFalse);
+      expect(preferences.general, isTrue);
+    });
+
+    test('fetches notification preferences from nested data', () async {
+      final dio = _dio((options) => _jsonResponse(
+            200,
+            '''
+            {"data":{"preferences":{"announcements_notifications":"true","system_notifications":"0","promotion_notifications":1,"general_notifications":"false"}}}
+            ''',
+          ));
+
+      final preferences = await NotificationPreferencesRepository(dio).fetch();
+
+      expect(preferences.announcements, isTrue);
+      expect(preferences.system, isFalse);
+      expect(preferences.promotion, isTrue);
+      expect(preferences.general, isFalse);
+    });
+
     test('updates all preference values', () async {
       late RequestOptions request;
       final dio = _dio((options) {
@@ -53,6 +85,29 @@ void main() {
         'promotion_notifications': true,
         'general_notifications': false,
       });
+    });
+
+    test('uses canonical preferences from patch response', () async {
+      final dio = _dio((options) => _jsonResponse(
+            200,
+            '''
+            {"data":{"preferences":{"announcements_notifications":true,"system_notifications":false,"promotion_notifications":true,"general_notifications":true}}}
+            ''',
+          ));
+      const submitted = NotificationPreferencesModel(
+        announcements: false,
+        system: true,
+        promotion: false,
+        general: false,
+      );
+
+      final canonical =
+          await NotificationPreferencesRepository(dio).update(submitted);
+
+      expect(canonical?.announcements, isTrue);
+      expect(canonical?.system, isFalse);
+      expect(canonical?.promotion, isTrue);
+      expect(canonical?.general, isTrue);
     });
   });
 }

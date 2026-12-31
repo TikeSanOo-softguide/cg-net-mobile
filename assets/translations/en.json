@@ -54,6 +54,7 @@
   },
   "nav": {
     "home": "Home",
+    "offices": "Offices",
     "package": "Packages",
     "inbox": "Message",
     "support": "Help",
@@ -280,6 +281,7 @@
     "service_check": "Check Bill",
     "service_history": "History",
     "service_packages": "Installation",
+    "service_package": "Packages",
     "service_support": "Complaint",
     "service_alerts": "Relocation",
     "service_check_cpe": "Show Room",
@@ -474,6 +476,12 @@
   },
   "package": {
     "title": "Packages",
+    "choose_service": "Choose your internet service",
+    "choose_service_hint": "Select a service to explore its packages.",
+    "service_ftth_description": "Fiber broadband for your home",
+    "service_cg_net_description": "Flexible data packages",
+    "service_cg_router_description": "Wireless internet for your router",
+    "available_plans": "Available packages",
     "current": "Current Package",
     "speed": "Internet Speed",
     "price": "Price",

@@ -21,6 +21,7 @@ import '../../../pages/home/bind_broadband/bind_broadband_page.dart';
 import '../../../pages/home/home/home_page.dart';
 import '../../../pages/home/subscription_detail/subscription_detail_page.dart';
 import '../../../pages/home/service_placeholder/service_placeholder_page.dart';
+import '../../../pages/home/show_room/show_room_page.dart';
 import '../../../pages/home/top_up/top_up_page.dart';
 import '../../../pages/home/top_up/top_up_result.dart';
 import '../../../pages/home/history/wallet_ledger_result.dart';
@@ -41,6 +42,7 @@ import '../../../pages/package/package_detail/package_buy_result.dart';
 import '../../../pages/package/package_detail/package_buy_review_page.dart';
 import '../../../pages/package/package_detail/package_buy_success_page.dart';
 import '../../../pages/package/package_detail/package_detail_page.dart';
+import '../../../pages/package/package_list/package_catalog.dart';
 import '../../../pages/package/package_list/package_list_page.dart';
 import '../../../pages/profile/about_app/about_app_page.dart';
 import '../../../pages/profile/change_password/change_password_page.dart';
@@ -286,6 +288,31 @@ final appRouterProvider = Provider<GoRouter>((ref) {
         },
       ),
       GoRoute(
+        path: RoutePaths.packageList,
+        name: RouteNames.packageList,
+        parentNavigatorKey: _rootNavigatorKey,
+        pageBuilder: (context, state) => slidePage(
+          key: state.pageKey,
+          child: const PackageListPage(),
+        ),
+        routes: [
+          GoRoute(
+            path: 'catalog/:catalog',
+            name: RouteNames.packageCatalog,
+            redirect: (context, state) =>
+                PackageCatalog.tryParse(state.pathParameters['catalog']) == null
+                    ? RoutePaths.packageList
+                    : null,
+            pageBuilder: (context, state) => slidePage(
+              key: state.pageKey,
+              child: PackageListPage(
+                catalog: PackageCatalog.tryParse(state.pathParameters['catalog']),
+              ),
+            ),
+          ),
+        ],
+      ),
+      GoRoute(
         path: RoutePaths.subscriptionDetail,
         name: RouteNames.subscriptionDetail,
         parentNavigatorKey: _rootNavigatorKey,
@@ -502,9 +529,9 @@ final appRouterProvider = Provider<GoRouter>((ref) {
           StatefulShellBranch(
             routes: [
               GoRoute(
-                path: RoutePaths.packageList,
-                name: RouteNames.packageList,
-                builder: (context, state) => const PackageListPage(),
+                path: RoutePaths.showRoom,
+                name: RouteNames.showRoom,
+                builder: (context, state) => const ShowRoomPage(),
               ),
             ],
           ),

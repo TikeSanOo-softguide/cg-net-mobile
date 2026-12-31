@@ -1,52 +1,35 @@
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_lucide/flutter_lucide.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../components/app_card/app_card.dart';
 import '../../../components/app_curved_scaffold/app_curved_scaffold.dart';
-import '../../../components/app_glass_tab_bar/app_glass_tab_bar.dart';
 import '../../../components/app_refresh_indicator/app_refresh_indicator.dart';
 import '../../../components/empty_state/empty_state.dart';
 import '../../../components/offline_notice_bar/offline_notice_bar.dart';
-import '../../../components/page_skeletons/glass_tab_bar_skeleton.dart';
 import '../../../components/page_skeletons/package_skeletons.dart';
 import '../../../components/quick_action_icon_chip/quick_action_icon_chip.dart';
 import '../../../core/network/api_error_text.dart';
 import '../../../core/network/network_recovery_controller.dart';
 import '../../../core/network/offline_navigation.dart';
+import '../../../core/router/app_navigation.dart';
 import '../../../core/router/route_names/route_names.dart';
 import '../../../core/theme/app_colors/app_colors.dart';
 import '../../../core/theme/app_style/app_style.dart';
+import '../../../core/theme/app_theme/app_theme.dart';
 import '../../../models/package_model/package_model.dart';
 import '../../requests/installation_application/installation_form_launch.dart';
 import '../components/luxury_package_card.dart';
 import '../package_color.dart';
 import 'package_catalog.dart';
 import 'package_list_controller.dart';
-import '../../../core/router/app_navigation.dart';
 
-/// Packages tab. CG-NET, FTTH, and CG Router share one card layout.
-class PackageListPage extends ConsumerStatefulWidget {
-  const PackageListPage({super.key});
+/// Service picker, or the package list for a selected service.
+class PackageListPage extends ConsumerWidget {
+  const PackageListPage({super.key, this.catalog});
 
-  @override
-  ConsumerState<PackageListPage> createState() => _PackageListPageState();
-}
-
-class _PackageListPageState extends ConsumerState<PackageListPage>
-    with SingleTickerProviderStateMixin {
-  late final TabController _tabs;
-
-  @override
-  void initState() {
-    super.initState();
-    _tabs = TabController(length: PackageCatalog.values.length, vsync: this);
-  }
-
-  @override
-  void dispose() {
-    _tabs.dispose();
-    super.dispose();
-  }
+  final PackageCatalog? catalog;
 
   void _openDetail(BuildContext context, PackageCatalog catalog, String id) {
     context.pushNamedSafe(
@@ -56,7 +39,8 @@ class _PackageListPageState extends ConsumerState<PackageListPage>
     );
   }
 
-  void _buy(PackageCatalog catalog, String id) {
+  void _buy(
+      BuildContext context, WidgetRef ref, PackageCatalog catalog, String id) {
     final serviceType = catalog.installationServiceType;
     if (serviceType == null) {
       _openDetail(context, catalog, id);
@@ -71,49 +55,134 @@ class _PackageListPageState extends ConsumerState<PackageListPage>
   }
 
   @override
-  Widget build(BuildContext context) {
-    final locale = context.locale.languageCode;
-    final packageState = ref.watch(packageListControllerProvider);
-    final showTabs = packageState.catalogs.values.any(
-      (snapshot) =>
-          snapshot.status == PackageListStatus.data ||
-          snapshot.status == PackageListStatus.empty,
-    );
-    final showTabSkeleton = !showTabs && packageState.isAnyLoading;
+  Widget build(BuildContext context, WidgetRef ref) {
+    final selected = catalog;
 
     return AppCurvedScaffold(
-      key: ValueKey('package-list-$locale'),
-      title: Text('package.title'.tr()),
-      showBack: false,
-      body: Column(
-        children: [
-          if (showTabs)
-            Padding(
-              padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
-              child: AppGlassTabBar(
-                controller: _tabs,
-                labels: [
-                  for (final catalog in PackageCatalog.values) catalog.labelKey,
-                ],
-              ),
-            )
-          else if (showTabSkeleton)
-            GlassTabBarSkeleton(tabCount: PackageCatalog.values.length),
-          Expanded(
-            child: TabBarView(
-              controller: _tabs,
-              children: [
-                for (final catalog in PackageCatalog.values)
-                  _CatalogPane(
-                    key: ValueKey('package-catalog-$locale-${catalog.name}'),
-                    catalog: catalog,
-                    onOpen: (id) => _openDetail(context, catalog, id),
-                    onBuy: (id) => _buy(catalog, id),
-                  ),
-              ],
+      title: Text((selected?.labelKey ?? 'package.title').tr(context: context)),
+      body: selected == null
+          ? const _ServicePicker()
+          : _CatalogPane(
+              key: ValueKey('package-catalog-${selected.name}'),
+              catalog: selected,
+              onOpen: (id) => _openDetail(context, selected, id),
+              onBuy: (id) => _buy(context, ref, selected, id),
             ),
+    );
+  }
+}
+
+class _ServicePicker extends StatelessWidget {
+  const _ServicePicker();
+
+  static const _services = [
+    PackageCatalog.ftth,
+    PackageCatalog.cgNet,
+    PackageCatalog.cg,
+  ];
+
+  @override
+  Widget build(BuildContext context) {
+    return SingleChildScrollView(
+      padding:
+          const EdgeInsets.fromLTRB(16, 24, 16, AppStyle.listPaddingBottom),
+      child: Center(
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 560),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Semantics(
+                header: true,
+                child: Text(
+                  'package.choose_service'.tr(context: context),
+                  style: AppTheme.english(
+                    fontSize: 24,
+                    fontWeight: FontWeight.w800,
+                    color: AppColors.textPrimary,
+                    height: AppTheme.lineHeightMyanmarSafe,
+                  ),
+                ),
+              ),
+              const SizedBox(height: 4),
+              Text(
+                'package.choose_service_hint'.tr(context: context),
+                style: AppTheme.bodySecondary(),
+              ),
+              const SizedBox(height: 20),
+              IntrinsicHeight(
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    for (var index = 0; index < _services.length; index++) ...[
+                      if (index > 0) const SizedBox(width: 8),
+                      Expanded(child: _ServiceCard(catalog: _services[index])),
+                    ],
+                  ],
+                ),
+              ),
+            ],
           ),
-        ],
+        ),
+      ),
+    );
+  }
+}
+
+class _ServiceCard extends StatelessWidget {
+  const _ServiceCard({required this.catalog});
+
+  final PackageCatalog catalog;
+
+  @override
+  Widget build(BuildContext context) {
+    final (icon, accent, description) = switch (catalog) {
+      PackageCatalog.ftth => (
+          Icons.cable_rounded,
+          const Color(0xFF087767),
+          'package.service_ftth_description',
+        ),
+      PackageCatalog.cgNet => (
+          LucideIcons.wifi,
+          AppColors.primary,
+          'package.service_cg_net_description',
+        ),
+      PackageCatalog.cg => (
+          LucideIcons.router,
+          const Color(0xFF7135A7),
+          'package.service_cg_router_description',
+        ),
+    };
+
+    return Semantics(
+      button: true,
+      hint: description.tr(context: context),
+      child: AppCard(
+        key: ValueKey('package-service-${catalog.name}'),
+        borderRadius: const BorderRadius.all(Radius.circular(3)),
+        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 18),
+        onTap: () => context.pushNamedSafe(
+          RouteNames.packageCatalog,
+          pathParameters: {'catalog': catalog.name},
+        ),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(icon, size: 26, color: accent),
+            const SizedBox(height: 10),
+            Text(
+              catalog.labelKey.tr(context: context),
+              textAlign: TextAlign.center,
+              style: AppTheme.english(
+                fontSize: 13,
+                fontWeight: FontWeight.w700,
+                letterSpacing: 0.15,
+                color: AppColors.textPrimary,
+                height: AppTheme.lineHeightMyanmarSafe,
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }
@@ -144,6 +213,18 @@ class _CatalogPane extends ConsumerWidget {
         CustomScrollView(
           physics: const AlwaysScrollableScrollPhysics(),
           slivers: [
+            SliverToBoxAdapter(
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(16, 18, 16, 0),
+                child: Semantics(
+                  header: true,
+                  child: Text(
+                    'package.available_plans'.tr(context: context),
+                    style: AppTheme.sectionTitle(),
+                  ),
+                ),
+              ),
+            ),
             SliverPadding(
               padding: const EdgeInsets.fromLTRB(
                 16,
@@ -151,23 +232,25 @@ class _CatalogPane extends ConsumerWidget {
                 16,
                 AppStyle.listPaddingBottom,
               ),
-              sliver: SliverGrid(
-                gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-                  crossAxisCount: 2,
-                  mainAxisSpacing: 12,
-                  crossAxisSpacing: 12,
-                  mainAxisExtent: 232,
-                ),
-                delegate: SliverChildBuilderDelegate(
-                  (context, index) => hasPackages
-                      ? _PackageCard(
-                          model: snapshot.packages[index],
-                          index: index,
-                          onOpen: onOpen,
-                          onBuy: onBuy,
-                        )
-                      : const PackageCardSkeleton(),
-                  childCount: hasPackages ? snapshot.packages.length : 4,
+              sliver: SliverLayoutBuilder(
+                builder: (context, constraints) => SliverGrid(
+                  gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+                    crossAxisCount:
+                        ((constraints.crossAxisExtent + 12) ~/ 164).clamp(1, 4),
+                    mainAxisSpacing: 12,
+                    crossAxisSpacing: 12,
+                    mainAxisExtent: 232,
+                  ),
+                  delegate: SliverChildBuilderDelegate(
+                    (context, index) => hasPackages
+                        ? _PackageCard(
+                            model: snapshot.packages[index],
+                            onOpen: onOpen,
+                            onBuy: onBuy,
+                          )
+                        : const PackageCardSkeleton(),
+                    childCount: hasPackages ? snapshot.packages.length : 4,
+                  ),
                 ),
               ),
             ),
@@ -261,13 +344,11 @@ class _CatalogPane extends ConsumerWidget {
 class _PackageCard extends StatelessWidget {
   const _PackageCard({
     required this.model,
-    required this.index,
     required this.onOpen,
     required this.onBuy,
   });
 
   final PackageModel model;
-  final int index;
   final ValueChanged<String> onOpen;
   final ValueChanged<String> onBuy;
 

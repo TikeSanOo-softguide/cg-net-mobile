@@ -3,7 +3,7 @@ import 'package:flutter/material.dart';
 import '../../core/theme/app_style/app_style.dart';
 import '../../core/widgets/shimmer/shimmer.dart';
 
-/// About: version card (title, number, three info lines) and release notes.
+/// About: overview card (logo, version, details) and release notes card.
 class AboutVersionSkeleton extends StatelessWidget {
   const AboutVersionSkeleton({super.key});
 
@@ -17,46 +17,59 @@ class AboutVersionSkeleton extends StatelessWidget {
           DecoratedBox(
             decoration: BoxDecoration(
               color: card,
-              borderRadius: BorderRadius.circular(AppStyle.radiusLg),
+              borderRadius: AppStyle.borderRadiusListCard,
             ),
             child: const Padding(
-              padding: EdgeInsets.fromLTRB(16, 16, 16, 16),
+              padding: EdgeInsets.fromLTRB(16, 16, 16, 12),
               child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  ShimmerText(width: 110, height: 12),
-                  SizedBox(height: 12),
-                  ShimmerText(width: 72, height: 22, borderRadius: 6),
-                  SizedBox(height: 12),
-                  ShimmerText(width: 150, height: 12),
+                  Row(
+                    children: [
+                      ShimmerText(width: 42, height: 42, borderRadius: 10),
+                      SizedBox(width: 12),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            ShimmerText(width: 104, height: 14),
+                            SizedBox(height: 6),
+                            ShimmerText(width: 76, height: 10),
+                          ],
+                        ),
+                      ),
+                      ShimmerText(width: 64, height: 20, borderRadius: 6),
+                    ],
+                  ),
+                  SizedBox(height: 14),
+                  ShimmerText(width: 168, height: 22, borderRadius: 999),
                   SizedBox(height: 16),
                   _Info(),
-                  SizedBox(height: 12),
-                  _Info(),
-                  SizedBox(height: 12),
+                  SizedBox(height: 16),
                   _Info(),
                 ],
               ),
             ),
           ),
-          const SizedBox(height: 12),
+          const SizedBox(height: 8),
           DecoratedBox(
             decoration: BoxDecoration(
               color: card,
-              borderRadius: BorderRadius.circular(AppStyle.radiusLg),
+              borderRadius: AppStyle.borderRadiusListCard,
             ),
             child: const Padding(
-              padding: EdgeInsets.all(16),
+              padding: EdgeInsets.fromLTRB(16, 14, 16, 16),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  ShimmerText(width: 120, height: 15),
-                  SizedBox(height: 14),
+                  ShimmerText(width: 112, height: 14),
+                  SizedBox(height: 12),
                   ShimmerText(width: 240, height: 12),
                   SizedBox(height: 10),
                   ShimmerText(width: 200, height: 12),
                   SizedBox(height: 10),
                   ShimmerText(width: 168, height: 12),
+                  SizedBox(height: 16),
+                  _Info(),
                 ],
               ),
             ),
@@ -74,6 +87,8 @@ class _Info extends StatelessWidget {
   Widget build(BuildContext context) {
     return const Row(
       children: [
+        ShimmerText(width: 17, height: 17, borderRadius: 6),
+        SizedBox(width: 10),
         ShimmerText(width: 96, height: 12),
         Spacer(),
         ShimmerText(width: 64, height: 12),

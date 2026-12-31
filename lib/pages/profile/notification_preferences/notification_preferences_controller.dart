@@ -1,12 +1,13 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../../../core/network/api_exception.dart';
 import '../../../core/utils/loading_helper.dart';
 import '../../../data/notification_preferences/notification_preferences_repository.dart';
 import '../../../models/notification_preferences_model/notification_preferences_model.dart';
 
 class NotificationPreferencesController
     extends AsyncNotifier<NotificationPreferencesModel> {
+  int _saveRevision = 0;
+
   @override
   Future<NotificationPreferencesModel> build() {
     final repository = ref.watch(notificationPreferencesRepositoryProvider);
@@ -30,7 +31,10 @@ class NotificationPreferencesController
   }
 
   Future<void> reload() async {
-    state = const AsyncLoading();
+    final previous = state.valueOrNull;
+    if (previous == null) {
+      state = const AsyncLoading();
+    }
     state = await AsyncValue.guard(
       () => LoadingHelper.runWithLoading(
         () => ref.read(notificationPreferencesRepositoryProvider).fetch(),
@@ -40,11 +44,19 @@ class NotificationPreferencesController
 
   Future<void> _save(NotificationPreferencesModel updated) async {
     final previous = state.requireValue;
+    final revision = ++_saveRevision;
     state = AsyncData(updated);
     try {
-      await ref.read(notificationPreferencesRepositoryProvider).update(updated);
-    } on ApiException {
-      state = AsyncData(previous);
+      final canonical = await ref
+          .read(notificationPreferencesRepositoryProvider)
+          .update(updated);
+      if (revision == _saveRevision && canonical != null) {
+        state = AsyncData(canonical);
+      }
+    } catch (_) {
+      if (revision == _saveRevision) {
+        state = AsyncData(previous);
+      }
       rethrow;
     }
   }

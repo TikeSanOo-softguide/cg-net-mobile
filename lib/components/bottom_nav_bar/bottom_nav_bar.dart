@@ -23,7 +23,7 @@ class BottomNavBar extends ConsumerWidget {
 
   static const _items = [
     (Icons.home, 'nav.home'),
-    (Icons.widgets, 'nav.package'),
+    (Icons.apartment, 'nav.offices'),
     (Icons.mail, 'nav.inbox'),
     (Icons.chat, 'nav.support'),
     (Icons.person, 'nav.profile'),
