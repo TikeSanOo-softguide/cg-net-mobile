@@ -110,7 +110,7 @@ class _ChangePlanFormPageState extends ConsumerState<ChangePlanFormPage>
     _dateController = TextEditingController(
       text: _preferredDate == null
           ? ''
-          : DateFormat('yyyy/MM/dd').format(_preferredDate!),
+          : DateFormat('yyyy-MM-dd').format(_preferredDate!),
     );
     final serviceType =
         initial?.serviceType ?? bound?.serviceType ?? profile.serviceType;
@@ -322,7 +322,7 @@ class _ChangePlanFormPageState extends ConsumerState<ChangePlanFormPage>
     );
     if (picked == null || !mounted) return;
     setState(() => _preferredDate = picked);
-    final formattedDate = DateFormat('yyyy/MM/dd').format(picked);
+    final formattedDate = DateFormat('yyyy-MM-dd').format(picked);
     _dateController.text = formattedDate;
     clearApiFieldError('preferred_date', key: _dateFieldKey);
     _dateFieldKey.currentState?.didChange(formattedDate);

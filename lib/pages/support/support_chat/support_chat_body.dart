@@ -21,7 +21,7 @@ extension _SupportChatPageView on _SupportChatPageState {
 
     final locale = context.locale.languageCode;
     final label =
-        '${DateFormat('yyyy/MM/dd (EEE)', locale).format(t)} ${DateFormat('h:mm a', locale).format(t)}';
+        '${DateFormat('yyyy-MM-dd (EEE)', locale).format(t)} ${DateFormat('h:mm a', locale).format(t)}';
     if (sameDay(t, now)) return '${'history.today'.tr()}, $label';
     if (sameDay(t, yesterday)) return '${'history.yesterday'.tr()}, $label';
     return label;

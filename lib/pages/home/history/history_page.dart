@@ -244,12 +244,10 @@ class _HistoryFlowCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final locale = context.locale;
-    final dateFormat = DateFormat.yMMMd(locale.toString());
+    final dateFormat = DateFormat('yyyy-MM-dd');
     final filterLabel = switch (filter.period) {
       ActivityFilterPeriod.day => dateFormat.format(filter.start),
-      ActivityFilterPeriod.month =>
-        DateFormat.yMMMM(locale.toString()).format(filter.start),
+      ActivityFilterPeriod.month => DateFormat('yyyy-MM').format(filter.start),
       ActivityFilterPeriod.custom =>
         '${dateFormat.format(filter.start)} - ${dateFormat.format(filter.end)}',
     };

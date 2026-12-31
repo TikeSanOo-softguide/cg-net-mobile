@@ -519,7 +519,7 @@ void main() {
         const Duration(hours: 6, minutes: 30),
       );
 
-      final messageTime = DateFormat('M/d').format(myanmarTime);
+      final messageTime = DateFormat('yyyy-MM-dd').format(myanmarTime);
 
       final staffPreviewFinder = find.text(
         'Staff: Unread staff message',

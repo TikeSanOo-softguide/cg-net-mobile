@@ -111,7 +111,7 @@ class _RelocationFormPageState extends ConsumerState<RelocationFormPage>
     final preferredDate = _preferredDate;
     if (preferredDate != null) {
       _preferredDateController.text =
-          DateFormat('yyyy/MM/dd').format(preferredDate);
+          DateFormat('yyyy-MM-dd').format(preferredDate);
     }
   }
 
@@ -142,7 +142,7 @@ class _RelocationFormPageState extends ConsumerState<RelocationFormPage>
 
     if (picked != null && mounted) {
       setState(() => _preferredDate = picked);
-      _preferredDateController.text = DateFormat('yyyy/MM/dd').format(picked);
+      _preferredDateController.text = DateFormat('yyyy-MM-dd').format(picked);
       clearApiFieldError(
         'preferred_date',
         key: _preferredDateFieldKey,

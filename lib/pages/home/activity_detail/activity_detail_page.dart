@@ -120,7 +120,8 @@ class _ActivityDetailPageState extends ConsumerState<ActivityDetailPage> {
   Widget build(BuildContext context) {
     final item = _item;
     final locale = context.locale.toString();
-    final dateText = DateFormat.yMMMd(locale).add_jm().format(item.createdAt);
+    final dateText =
+        DateFormat('yyyy-MM-dd', locale).add_jm().format(item.createdAt);
     final amountText =
         '${item.isCredit ? '+' : '-'}${NumberFormat('#,##0').format(item.amount)} Pts';
 
