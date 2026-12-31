@@ -446,5 +446,5 @@ String _bannerTimestamp(DateTime receivedAt) {
   if (day == today) {
     return DateFormat('h:mm a').format(local);
   }
-  return DateFormat('d MMM').format(local);
+  return DateFormat('yyyy-MM-dd').format(local);
 }

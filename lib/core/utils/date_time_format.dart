@@ -1,7 +1,7 @@
 import 'package:intl/intl.dart';
 
-final _dateTimeDisplay = DateFormat('dd/MM/yyyy hh:mm a');
-final _receiptDateTime = DateFormat('d MMM yyyy, hh:mm a', 'en');
+final _dateTimeDisplay = DateFormat('yyyy-MM-dd hh:mm a');
+final _receiptDateTime = DateFormat('yyyy-MM-dd, hh:mm a', 'en');
 final _historyCardTime = DateFormat('hh:mm a', 'en');
 
 final _dateOnlyPattern = RegExp(r'^\d{4}[-/]\d{2}[-/]\d{2}$');
@@ -44,7 +44,7 @@ String formatDate(String? value) {
 
   final displayDate = _isDateOnly(trimmed) ? date : date.toLocal();
 
-  return DateFormat('d MMM yyyy', 'en').format(displayDate);
+  return DateFormat('yyyy-MM-dd').format(displayDate);
 }
 
 String formatDateTime(String? value, {bool isUTC = false}) {

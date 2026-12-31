@@ -115,7 +115,7 @@ class _VersionContent extends StatelessWidget {
   Widget build(BuildContext context) {
     final releaseDate = info.createdAt == null
         ? null
-        : DateFormat.yMMMd(languageCode).format(info.createdAt!);
+        : DateFormat('yyyy-MM-dd', languageCode).format(info.createdAt!);
     final notes = info
         .releaseNotes(languageCode)
         .split(RegExp(r'\r?\n'))

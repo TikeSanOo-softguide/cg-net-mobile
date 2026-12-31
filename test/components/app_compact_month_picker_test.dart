@@ -18,6 +18,7 @@ void main() {
     await tester.pumpWidget(
       EasyLocalization(
         supportedLocales: const [Locale('en'), Locale('my'), Locale('zh')],
+        startLocale: const Locale('zh'),
         path: 'assets/translations',
         fallbackLocale: const Locale('en'),
         child: Builder(
@@ -48,7 +49,7 @@ void main() {
 
     await tester.tap(find.text('Open'));
     await pumpUntilFound(tester, find.text('2025'));
-    await tester.tap(find.text('Feb'));
+    await tester.tap(find.text('02'));
     await tester.tap(find.byType(FilledButton));
     await tester.pumpAndSettle();
 

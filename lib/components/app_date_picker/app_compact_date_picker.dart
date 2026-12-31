@@ -174,9 +174,7 @@ class _AppCompactDatePickerDialogState
                     ),
                     Expanded(
                       child: Text(
-                        widget.monthOnly
-                            ? DateFormat.y(locale).format(_visibleMonth)
-                            : DateFormat.yMMMM(locale).format(_visibleMonth),
+                        DateFormat('yyyy-MM').format(_visibleMonth),
                         textAlign: TextAlign.center,
                         style: AppTheme.english(
                           fontSize: 13,
@@ -262,8 +260,7 @@ class _AppCompactDatePickerDialogState
                                       : null,
                                 ),
                                 child: Text(
-                                  DateFormat.MMM(locale).format(
-                                      DateTime(_visibleMonth.year, month)),
+                                  month.toString().padLeft(2, '0'),
                                   style: AppTheme.english(
                                     fontSize: 12,
                                     fontWeight: selected || isCurrentMonth

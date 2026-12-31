@@ -172,8 +172,7 @@ class _ActivityFilterSheetState extends State<_ActivityFilterSheet> {
     });
   }
 
-  String _fmt(DateTime d) =>
-      DateFormat.yMMMd(context.locale.toString()).format(d);
+  String _fmt(DateTime d) => DateFormat('yyyy-MM-dd').format(d);
 
   void _reset() {
     final d = ActivityDateFilter.defaults();
@@ -295,7 +294,7 @@ class _ActivityFilterSheetState extends State<_ActivityFilterSheet> {
                   ? 'history.filter_month'.tr()
                   : 'history.filter_start'.tr(),
               value: _period == ActivityFilterPeriod.month
-                  ? DateFormat.yMMMM(context.locale.toString()).format(_start)
+                  ? DateFormat('yyyy-MM').format(_start)
                   : _fmt(_start),
               onTap: _pickStart,
             ),

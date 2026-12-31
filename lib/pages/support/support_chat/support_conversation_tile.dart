@@ -219,12 +219,10 @@ class SupportConversationTile extends StatelessWidget {
 
     if (dayDifference <= 0) {
       return DateFormat('h:mm a').format(myanmarTime);
-    } else if (dayDifference == 1) {
-      return context.tr('history.yesterday');
-    } else if (myanmarTime.year == myanmarNow.year) {
-      return DateFormat('M/d').format(myanmarTime);
-    } else {
-      return DateFormat('M/d/yy').format(myanmarTime);
     }
+    if (dayDifference == 1) {
+      return context.tr('history.yesterday');
+    }
+    return DateFormat('yyyy-MM-dd').format(myanmarTime);
   }
 }

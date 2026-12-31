@@ -160,7 +160,7 @@ class ActivityListCard extends StatelessWidget {
                       ),
                       const SizedBox(width: 8),
                       Text(
-                        DateFormat.MMMd(locale.toString())
+                        DateFormat('yyyy-MM-dd', locale.toString())
                             .format(item.createdAt),
                         style: AppTheme.english(
                           fontSize: 11,

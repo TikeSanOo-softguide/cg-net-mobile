@@ -121,7 +121,7 @@ class _InboxDetailPageState extends ConsumerState<InboxDetailPage> {
     InboxMessageModel item,
     Future<void> Function() onRefresh,
   ) {
-    final dateText = DateFormat.yMMMd(context.locale.toString())
+    final dateText = DateFormat('yyyy-MM-dd', context.locale.toString())
         .add_jm()
         .format(item.createdAt);
     final isMy = context.locale.languageCode == 'my';

@@ -127,7 +127,7 @@ void main() {
     expect(find.text('CG-NET'), findsOneWidget);
     expect(find.text('New promotion'), findsOneWidget);
     expect(find.text('Double data this weekend'), findsOneWidget);
-    expect(find.text('2 Oct'), findsOneWidget);
+    expect(find.text('2026-10-02'), findsOneWidget);
     expect(find.byType(BackdropFilter), findsNothing);
   });
 
